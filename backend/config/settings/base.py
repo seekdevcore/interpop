@@ -457,3 +457,12 @@ REST_FRAMEWORK['DEFAULT_THROTTLE_RATES'].update({
     # (vetor H-03 SECURITY-REVIEW). Soma à throttle por tier.
     'search_global': config('SEARCH_THROTTLE_GLOBAL', default='500/min'),
 })
+
+# ── Throttling do endpoint /api/v1/authors/ (F-31, ADR-046) ──────────────────
+# Search-as-you-type dispara muitas requests; rates POR MINUTO (o default anon
+# 100/hora estouraria ao digitar). AuthorListView/AuthorDetailView usam
+# AuthorsAnonThrottle + AuthorsUserThrottle.
+REST_FRAMEWORK['DEFAULT_THROTTLE_RATES'].update({
+    'authors_anon': config('AUTHORS_THROTTLE_ANON', default='40/min'),
+    'authors_user': config('AUTHORS_THROTTLE_USER', default='80/min'),
+})
