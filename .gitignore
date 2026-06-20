@@ -63,5 +63,11 @@ docs/tests/reports/*
 docs/tests/reports-pdf/*
 !docs/tests/reports-pdf/.gitkeep
 
+# Artefatos do Playwright E2E (gerados por run; só local).
+test-results/
+playwright-report/
+blob-report/
+playwright/.cache/
+
 # Settings locais do Claude harness (pode conter tokens/permissões)
 .claude/
