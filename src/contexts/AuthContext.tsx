@@ -38,12 +38,31 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
+/**
+ * Dica de sessão (cookie não-httpOnly `has_session`, setado pelo backend no
+ * login). O JWT vive em cookie httpOnly — ilegível por JS — então sem este
+ * sinal o frontend teria de sondar /auth/me/ em TODA carga; para o visitante
+ * anônimo isso são 2 requests natimortos (/me 401 → /refresh 401). A dica nos
+ * deixa pular a sondagem quando não há sessão alguma.
+ */
+function hasSessionHint(): boolean {
+  return document.cookie.split('; ').some((c) => c.startsWith('has_session='));
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [currentUser, setCurrentUser] = useState<ApiUser | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
-  // Restore session on mount
+  // Restore session on mount — só sonda /me se houver dica de sessão.
+  // Visitante anônimo (sem `has_session`) NÃO faz request: elimina os 2× 401
+  // natimortos (/me → /refresh) que ocorriam em toda carga pública. Com a dica
+  // (access pode estar expirado, mas refresh válido), o /me 401 ainda aciona o
+  // interceptor de refresh e restaura a sessão — comportamento preservado.
   useEffect(() => {
+    if (!hasSessionHint()) {
+      setIsLoading(false);
+      return;
+    }
     authService
       .me()
       .then((r) => setCurrentUser(r.data))
