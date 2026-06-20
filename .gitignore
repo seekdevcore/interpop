@@ -43,8 +43,11 @@ coverage.xml
 # Vitest coverage report (frontend, gerado por npm run test:cov)
 coverage/
 
-# Documentos internos de planejamento (não versionados)
-docs/planning/
+# Documentos internos de planejamento (não versionados), EXCETO as ADRs —
+# decisões arquiteturais devem ser públicas no repo (B-02). O resto de
+# planning/ (Improvement-system, audits, propostas) segue local.
+docs/planning/*
+!docs/planning/adrs/
 
 # Entregáveis locais (paletas/screenshots de review + apresentações de cliente):
 # artefatos pesados/gerados, ficam fora do repo.
