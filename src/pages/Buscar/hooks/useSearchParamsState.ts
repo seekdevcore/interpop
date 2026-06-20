@@ -22,9 +22,19 @@ export interface SearchState {
   ate?: string;
 }
 
+/** Chaves de filtro manipuláveis por `setFilter`/`clearFilter` (F-31). */
+export type FilterKey = 'author' | 'category' | 'de' | 'ate';
+const FILTER_KEYS: readonly FilterKey[] = ['author', 'category', 'de', 'ate'];
+
 export function useSearchParamsState(): {
   state: SearchState;
   setQ: (value: string, opts?: { push?: boolean }) => void;
+  setFilter: (
+    key: FilterKey,
+    value: string | number | undefined,
+    opts?: { push?: boolean },
+  ) => void;
+  clearFilter: (keys?: readonly FilterKey[]) => void;
 } {
   const [params, setParams] = useSearchParams();
 
@@ -56,5 +66,37 @@ export function useSearchParamsState(): {
     [params, setParams],
   );
 
-  return { state, setQ };
+  // Seleção de filtro escreve na URL. Default: PUSH (ADR-048) — "voltar" do
+  // browser desfaz o filtro. `opts.push=false` força replace (raro).
+  const setFilter = useCallback(
+    (
+      key: FilterKey,
+      value: string | number | undefined,
+      opts: { push?: boolean } = {},
+    ) => {
+      const next = new URLSearchParams(params);
+      const raw =
+        value === undefined || value === null ? '' : String(value).trim();
+      if (raw.length === 0) {
+        next.delete(key);
+      } else {
+        next.set(key, raw);
+      }
+      const push = opts.push ?? true;
+      setParams(next, { replace: !push });
+    },
+    [params, setParams],
+  );
+
+  // Remove os filtros dados (default: todos), PRESERVANDO `q` (CA21). PUSH.
+  const clearFilter = useCallback(
+    (keys: readonly FilterKey[] = FILTER_KEYS) => {
+      const next = new URLSearchParams(params);
+      keys.forEach((k) => next.delete(k));
+      setParams(next, { replace: false });
+    },
+    [params, setParams],
+  );
+
+  return { state, setQ, setFilter, clearFilter };
 }

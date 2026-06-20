@@ -75,6 +75,32 @@ export interface SearchErrorBody {
 }
 
 /**
+ * Listas de filtro (F-31). Server-state separado da busca (ADR-048).
+ * `AuthorLookupItem` espelha `AuthorSerializer` (backend/apps/articles); só
+ * campos públicos — nunca email/username (anti-PII, ADR-046).
+ */
+export interface AuthorLookupItem {
+  id: string;
+  name: string;
+  article_count?: number;
+}
+
+/** Espelha `CategorySerializer` (id, name, slug) — `/api/v1/categories/`. */
+export interface CategoryLookupItem {
+  id: number;
+  name: string;
+  slug: string;
+}
+
+/** Envelope paginado DRF (PageNumberPagination) do endpoint de autores. */
+export interface PaginatedAuthors {
+  count: number;
+  next: string | null;
+  previous: string | null;
+  results: AuthorLookupItem[];
+}
+
+/**
  * Argumentos do client. `q` é obrigatório e o componente garante len ≥ 2
  * via `enabled` do useInfiniteQuery (não chamar com q curto).
  */
