@@ -13,8 +13,11 @@ from .serializers import (
     ArticleDetailSerializer,
     ArticleListSerializer,
     ArticleWriteSerializer,
+    AuthorSerializer,
     CategorySerializer,
 )
+from .services import list_authors
+from .throttles import AuthorsAnonThrottle, AuthorsUserThrottle
 
 
 # IP extraction moved to apps.audit.utils.get_client_ip (C13) — single
@@ -25,6 +28,32 @@ class CategoryListView(generics.ListAPIView):
     permission_classes = [AllowAny]
     serializer_class   = CategorySerializer
     queryset           = Category.objects.all()
+
+
+class AuthorListView(generics.ListAPIView):
+    """``GET /api/v1/authors/`` — autores com ≥1 artigo publicado (F-31).
+
+    Alimenta o popover de filtro de autor (search-as-you-type via ``?q=``).
+    Deriva de ``Article`` (ADR-046); ``AuthorSerializer`` garante zero PII.
+    """
+    permission_classes = [AllowAny]
+    serializer_class   = AuthorSerializer
+    throttle_classes   = [AuthorsAnonThrottle, AuthorsUserThrottle]
+
+    def get_queryset(self):
+        return list_authors(self.request.query_params.get('q'))
+
+
+class AuthorDetailView(generics.RetrieveAPIView):
+    """``GET /api/v1/authors/<uuid>/`` — resolve o label do chip de filtro em
+    cold-load da URL. 404 se o usuário não tem artigo publicado (não é autor)."""
+    permission_classes = [AllowAny]
+    serializer_class   = AuthorSerializer
+    throttle_classes   = [AuthorsAnonThrottle, AuthorsUserThrottle]
+    lookup_field       = 'pk'
+
+    def get_queryset(self):
+        return list_authors()
 
 
 class ArticleListView(generics.ListCreateAPIView):

@@ -9,6 +9,18 @@ class CategorySerializer(serializers.ModelSerializer):
         fields = ['id', 'name', 'slug']
 
 
+class AuthorSerializer(serializers.Serializer):
+    """Autor público para o filtro de busca (F-31).
+
+    Serializer EXPLÍCITO (não ModelSerializer) para garantir, por construção,
+    que nenhum campo PII (email, username, role, is_active) escape — só
+    ``id`` + ``name`` (nome público) + ``article_count`` (publicados).
+    """
+    id            = serializers.UUIDField(read_only=True)
+    name          = serializers.CharField(source='full_name', read_only=True)
+    article_count = serializers.IntegerField(read_only=True)
+
+
 class ArticleListSerializer(serializers.ModelSerializer):
     author   = UserPublicSerializer(read_only=True)
     category = CategorySerializer(read_only=True)

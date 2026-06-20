@@ -74,5 +74,8 @@ REST_FRAMEWORK = {
         # Em prod: 10/min (base.py). Em dev: relaxa para smoke manual sem 429
         # — TESTES de throttle sobrescrevem com settings fixture.
         'comments_create': '10000/hour',
+        # F-31 — endpoint de autores relaxado em dev (prod base.py: 40/80 por min).
+        'authors_anon': '10000/hour',
+        'authors_user': '10000/hour',
     },
 }
