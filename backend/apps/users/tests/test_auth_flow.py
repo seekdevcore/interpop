@@ -46,6 +46,33 @@ def test_login_success_sets_both_cookies(reader_user, client):
     assert data['role'] == 'user'
 
 
+def test_login_sets_session_hint_cookie(reader_user, client):
+    """Fix 401 anônimo: login seta `has_session` NÃO-httpOnly para o frontend
+    saber que DEVE sondar /auth/me/ no bootstrap. Sem a dica, todo visitante
+    anônimo dispara /me + /refresh natimortos (2× 401 + round-trips)."""
+    resp = client.post(LOGIN_URL, data={
+        'email': 'leitor@interpop.test',
+        'password': 'SenhaForte!2026',
+    }, content_type='application/json')
+    assert resp.status_code == 200
+    hint = resp.cookies.get('has_session')
+    assert hint is not None, 'login deve setar o cookie-dica has_session'
+    assert hint.value == '1'
+    # NÃO-httpOnly: precisa ser legível por JS (o JWT é httpOnly e ilegível).
+    assert not hint['httponly']
+
+
+def test_logout_clears_session_hint_cookie(reader_user, client):
+    client.post(LOGIN_URL, data={
+        'email': 'leitor@interpop.test',
+        'password': 'SenhaForte!2026',
+    }, content_type='application/json')
+    resp = client.post(LOGOUT_URL)
+    hint = resp.cookies.get('has_session')
+    assert hint is not None
+    assert hint.value == ''  # delete_cookie → valor vazio + expiração no passado
+
+
 def test_login_wrong_password_returns_400_no_cookies(reader_user, client):
     resp = client.post(LOGIN_URL, data={
         'email': 'leitor@interpop.test',

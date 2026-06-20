@@ -50,6 +50,22 @@ def _set_auth_cookies(response: Response, refresh: RefreshToken) -> None:
         max_age=refresh_max_age,
         **refresh_kwargs,
     )
+    # Dica de sessão NÃO-httpOnly. O frontend não consegue ler os cookies JWT
+    # (httpOnly), então sem este sinal ele tem de SONDAR /auth/me/ em toda
+    # carga — e para visitante anônimo isso são 2 requests natimortos (/me 401
+    # → interceptor → /refresh 401). Num site editorial a maioria do tráfego é
+    # anônima, logo é desperdício em escala + ruído de console. Esta dica é só
+    # um booleano de presença (NÃO contém o token); o frontend só sonda /me se
+    # ela existir. Vive enquanto o refresh viveria (max_age = refresh).
+    response.set_cookie(
+        key='has_session',
+        value='1',
+        max_age=refresh_max_age,
+        httponly=False,
+        secure=s.get('AUTH_COOKIE_SECURE', True),
+        samesite=s.get('AUTH_COOKIE_SAMESITE', 'Lax'),
+        path='/',
+    )
 
 
 def _clear_auth_cookies(response: Response) -> None:
@@ -59,6 +75,7 @@ def _clear_auth_cookies(response: Response) -> None:
         s.get('AUTH_COOKIE_REFRESH', 'refresh_token'),
         path='/api/v1/auth/refresh/',
     )
+    response.delete_cookie('has_session', path='/')
 
 
 def issue_tokens_for_user(user, response: Response) -> None:
