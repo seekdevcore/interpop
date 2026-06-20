@@ -12,17 +12,17 @@ A infraestrutura **backend de filtro já está pronta** (entregue na F-30): `Sea
 
 ## 1. Decisões do orquestrador (perguntas abertas resolvidas)
 
-| Tema                            | Decisão                                                                       | Razão                                                                                                           |
-| ------------------------------- | ----------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| Seleção                         | **Única por filtro** (1 autor, 1 editoria, 1 intervalo)                       | Casa com o backend pronto (`author_id = X`); multi reabriria SQL/serializer. Multi = extensão futura.           |
-| `author` na URL                 | **UUID id** (sem slug)                                                        | `User` não tem slug; criar = migration fora de escopo. Label do chip resolvido via `GET /api/v1/authors/<id>/`. |
-| Editoria                        | **Fetch do `/api/v1/categories/` existente** (`staleTime: Infinity`)          | Categorias são linhas no DB (`Category`), não enum fixo. Resolve também o label do chip.                        |
-| Popover                         | **Popover API nativa + CSS anchor** (sem lib)                                 | Zero dep de popover/floating instalada; preserva bundle budget.                                                 |
-| Mobile                          | **Um `<dialog showModal()>`** agregando os 3 filtros                          | Focus-trap/Esc/scrim nativos; `dvh` + safe-area.                                                                |
-| `q` (search-as-you-type) na URL | Texto de lookup é **estado local** (não-URL); só a **seleção** escreve na URL | Não re-busca resultados ao digitar nome de autor.                                                               |
-| Escrita na URL                  | Seleção/remoção de filtro = **`push`**; texto livre `q` = `replace`           | "Voltar" do browser desfaz um filtro (requisito).                                                               |
-| Endpoint autores                | Deriva da **`SearchIndex`** (só autores publicados)                           | Evita enumeração de usuários/PII.                                                                               |
-| `q` no endpoint autores         | **`pg_trgm` GIN** no nome                                                     | Search-as-you-type sem seq scan.                                                                                |
+| Tema                            | Decisão                                                                       | Razão                                                                                                               |
+| ------------------------------- | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Seleção                         | **Única por filtro** (1 autor, 1 editoria, 1 intervalo)                       | Casa com o backend pronto (`author_id = X`); multi reabriria SQL/serializer. Multi = extensão futura.               |
+| `author` na URL                 | **UUID id** (sem slug)                                                        | `User` não tem slug; criar = migration fora de escopo. Label do chip resolvido via `GET /api/v1/authors/<id>/`.     |
+| Editoria                        | **Fetch do `/api/v1/categories/` existente** (`staleTime: Infinity`)          | Categorias são linhas no DB (`Category`), não enum fixo. Resolve também o label do chip.                            |
+| Popover                         | **Popover API nativa + CSS anchor** (sem lib)                                 | Zero dep de popover/floating instalada; preserva bundle budget.                                                     |
+| Mobile                          | **Um `<dialog showModal()>`** agregando os 3 filtros                          | Focus-trap/Esc/scrim nativos; `dvh` + safe-area.                                                                    |
+| `q` (search-as-you-type) na URL | Texto de lookup é **estado local** (não-URL); só a **seleção** escreve na URL | Não re-busca resultados ao digitar nome de autor.                                                                   |
+| Escrita na URL                  | Seleção/remoção de filtro = **`push`**; texto livre `q` = `replace`           | "Voltar" do browser desfaz um filtro (requisito).                                                                   |
+| Endpoint autores                | Deriva de **`Article`** (`status=published`) — refino da slice 1              | Coesão (vive em `apps.articles`) + testável; evita acoplar à projeção de busca. Anti-enumeração/PII por construção. |
+| `q` no endpoint autores         | **`pg_trgm` GIN** no nome                                                     | Search-as-you-type sem seq scan.                                                                                    |
 
 ## 2. Camada por camada
 
@@ -31,11 +31,11 @@ A infraestrutura **backend de filtro já está pronta** (entregue na F-30): `Sea
 `GET /api/v1/authors/` — `ListAPIView` em `apps.articles` (espelha `CategoryListView`, `AllowAny`).
 
 - Params: `q` (opcional, `len>=2`, normalizado/escapado, cap 60 chars), `page`/`page_size` (default 10, máx 20).
-- Fonte: `SearchIndex.objects.values('author_id').annotate(article_count=Count('article_id'))` → JOIN `User` para nome. **Nunca** `User.objects.all()`.
+- Fonte: `User.objects.annotate(article_count=Count('articles', filter=Q(status='published'), distinct=True)).filter(article_count__gt=0)`. **Article** é a fonte canônica (refino da slice 1: coesão + testável em SQLite, vs acoplar à `SearchIndex` `managed=False`/trigger). **Nunca** `User.objects.all()`.
 - Response: `{count,next,previous,results:[{id:uuid, name:full_name, article_count:int}]}`. **Sem** email/username/role.
 - Detail `GET /api/v1/authors/<uuid>/` → `{id,name,article_count}` para resolver label do chip em cold-load da URL.
-- Service puro: `apps/articles/services/authors.py::list_authors(q, ...)` (ADR-017). Throttle scope `authors` (espelha `search_anon`/`search_user`).
-- Migration: `CREATE EXTENSION IF NOT EXISTS pg_trgm` + GIN trigram em `first_name||' '||last_name`.
+- Service puro: `apps/articles/services.py::list_authors(q)` (ADR-017). Throttle scope `authors_anon`/`authors_user` (espelha a busca; em base + development).
+- Índice trigram `pg_trgm` **deferido** (Postgres-only; o conjunto de autores é pequeno → `icontains` seq scan basta até crescer — ver ADR-046).
 - **Segurança** (handoff de `cyber-security-architect`/backend): só nomes já públicos (quem assina artigo público); resposta idêntica para "não existe" vs "não publicou"; throttle + min-length anti-enumeração; autor despublicado some via trigger.
 
 ### 2.2 Frontend
