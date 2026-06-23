@@ -35,6 +35,10 @@ export function useSearchParamsState(): {
     opts?: { push?: boolean },
   ) => void;
   clearFilter: (keys?: readonly FilterKey[]) => void;
+  setFilters: (
+    updates: Partial<Record<FilterKey, string | number | undefined>>,
+    opts?: { push?: boolean },
+  ) => void;
 } {
   const [params, setParams] = useSearchParams();
 
@@ -98,5 +102,29 @@ export function useSearchParamsState(): {
     [params, setParams],
   );
 
-  return { state, setQ, setFilter, clearFilter };
+  // Escrita ATÔMICA de vários filtros numa única atualização de URL. Dois
+  // `setFilter` no mesmo handler leem o mesmo `params` (stale) e o segundo
+  // sobrescreve o primeiro — `setFilters` constrói UM `URLSearchParams` e chama
+  // `setParams` UMA vez. Mesma regra push/replace (default PUSH, ADR-048).
+  const setFilters = useCallback(
+    (
+      updates: Partial<Record<FilterKey, string | number | undefined>>,
+      opts: { push?: boolean } = {},
+    ) => {
+      const next = new URLSearchParams(params);
+      (
+        Object.entries(updates) as [FilterKey, string | number | undefined][]
+      ).forEach(([key, value]) => {
+        const raw =
+          value === undefined || value === null ? '' : String(value).trim();
+        if (raw.length === 0) next.delete(key);
+        else next.set(key, raw);
+      });
+      const push = opts.push ?? true;
+      setParams(next, { replace: !push });
+    },
+    [params, setParams],
+  );
+
+  return { state, setQ, setFilter, clearFilter, setFilters };
 }
