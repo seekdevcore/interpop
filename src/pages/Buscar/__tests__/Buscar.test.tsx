@@ -42,7 +42,7 @@ describe('Buscar — montagem da pagina (DESIGN-v3 §2.5)', () => {
     expect(input).toHaveAttribute('type', 'search');
   });
 
-  it('renderiza FilterChips shell vazia ("Sem filtros ativos")', () => {
+  it('renderiza a barra de filtros vazia ("Sem filtros ativos")', () => {
     wrap(<Buscar />);
     expect(screen.getByText(/sem filtros ativos/i)).toBeDefined();
   });
@@ -55,10 +55,15 @@ describe('Buscar — montagem da pagina (DESIGN-v3 §2.5)', () => {
     ).toBeDefined();
   });
 
-  it('NAO renderiza nenhum role="combobox" (ADR-028)', () => {
+  it('o input de busca NAO é combobox (ADR-028); filtros usam popover próprio', () => {
     const { container } = wrap(<Buscar />);
+    // ADR-028: a busca principal é input type="search" puro, não combobox.
+    const searchbox = screen.getByRole('searchbox');
+    expect(searchbox.getAttribute('role')).not.toBe('combobox');
+    // Nenhum combobox ABERTO no load. O FilterAuthor da F-31 É um combobox
+    // (exceção justificada à ADR-028), mas só monta com o popover aberto —
+    // fechado por padrão, nada de combobox no DOM inicial.
     expect(container.querySelector('[role="combobox"]')).toBeNull();
-    expect(container.querySelector('[aria-expanded]')).toBeNull();
   });
 
   it('quando ?q presente, ainda renderiza o input pre-populado', () => {

@@ -21,7 +21,7 @@ import { ErrorBoundary } from 'react-error-boundary';
 import { useQueryClient } from '@tanstack/react-query';
 
 import { SearchInput } from './components/SearchInput';
-import { FilterChips } from './components/FilterChips';
+import { FilterBar } from './components/FilterBar';
 import { SearchResults } from './components/SearchResults';
 import { SearchErrorFallback } from './components/SearchErrorFallback';
 import { ResultsSkeleton } from './components/Skeletons';
@@ -29,6 +29,7 @@ import { useSearch } from './hooks/useSearch';
 
 import './Buscar.css';
 import './components/FilterChips.css';
+import './components/FilterBar.css';
 import './components/ResultCard.css';
 import './components/SearchStates.css';
 
@@ -69,7 +70,7 @@ export function Buscar() {
 
       <SearchInput />
 
-      <FilterChips />
+      <FilterBar />
 
       <ResultsRegion />
     </main>

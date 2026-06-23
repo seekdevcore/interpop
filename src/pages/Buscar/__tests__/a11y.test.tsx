@@ -19,7 +19,7 @@
  * NVDA/VoiceOver manual já está no roadmap como TX-20.
  */
 import type { ReactNode } from 'react';
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { render } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -39,6 +39,23 @@ declare module 'vitest' {
 
 expect.extend({ toHaveNoViolations });
 
+// FilterBar (via FilterAuthor/FilterCategory) busca filtros — mocka o service
+// e o debounce para o axe rodar sem rede.
+vi.mock('../services/filtersService', () => ({
+  fetchCategories: vi
+    .fn()
+    .mockResolvedValue([{ id: 1, name: 'Música', slug: 'musica' }]),
+  fetchAuthor: vi
+    .fn()
+    .mockResolvedValue({ id: 'joao-silva', name: 'João Silva' }),
+  fetchAuthors: vi.fn().mockResolvedValue([]),
+  CATEGORIES_STALE_TIME: Infinity,
+  AUTHORS_STALE_TIME: 0,
+}));
+vi.mock('../hooks/useDebouncedValue', () => ({
+  useDebouncedValue: (v: string) => v,
+}));
+
 import { EmptyState } from '../components/EmptyState';
 import { EmptyResults } from '../components/EmptyResults';
 import { RateLimitedState } from '../components/RateLimitedState';
@@ -46,7 +63,7 @@ import { SearchErrorFallback } from '../components/SearchErrorFallback';
 import { ResultsSkeleton } from '../components/Skeletons';
 import { SearchInput } from '../components/SearchInput';
 import { ResultCard } from '../components/ResultCard';
-import { FilterChips } from '../components/FilterChips';
+import { FilterBar } from '../components/FilterBar';
 import Buscar from '../Buscar';
 import type { SearchResultItem } from '../types';
 
@@ -133,14 +150,14 @@ describe('A11y axe-core — componentes interativos', () => {
     expect(await axe(container)).toHaveNoViolations();
   });
 
-  it('FilterChips estado vazio: zero violações', async () => {
-    const { container } = render(wrap(<FilterChips />));
+  it('FilterBar estado vazio: zero violações', async () => {
+    const { container } = render(wrap(<FilterBar />));
     expect(await axe(container)).toHaveNoViolations();
   });
 
-  it('FilterChips com filtros aplicados: zero violações', async () => {
+  it('FilterBar com filtros aplicados: zero violações', async () => {
     const { container } = render(
-      wrap(<FilterChips />, '/buscar?q=kpop&category=1&author=joao-silva'),
+      wrap(<FilterBar />, '/buscar?q=kpop&category=1&author=joao-silva'),
     );
     expect(await axe(container)).toHaveNoViolations();
   });
