@@ -1,0 +1,13 @@
+/* FilterBar (F-31) — barra de filtros. Reutiliza .filter-chip* de FilterChips.css. */
+.filter-bar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+
+.filter-bar__triggers {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--sp-2);
+}
