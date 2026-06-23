@@ -1,0 +1,70 @@
+/* FilterAuthor (F-31 CA16) — combobox APG. Tokens existentes, radius-md, foco visível. */
+.filter-author {
+  position: relative;
+  display: inline-block;
+}
+
+.filter-author__trigger {
+  padding: var(--sp-2) var(--sp-3);
+  border: 1px solid var(--clr-border);
+  border-radius: var(--radius-md);
+  background: var(--clr-surface);
+  color: var(--clr-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.filter-author__trigger:focus-visible,
+.filter-author__input:focus-visible {
+  outline: 2px solid var(--clr-primary);
+  outline-offset: 2px;
+}
+
+.filter-author__popover {
+  position: absolute;
+  z-index: 20;
+  inset-block-start: calc(100% + var(--sp-1));
+  inset-inline-start: 0;
+  min-inline-size: 16rem;
+  padding: var(--sp-2);
+  border: 1px solid var(--clr-border);
+  border-radius: var(--radius-md);
+  background: var(--clr-surface);
+  box-shadow: 0 6px 24px rgb(17 20 24 / 12%);
+}
+
+.filter-author__input {
+  inline-size: 100%;
+  padding: var(--sp-2) var(--sp-3);
+  border: 1px solid var(--clr-border);
+  border-radius: var(--radius-md);
+  background: var(--clr-surface);
+  color: var(--clr-text);
+  font: inherit;
+}
+
+.filter-author__list {
+  max-block-size: 16rem;
+  margin: var(--sp-2) 0 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.filter-author__option {
+  padding: var(--sp-2) var(--sp-3);
+  border-radius: var(--radius-md);
+  color: var(--clr-text);
+  cursor: pointer;
+}
+
+.filter-author__option:hover,
+.filter-author__option[aria-selected='true'] {
+  background: var(--clr-chip-bg-hover);
+}
+
+.filter-author__status {
+  padding: var(--sp-2) var(--sp-3);
+  color: var(--clr-subtle, #6b7280);
+  font-size: 0.875rem;
+}
