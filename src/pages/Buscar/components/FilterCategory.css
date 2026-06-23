@@ -1,0 +1,67 @@
+/* FilterCategory (F-31 CA17) — tokens existentes (ADR-029), radius-md, foco visível. */
+.filter-category {
+  position: relative;
+  display: inline-block;
+}
+
+.filter-category__trigger {
+  padding: var(--sp-2) var(--sp-3);
+  border: 1px solid var(--clr-border);
+  border-radius: var(--radius-md);
+  background: var(--clr-surface);
+  color: var(--clr-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.filter-category__trigger:focus-visible,
+.filter-category__item:focus-visible {
+  outline: 2px solid var(--clr-primary);
+  outline-offset: 2px;
+}
+
+.filter-category__menu {
+  position: absolute;
+  z-index: 20;
+  inset-block-start: calc(100% + var(--sp-1));
+  inset-inline-start: 0;
+  min-inline-size: 12rem;
+  margin: 0;
+  padding: var(--sp-1);
+  list-style: none;
+  border: 1px solid var(--clr-border);
+  border-radius: var(--radius-md);
+  background: var(--clr-surface);
+  box-shadow: 0 6px 24px rgb(17 20 24 / 12%);
+}
+
+.filter-category__item {
+  display: flex;
+  align-items: center;
+  inline-size: 100%;
+  padding: var(--sp-2) var(--sp-3);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--clr-text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.filter-category__item:hover {
+  background: var(--clr-chip-bg-hover);
+}
+
+/* Estado selecionado: espelha o chip ativo (sem nova paleta). */
+.filter-category__item[aria-checked='true'] {
+  background: var(--clr-chip-bg);
+  color: var(--clr-chip-on);
+  font-weight: 600;
+}
+
+.filter-category__status {
+  padding: var(--sp-2) var(--sp-3);
+  color: var(--clr-subtle, #6b7280);
+  font-size: 0.875rem;
+}
