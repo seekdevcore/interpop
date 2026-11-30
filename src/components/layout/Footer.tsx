@@ -118,11 +118,11 @@ export function Footer() {
               />
               <Button
                 type="submit"
-                variant="primary"
+                variant="inverse"
                 size="md"
                 disabled={status === 'loading'}
               >
-                {status === 'loading' ? 'Inscrevendo…' : 'Inscrever'}
+                {status === 'loading' ? 'Inscrevendo…' : 'Inscreva-se'}
               </Button>
             </form>
           )}
