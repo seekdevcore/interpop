@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { AuthLayout } from '@/components/layout/AuthLayout';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
@@ -9,7 +9,10 @@ import './Auth.css';
 
 export function Login() {
   const navigate = useNavigate();
+  const location = useLocation();
   const { login } = useAuth();
+  // Aviso deixado por outra tela (ex.: /perfil depois de trocar a senha).
+  const notice = (location.state as { notice?: string } | null)?.notice;
 
   const [form, setForm] = useState({ email: '', password: '' });
   const [showPassword, setShowPassword] = useState(false);
@@ -40,6 +43,11 @@ export function Login() {
       subheading="Entre com sua conta para continuar lendo."
     >
       <form onSubmit={handleSubmit} className="auth-form" noValidate>
+        {notice && !error && (
+          <p className="auth-notice" role="status">
+            {notice}
+          </p>
+        )}
         {error && (
           <p className="auth-error" role="alert">
             {error}

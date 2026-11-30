@@ -116,3 +116,15 @@
   color: #b91c1c;
   font-size: var(--text-sm);
 }
+
+/* Aviso neutro vindo de outra tela (ex.: senha trocada no /perfil).
+   Texto #047857 sobre --clr-success-soft dá ~5:1 (AA); o --clr-success
+   (#059669) ficaria abaixo de 4.5:1 em texto pequeno. */
+.auth-notice {
+  background: var(--clr-success-soft);
+  border: 1px solid #a7f3d0;
+  border-radius: var(--radius-md);
+  padding: var(--sp-3) var(--sp-4);
+  color: #047857;
+  font-size: var(--text-sm);
+}

@@ -307,32 +307,7 @@
   word-break: break-all;
 }
 
-.navbar-menu__role-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: var(--text-xs);
-  font-weight: 600;
-  padding: 2px var(--sp-2);
-  border-radius: var(--radius-full);
-}
-
-.navbar-menu__role-badge--dev {
-  background: #fef3c7;
-  color: #92400e;
-  border: 1px solid #fcd34d;
-  font-weight: 700;
-}
-
-.navbar-menu__role-badge--admin {
-  background: var(--clr-primary-100);
-  color: var(--clr-primary-dark);
-}
-
-.navbar-menu__role-badge--editor {
-  background: #faeeeb;
-  color: #a8554c;
-}
+/* Selo de cargo: componente RoleBadge (ui/RoleBadge.css). */
 
 .navbar-menu__divider {
   height: 1px;
