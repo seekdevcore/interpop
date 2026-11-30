@@ -4,6 +4,9 @@
  * Strategy:
  *  - On mount, calls GET /api/auth/me/ to restore session from the httpOnly JWT cookie.
  *  - login() posts credentials → sets cookie server-side → stores user in state.
+ *    Com 2FA (ADR-049) o backend pode responder um desafio em vez do usuário:
+ *    login() devolve o desafio, ninguém fica logado, e a tela do login chama
+ *    completeLogin() depois do segundo fator.
  *  - logout() calls the backend to blacklist the refresh token, then clears state.
  *  - The axios interceptor (api.ts) silently refreshes expired access tokens.
  *  - When refresh fails the 'auth:logout' CustomEvent is fired and we clear state.
@@ -16,7 +19,12 @@ import {
   useCallback,
   type ReactNode,
 } from 'react';
-import { authService, type ApiUser } from '../services/authService';
+import {
+  authService,
+  isMfaChallenge,
+  type ApiUser,
+  type MfaChallenge,
+} from '../services/authService';
 
 interface AuthContextValue {
   currentUser: ApiUser | null;
@@ -27,7 +35,12 @@ interface AuthContextValue {
   /** Dev OU admin OU editor — pode publicar artigos e acessar /admin (UI adapta). */
   canPublish: boolean;
   isLoading: boolean;
-  login: (email: string, password: string) => Promise<void>;
+  /** Devolve `null` quando a sessão abriu, ou o desafio do 2FA quando o
+   *  backend pede o segundo fator (aí ninguém fica logado ainda). */
+  login: (email: string, password: string) => Promise<MfaChallenge | null>;
+  /** Marca o usuário depois do segundo fator (o backend já gravou os
+   *  cookies na resposta de login/2fa ou do confirm forçado). */
+  completeLogin: (user: ApiUser) => void;
   logout: () => Promise<void>;
   /** Re-busca o usuário no backend e atualiza o estado.
    *  Usar após mudanças no perfil (avatar, nome, bio) para refletir no
@@ -64,8 +77,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const login = useCallback(async (email: string, password: string) => {
     const { data } = await authService.login({ email, password });
+    if (isMfaChallenge(data)) return data;
     setCurrentUser(data);
+    return null;
   }, []);
+
+  const completeLogin = useCallback(
+    (user: ApiUser) => setCurrentUser(user),
+    [],
+  );
 
   const logout = useCallback(async () => {
     try {
@@ -104,6 +124,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         canPublish,
         isLoading,
         login,
+        completeLogin,
         logout,
         refreshUser,
         endSession,

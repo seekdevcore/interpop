@@ -9,6 +9,7 @@ import type {
   DemoBanRequest,
   DemoComment,
   DemoUser,
+  Role,
 } from './fixtures';
 
 /** `User.full_name` / `User.avatar_initial` (users/models.py). */
@@ -31,6 +32,31 @@ export function publicUser(u: DemoUser) {
     avatar_initial: avatarInitial(u),
     date_joined: u.date_joined,
     is_banned: u.is_banned,
+  };
+}
+
+/** Cargos com 2FA obrigatória (`MFA_REQUIRED_ROLES`, ADR-049). */
+export const MFA_REQUIRED_ROLES: ReadonlySet<Role> = new Set([
+  'dev',
+  'admin',
+  'editor',
+]);
+export const mfaRequired = (u: DemoUser) => MFA_REQUIRED_ROLES.has(u.role);
+
+/**
+ * UserMeSerializer: o dono da conta. Soma o e-mail e o estado do 2FA ao
+ * público. Só sai nas rotas de /auth que devolvem a própria conta; autor de
+ * artigo e de comentário continua com `publicUser`.
+ */
+export function meUser(u: DemoUser) {
+  return {
+    ...publicUser(u),
+    email: u.email,
+    mfa: {
+      enabled: Boolean(u.mfa_confirmed_at),
+      confirmed_at: u.mfa_confirmed_at ?? null,
+      required: mfaRequired(u),
+    },
   };
 }
 
