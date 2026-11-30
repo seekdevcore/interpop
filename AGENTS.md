@@ -18,7 +18,7 @@ Atue como **sócio estratégico sênior**, não como assistente passivo. Cinco r
 
 ## 1. Comandos do projeto (leitura obrigatória)
 
-**Atalho (`Makefile`, Linux e macOS):** `make up` sobe backend e frontend em segundo plano e espera os dois responderem; `make down` para os dois; `make status` e `make logs` acompanham; `make` lista os demais alvos. Abra `http://localhost:5173`, não `127.0.0.1`, porque o CORS do backend só aceita `localhost`. Agentes de IA rodam testes pelos comandos diretos das tabelas abaixo, não por `make test*`, para o teste entrar na fila de testes da máquina.
+**Atalho (`Makefile`, Linux e macOS):** `make up` sobe backend e frontend em segundo plano e espera os dois responderem; `make down` para os dois; `make status` e `make logs` acompanham; `make` lista os demais alvos. Abra `http://localhost:5173`, não `127.0.0.1`, porque o CORS do backend só aceita `localhost`.
 
 ### Frontend (Node + npm)
 
