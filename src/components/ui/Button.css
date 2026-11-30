@@ -59,6 +59,25 @@
   color: var(--clr-text);
 }
 
+/* Para superfícies escuras: o "Inscreva-se" do rodapé (--clr-primary-dark)
+   e o "Assinar" do cartão da Newsletter (--clr-primary). Com primary, botão
+   e anel de foco ficavam azul-marinho sobre azul-marinho (1,1:1 e 1:1,
+   WCAG 1.4.11 e 2.4.7). Medidas no report da Fatia 1 (réplica animada).
+   O anel de foco global é azul-marinho, então aqui ele é branco. */
+.btn--inverse {
+  background: var(--clr-white);
+  color: var(--clr-primary);
+  border: 2px solid var(--clr-white);
+}
+.btn--inverse:hover:not(:disabled, [aria-disabled='true']) {
+  background: var(--clr-primary-50);
+  border-color: var(--clr-primary-50);
+}
+.btn--inverse:focus-visible {
+  outline: 2px solid var(--clr-white);
+  outline-offset: 3px;
+}
+
 /* Sizes */
 .btn--sm {
   font-size: var(--text-xs);

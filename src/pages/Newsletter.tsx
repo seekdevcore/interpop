@@ -87,7 +87,7 @@ export function Newsletter() {
                 />
                 <Button
                   type="submit"
-                  variant="primary"
+                  variant="inverse"
                   size="lg"
                   disabled={status === 'loading'}
                 >
