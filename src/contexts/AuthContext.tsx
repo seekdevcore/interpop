@@ -34,6 +34,10 @@ interface AuthContextValue {
    *  Navbar e outros consumers sem precisar de reload. Silencioso em falha
    *  de rede — mantém o estado atual. */
   refreshUser: () => Promise<void>;
+  /** Limpa o usuário no front sem chamar o backend. Para quando o servidor
+   *  já encerrou a sessão (ex.: troca de senha apaga os cookies). Chamar
+   *  logout() nesse caso daria 401 e uma tentativa de refresh à toa. */
+  endSession: () => void;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -72,6 +76,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setCurrentUser(null);
   }, []);
 
+  const endSession = useCallback(() => setCurrentUser(null), []);
+
   const refreshUser = useCallback(async () => {
     try {
       const { data } = await authService.me();
@@ -100,6 +106,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         login,
         logout,
         refreshUser,
+        endSession,
       }}
     >
       {children}

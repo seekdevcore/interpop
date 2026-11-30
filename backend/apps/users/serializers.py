@@ -3,8 +3,10 @@ import re
 from django.contrib.auth import authenticate
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
+from django.db import transaction
 from rest_framework import serializers
 
+from .avatar import process_avatar
 from .models import PasswordResetToken, User
 
 # Handle público: letras, números, ponto, hífen ou underline (ex.: Intetsu_Gabe).
@@ -40,6 +42,20 @@ class UserPublicSerializer(serializers.ModelSerializer):
             'id', 'username', 'full_name', 'first_name', 'last_name',
             'role', 'bio', 'avatar', 'avatar_initial', 'date_joined', 'is_banned',
         ]
+
+
+# ── O próprio usuário (/me, login, cadastro) ─────────────────────────────────
+
+class UserMeSerializer(UserPublicSerializer):
+    """Público + o próprio e-mail. Só para respostas ao dono da conta.
+
+    Nunca usar aninhado: UserPublicSerializer aparece como autor em artigos,
+    comentários e moderação, e lá o e-mail não pode sair.
+    """
+
+    class Meta(UserPublicSerializer.Meta):
+        fields = UserPublicSerializer.Meta.fields + ['email']
+        read_only_fields = ['email']
 
 
 # ── Admin view of a user (includes email + stats) ────────────────────────────
@@ -139,10 +155,24 @@ class UpdateProfileSerializer(serializers.ModelSerializer):
     def validate_username(self, value):
         return _validate_username(value, exclude_pk=self.instance.pk if self.instance else None)
 
+    def validate_avatar(self, value):
+        # Limite de 15 MB, formatos, megapixels e reprocessamento: avatar.py.
+        if value is None:
+            return value
+        return process_avatar(value)
+
     def update(self, instance, validated_data):
+        old_avatar = (
+            instance.avatar.name if 'avatar' in validated_data and instance.avatar else None
+        )
         for attr, value in validated_data.items():
             setattr(instance, attr, value)
         instance.save(update_fields=list(validated_data.keys()) + ['updated_at'])
+        # A foto antiga sai do disco só depois do commit: se a transação
+        # voltar atrás, o banco ainda aponta para ela.
+        if old_avatar and old_avatar != instance.avatar.name:
+            storage = instance.avatar.storage
+            transaction.on_commit(lambda: storage.delete(old_avatar))
         return instance
 
 
