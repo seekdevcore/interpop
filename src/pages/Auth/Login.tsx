@@ -1,16 +1,54 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { AuthLayout } from '@/components/layout/AuthLayout';
+import { MfaActivation } from '@/components/mfa/MfaActivation';
+import { MfaLoginCode } from '@/components/mfa/MfaLoginCode';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { useAuth } from '@/contexts/AuthContext';
+import type { ApiUser } from '@/services/authService';
 import { extractApiError } from '@/utils/extractApiError';
 import './Auth.css';
+
+/**
+ * Login em até duas etapas (ADR-049, Fatia B).
+ *
+ * A segunda etapa só existe se a resposta do login pedir: `mfa_required`
+ * (código do app ou de recuperação) ou `mfa_setup_required` (cargo que
+ * exige 2FA e ainda não ativou: o cadastro acontece aqui, com o
+ * `mfa_token`). Sem isso o login entra direto, como antes do 2FA.
+ */
+type Stage =
+  | { kind: 'senha' }
+  | { kind: 'codigo'; token: string }
+  | { kind: 'cadastro'; token: string };
+
+const HEADINGS = {
+  senha: {
+    heading: 'Bem-vindo de volta',
+    subheading: 'Entre com sua conta para continuar lendo.',
+  },
+  codigo: {
+    heading: 'Digite o código do app autenticador',
+    subheading:
+      'Abra o app autenticador no celular e digite o código de 6 dígitos da Interpop.',
+  },
+  recuperacao: {
+    heading: 'Digite um código de recuperação',
+    subheading:
+      'Use um dos códigos que você guardou ao ativar a verificação. Cada um vale uma vez.',
+  },
+  cadastro: {
+    heading: 'Ative a verificação em duas etapas',
+    subheading:
+      'O seu cargo exige, além da senha, um código do app autenticador. Leva um minuto.',
+  },
+};
 
 export function Login() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { login } = useAuth();
+  const { login, completeLogin, refreshUser } = useAuth();
   // Aviso deixado por outra tela (ex.: /perfil depois de trocar a senha).
   const notice = (location.state as { notice?: string } | null)?.notice;
 
@@ -18,6 +56,16 @@ export function Login() {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [stage, setStage] = useState<Stage>({ kind: 'senha' });
+  const [recovery, setRecovery] = useState(false);
+
+  // Ao voltar da segunda etapa o campo da senha só existe depois do render.
+  const focusPassword = useRef(false);
+  useEffect(() => {
+    if (!focusPassword.current) return;
+    focusPassword.current = false;
+    document.getElementById('password')?.focus();
+  });
 
   const set =
     (field: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) =>
@@ -28,8 +76,19 @@ export function Login() {
     setError('');
     setLoading(true);
     try {
-      await login(form.email, form.password);
-      navigate('/');
+      const challenge = await login(form.email, form.password);
+      if (!challenge) {
+        navigate('/');
+        return;
+      }
+      // A senha já cumpriu o papel; o token do desafio vale 5 minutos.
+      setForm((f) => ({ ...f, password: '' }));
+      setRecovery(false);
+      setStage(
+        'mfa_setup_required' in challenge
+          ? { kind: 'cadastro', token: challenge.mfa_token }
+          : { kind: 'codigo', token: challenge.mfa_token },
+      );
     } catch (err: unknown) {
       setError(extractApiError(err, 'Erro inesperado.'));
     } finally {
@@ -37,11 +96,63 @@ export function Login() {
     }
   };
 
+  /** Recomeça pela senha, com o e-mail preenchido (e um aviso, se houver). */
+  function backToPassword(message = '') {
+    focusPassword.current = true;
+    setForm((f) => ({ ...f, password: '' }));
+    setRecovery(false);
+    setError(message);
+    setStage({ kind: 'senha' });
+  }
+
+  function finish(user: ApiUser) {
+    completeLogin(user);
+    navigate('/');
+  }
+
+  if (stage.kind === 'codigo') {
+    const texts = recovery ? HEADINGS.recuperacao : HEADINGS.codigo;
+    return (
+      <AuthLayout heading={texts.heading} subheading={texts.subheading}>
+        <MfaLoginCode
+          mfaToken={stage.token}
+          recovery={recovery}
+          onRecoveryChange={setRecovery}
+          onSuccess={finish}
+          onExpired={backToPassword}
+          onBack={() => backToPassword()}
+        />
+      </AuthLayout>
+    );
+  }
+
+  if (stage.kind === 'cadastro') {
+    return (
+      <AuthLayout {...HEADINGS.cadastro}>
+        <MfaActivation
+          mfaToken={stage.token}
+          headingLevel={2}
+          idPrefix="login-mfa"
+          layout="auth"
+          className="auth-form"
+          cancelLabel="Voltar para a senha"
+          onCancel={() => backToPassword()}
+          onExpired={backToPassword}
+          onDone={(result) => {
+            // O confirm do cadastro forçado já abriu a sessão (cookies).
+            if (result.user) {
+              finish(result.user);
+              return;
+            }
+            void refreshUser().then(() => navigate('/'));
+          }}
+        />
+      </AuthLayout>
+    );
+  }
+
   return (
-    <AuthLayout
-      heading="Bem-vindo de volta"
-      subheading="Entre com sua conta para continuar lendo."
-    >
+    <AuthLayout {...HEADINGS.senha}>
       <form onSubmit={handleSubmit} className="auth-form" noValidate>
         {notice && !error && (
           <p className="auth-notice" role="status">

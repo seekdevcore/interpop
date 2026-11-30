@@ -26,7 +26,13 @@ import type { AxiosError } from 'axios';
 import { demoHandlers } from '@/mocks/handlers';
 import { demoDb, DEMO_ACCOUNTS } from '@/mocks/demo/db';
 import articleService from '@/services/articleService';
-import { authService } from '@/services/authService';
+import {
+  authService,
+  isMfaChallenge,
+  type ApiUser,
+  type MfaChallenge,
+} from '@/services/authService';
+import { mfaService } from '@/services/mfaService';
 import commentService from '@/services/commentService';
 import moderationService from '@/services/moderationService';
 import newsletterService from '@/services/newsletterService';
@@ -47,8 +53,26 @@ const DEV = DEMO_ACCOUNTS.find((a) => a.role === 'dev')!.email;
 const EDITOR = DEMO_ACCOUNTS.find((a) => a.role === 'editor')!.email;
 const READER = DEMO_ACCOUNTS.find((a) => a.role === 'user')!.email;
 
-async function loginAs(email: string) {
+/**
+ * Entra na conta, completando o 2FA quando o login pede (ADR-049): a equipe
+ * (dev, admin, editor) tem 2FA obrigatória, e no demo qualquer código de 6
+ * dígitos vale, menos 000000.
+ */
+async function loginAs(email: string): Promise<ApiUser> {
   const { data } = await authService.login({ email, password: 'qualquer' });
+  if (!isMfaChallenge(data)) return data;
+  if ('mfa_required' in data) {
+    return (await mfaService.verifyLogin(data.mfa_token, '123456')).data;
+  }
+  await mfaService.setup({ mfa_token: data.mfa_token });
+  const { data: done } = await mfaService.confirm('123456', data.mfa_token);
+  return done.user!;
+}
+
+/** Login que deve parar no desafio do 2FA. */
+async function challengeFor(email: string): Promise<MfaChallenge> {
+  const { data } = await authService.login({ email, password: 'qualquer' });
+  if (!isMfaChallenge(data)) throw new Error('esperava desafio de 2FA');
   return data;
 }
 
@@ -686,5 +710,172 @@ describe('busca editorial', () => {
     expect(flood.status).toBe(429);
     const zero = await fetchSearch({ q: 'qzxzqzx' });
     expect(zero.results).toEqual([]);
+  });
+});
+
+describe('2FA (ADR-049, contrato fixado pelo front)', () => {
+  it('leitor sem 2FA: login direto, com e-mail e mfa no usuário', async () => {
+    const { data } = await authService.login({
+      email: READER,
+      password: 'x',
+    });
+    expect(isMfaChallenge(data)).toBe(false);
+    expect(data).toMatchObject({
+      email: READER,
+      mfa: { enabled: false, confirmed_at: null, required: false },
+    });
+    const { data: me } = await authService.me();
+    expect(me.mfa).toEqual({
+      enabled: false,
+      confirmed_at: null,
+      required: false,
+    });
+  });
+
+  it('equipe sem app cadastrado: mfa_setup_required, sem sessão', async () => {
+    const challenge = await challengeFor(EDITOR);
+    expect(challenge).toMatchObject({ mfa_setup_required: true });
+    expect(challenge.mfa_token).toEqual(expect.any(String));
+    expect((await failure(authService.me())).status).toBe(401);
+  });
+
+  it('cadastro forçado: setup com token, confirm abre a sessão', async () => {
+    const { mfa_token } = await challengeFor(EDITOR);
+    const { data: setup } = await mfaService.setup({ mfa_token });
+    expect(setup.otpauth_uri).toMatch(/^otpauth:\/\/totp\/Interpop:/);
+    expect(setup.qr_svg).toMatch(/^<svg/);
+    expect(setup.secret).toMatch(/^[A-Z2-7]{32}$/);
+
+    const res = await failure(mfaService.confirm('000000', mfa_token));
+    expect(res).toEqual({ status: 400, data: { code: ['Código inválido.'] } });
+
+    const { data } = await mfaService.confirm('123 456', mfa_token);
+    expect(data.recovery_codes).toHaveLength(10);
+    for (const code of data.recovery_codes)
+      expect(code).toMatch(/^[a-z2-7]{8}$/);
+    expect(data.user).toMatchObject({
+      role: 'editor',
+      mfa: { enabled: true, required: true },
+    });
+    const { data: me } = await authService.me();
+    expect(me.mfa?.confirmed_at).toEqual(expect.any(String));
+  });
+
+  it('com 2FA ativa: mfa_required, e o código abre a sessão', async () => {
+    await loginAs(EDITOR);
+    await authService.logout();
+    const challenge = await challengeFor(EDITOR);
+    expect(challenge).toMatchObject({ mfa_required: true });
+
+    const bad = await failure(
+      mfaService.verifyLogin(challenge.mfa_token, '000000'),
+    );
+    expect(bad).toEqual({ status: 400, data: { code: ['Código inválido.'] } });
+
+    const { data: user } = await mfaService.verifyLogin(
+      challenge.mfa_token,
+      '123-456',
+    );
+    expect(user).toMatchObject({ role: 'editor', mfa: { enabled: true } });
+    expect((await authService.me()).data.id).toBe(user.id);
+  });
+
+  it('código de recuperação entra uma vez só', async () => {
+    const { mfa_token } = await challengeFor(EDITOR);
+    await mfaService.setup({ mfa_token });
+    const {
+      data: { recovery_codes },
+    } = await mfaService.confirm('123456', mfa_token);
+    await authService.logout();
+
+    const first = await challengeFor(EDITOR);
+    const upper = recovery_codes[0].toUpperCase();
+    await mfaService.verifyLogin(first.mfa_token, upper);
+    await authService.logout();
+
+    const second = await challengeFor(EDITOR);
+    const res = await failure(
+      mfaService.verifyLogin(second.mfa_token, recovery_codes[0]),
+    );
+    expect(res.status).toBe(400);
+  });
+
+  it('o 5º código errado já devolve 401 e invalida o token', async () => {
+    await loginAs(EDITOR);
+    await authService.logout();
+    const { mfa_token } = await challengeFor(EDITOR);
+    for (let i = 0; i < 4; i += 1) {
+      const res = await failure(mfaService.verifyLogin(mfa_token, '000000'));
+      expect(res.status).toBe(400);
+    }
+    const fifth = await failure(mfaService.verifyLogin(mfa_token, '000000'));
+    expect(fifth.status).toBe(401);
+    const after = await failure(mfaService.verifyLogin(mfa_token, '123456'));
+    expect(after.status).toBe(401);
+  });
+
+  it('token desconhecido → 401', async () => {
+    const res = await failure(mfaService.verifyLogin('inventado', '123456'));
+    expect(res.status).toBe(401);
+  });
+
+  it('leitor ativa pelo /perfil: senha → QR → código → códigos', async () => {
+    expect(
+      (await failure(mfaService.setup({ current_password: 'x' }))).status,
+    ).toBe(401);
+    await loginAs(READER);
+
+    const empty = await failure(mfaService.setup({ current_password: '' }));
+    expect(empty.status).toBe(400);
+    expect(empty.data.current_password).toBeDefined();
+
+    await mfaService.setup({ current_password: 'qualquer' });
+    const { data } = await mfaService.confirm('123456');
+    expect(data.recovery_codes).toHaveLength(10);
+    expect(data.user).toBeUndefined();
+    expect((await authService.me()).data.mfa).toMatchObject({
+      enabled: true,
+      required: false,
+    });
+
+    const again = await failure(mfaService.setup({ current_password: 'x' }));
+    expect(again.status).toBe(400);
+  });
+
+  it('gerar novos códigos invalida os antigos', async () => {
+    await loginAs(READER);
+    await mfaService.setup({ current_password: 'x' });
+    const {
+      data: { recovery_codes: old },
+    } = await mfaService.confirm('123456');
+
+    const bad = await failure(
+      mfaService.regenerateRecoveryCodes('x', '000000'),
+    );
+    expect(bad.status).toBe(400);
+    const { data } = await mfaService.regenerateRecoveryCodes('x', '123456');
+    expect(data.recovery_codes).toHaveLength(10);
+    expect(data.recovery_codes).not.toContain(old[0]);
+
+    await authService.logout();
+    const { mfa_token } = await challengeFor(READER);
+    const res = await failure(mfaService.verifyLogin(mfa_token, old[0]));
+    expect(res.status).toBe(400);
+  });
+
+  it('desativar: leitor pode (204), equipe não (403)', async () => {
+    await loginAs(READER);
+    await mfaService.setup({ current_password: 'x' });
+    await mfaService.confirm('123456');
+    const wrong = await failure(mfaService.disable('x', '000000'));
+    expect(wrong.status).toBe(400);
+    const { status } = await mfaService.disable('x', '123456');
+    expect(status).toBe(204);
+    expect((await authService.me()).data.mfa?.enabled).toBe(false);
+
+    await authService.logout();
+    await loginAs(ADMIN);
+    const res = await failure(mfaService.disable('x', '123456'));
+    expect(res.status).toBe(403);
   });
 });

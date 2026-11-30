@@ -13,6 +13,14 @@ import axios, {
   type InternalAxiosRequestConfig,
 } from 'axios';
 
+declare module 'axios' {
+  interface AxiosRequestConfig {
+    /** Não tenta renovar a sessão num 401. Para rotas sem sessão, como a
+     *  segunda etapa do 2FA (mfaService): lá o 401 é o `mfa_token` vencido. */
+    skipAuthRefresh?: boolean;
+  }
+}
+
 export const BASE_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:8000';
 
 const api = axios.create({
@@ -32,6 +40,8 @@ api.interceptors.response.use(
   async (error) => {
     const original: InternalAxiosRequestConfig & { _retry?: boolean } =
       error.config ?? {};
+
+    if (original.skipAuthRefresh) return Promise.reject(error);
 
     // O próprio refresh NÃO passa pelo fluxo de retry — senão entra em
     // deadlock: o interceptor faz `await refreshing` enquanto está dentro

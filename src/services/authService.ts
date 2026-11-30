@@ -14,6 +14,38 @@ export interface ApiUser {
   avatar_initial: string;
   date_joined: string;
   is_banned: boolean;
+  /** Estado do 2FA (ADR-049). Só vem nas respostas ao dono da conta
+   *  (`UserMeSerializer`). Ausente = o backend ainda não tem 2FA, e o /perfil
+   *  mostra a linha "Em breve", sem ação. */
+  mfa?: MfaStatus;
+}
+
+/** ADR-049, "Contrato da API (fixado pelo front)". */
+export interface MfaStatus {
+  /** Há um aparelho TOTP confirmado. */
+  enabled: boolean;
+  /** Quando o aparelho foi confirmado (ISO 8601); `null` se desativada. */
+  confirmed_at: string | null;
+  /** O cargo exige 2FA (`MFA_REQUIRED_ROLES`): não pode desativar. */
+  required: boolean;
+}
+
+/** Resposta do login quando falta o segundo fator. Nenhum cookie é gravado:
+ *  o `mfa_token` (assinado, 5 min) só serve para `/auth/login/2fa/` ou para
+ *  o cadastro forçado em `/auth/2fa/setup/` e `/auth/2fa/confirm/`. */
+export type MfaChallenge =
+  | { mfa_required: true; mfa_token: string }
+  | { mfa_setup_required: true; mfa_token: string };
+
+export type LoginResponse = ApiUser | MfaChallenge;
+
+export function isMfaChallenge(data: LoginResponse): data is MfaChallenge {
+  return (
+    typeof data === 'object' &&
+    data !== null &&
+    ('mfa_required' in data || 'mfa_setup_required' in data) &&
+    typeof (data as { mfa_token?: unknown }).mfa_token === 'string'
+  );
 }
 
 export interface LoginPayload {
@@ -31,8 +63,9 @@ export interface RegisterPayload {
 }
 
 export const authService = {
+  /** Devolve o usuário (sessão aberta) ou um desafio de 2FA (sem sessão). */
   login: (payload: LoginPayload) =>
-    api.post<ApiUser>('/api/v1/auth/login/', payload),
+    api.post<LoginResponse>('/api/v1/auth/login/', payload),
 
   logout: () => api.post('/api/v1/auth/logout/'),
 
