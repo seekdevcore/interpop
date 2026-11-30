@@ -24,7 +24,19 @@ A partir de música, moda, cinema, literatura e cultura digital, o Interpop inve
 
 ## Rodar localmente
 
-**Pré-requisitos:** Node ≥ 20.19 e `uv` instalado.
+**Pré-requisitos:** Node ≥ 20.19, `uv` e `make` (já vem no Linux e no macOS).
+
+Com o repositório clonado e o `uv` instalado (passos 0 e 1 abaixo), o caminho curto é o `make`:
+
+```bash
+make init        # uma vez: cria backend/.env, instala as dependências e migra o banco
+make superuser   # opcional: cria um admin
+make up          # sobe backend e frontend em segundo plano; abra http://localhost:5173
+make down        # para os dois
+make             # lista os outros alvos (logs, status, dev, test, lint...)
+```
+
+Passo a passo manual (Windows, ou para ver o que o `make` faz por baixo):
 
 ```bash
 # 0. Instalar uv (uma vez por máquina) — gerencia Python + deps + venv
