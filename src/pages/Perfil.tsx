@@ -10,8 +10,9 @@
  *   2. Perfil público: nome, sobrenome, @usuário e bio.
  *   3. Conta e segurança: e-mail (só leitura; trocar exige confirmação por
  *      e-mail, fora do MVP), senha (POST /auth/me/password/) e a linha da
- *      verificação em duas etapas, que por enquanto só avisa "Em breve"
- *      (ADR-049).
+ *      verificação em duas etapas (ADR-049, MfaPerfilRow). Ela só liga,
+ *      gera códigos ou desliga quando o /me traz o campo `mfa`; sem ele
+ *      fica "Em breve", sem ação.
  *
  * "Salvar alterações" fica numa barra depois dos três blocos e manda foto e
  * perfil público num PATCH só em /auth/me/ (multipart quando há foto). Se a
@@ -23,16 +24,9 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { Navigate } from 'react-router-dom';
-import {
-  Calendar,
-  Camera,
-  Info,
-  Lock,
-  Mail,
-  ShieldCheck,
-  Undo2,
-} from 'lucide-react';
+import { Calendar, Camera, Info, Lock, Mail, Undo2 } from 'lucide-react';
 import { PageLayout } from '../components/layout/PageLayout';
+import { MfaPerfilRow } from '../components/mfa/MfaPerfilRow';
 import { Avatar } from '../components/ui/Avatar';
 import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
@@ -616,34 +610,9 @@ function PerfilConteudo({ user, onPasswordChanged }: PerfilConteudoProps) {
               </form>
             )}
 
-            {/* 2FA ainda não existe (ADR-049, proposto). A linha só reserva o
-                lugar: diz "Desativada" e "Em breve", e o botão não faz nada.
-                A Fatia B do ADR liga o botão ao cadastro do app autenticador. */}
-            <div className="perfil-conta__row">
-              <span className="perfil-conta__tile" aria-hidden="true">
-                <ShieldCheck size={18} />
-              </span>
-              <div className="perfil-conta__text">
-                <h3 className="perfil-conta__label">
-                  Verificação em duas etapas
-                </h3>
-                <p className="perfil-conta__value">Desativada</p>
-                <p id="perfil-2fa-dica" className="perfil-conta__dica">
-                  Em breve: além da senha, o login vai pedir um código do app
-                  autenticador.
-                </p>
-              </div>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="perfil-conta__trigger"
-                aria-disabled="true"
-                aria-describedby="perfil-2fa-dica"
-              >
-                Ativar
-              </Button>
-            </div>
+            {/* 2FA (ADR-049): a linha só oferece ação quando o /me traz
+                `mfa`; sem ele continua "Em breve", sem ação. */}
+            <MfaPerfilRow mfa={user.mfa} onChanged={refreshUser} />
           </div>
         </section>
 

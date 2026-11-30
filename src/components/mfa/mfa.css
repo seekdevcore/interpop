@@ -1,0 +1,177 @@
+/*
+ * Verificação em duas etapas (ADR-049): peças comuns ao login e ao /perfil.
+ * O espaçamento entre blocos vem do contêiner (.auth-form ou .perfil-senha,
+ * os dois em coluna com gap); aqui só o que é próprio do 2FA.
+ */
+
+/* "Passo 2 de 3": fica colado ao título que vem logo abaixo. */
+.mfa-passo__contador {
+  margin: 0 0 calc(-1 * var(--sp-3));
+  font-size: var(--text-xs);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--clr-muted);
+}
+
+/* Recebe o foco por script quando o passo troca (tabIndex -1). O contorno
+   aparece para quem navega por teclado e some no clique. */
+.mfa-titulo {
+  margin: 0;
+  font-size: var(--text-base);
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--clr-text);
+}
+.mfa-titulo:focus:not(:focus-visible) {
+  outline: none;
+}
+
+.mfa-texto {
+  margin: 0;
+  font-size: var(--text-sm);
+  line-height: 1.55;
+  color: var(--clr-muted);
+}
+
+/* QR à esquerda e chave à direita; quebra em coluna quando falta largura
+   (cartão do login, celular). */
+.mfa-qr {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--sp-4);
+}
+
+/* Fundo branco fixo: leitor de QR precisa de contraste claro em volta. */
+.mfa-qr__img {
+  display: block;
+  flex-shrink: 0;
+  padding: var(--sp-2);
+  background: var(--clr-white);
+  border: 1px solid var(--clr-border);
+  border-radius: var(--radius-md);
+}
+
+.mfa-qr__chave {
+  flex: 1 1 200px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.mfa-chave {
+  display: block;
+  padding: var(--sp-2) var(--sp-3);
+  border-radius: var(--radius-sm);
+  background: var(--clr-primary-50);
+  color: var(--clr-text);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: var(--text-base);
+  letter-spacing: 0.04em;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+.mfa-linha-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) var(--sp-4);
+}
+
+/* Botão com cara de link ("Usar um código de recuperação") e o link
+   "Abrir no app autenticador". Alvo mínimo de 24px (WCAG 2.5.8). */
+.mfa-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  color: var(--clr-primary);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.mfa-link:hover {
+  color: var(--clr-primary-dark);
+}
+
+.mfa-campo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+.mfa-campo > .mfa-link {
+  align-self: flex-start;
+}
+
+/* Avisos de "copiado" e o resultado na linha do /perfil. A região fica
+   sempre montada (para o leitor de tela anunciar). Vazia, sai do fluxo
+   (absolute) para não somar um gap a mais no contêiner em coluna; com
+   display:none o leitor de tela não anunciaria a mudança. */
+.mfa-status {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--clr-muted);
+}
+.mfa-status:empty {
+  position: absolute;
+}
+.mfa-status--linha:not(:empty) {
+  margin-top: var(--sp-1);
+  font-weight: 600;
+  color: var(--clr-primary-dark);
+}
+
+/* Os 10 códigos em duas colunas, numerados. */
+.mfa-codes {
+  margin: 0;
+  padding: var(--sp-3) var(--sp-4);
+  columns: 2;
+  column-gap: var(--sp-6);
+  list-style: decimal inside;
+  border-radius: var(--radius-md);
+  background: var(--clr-primary-50);
+  color: var(--clr-text);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: var(--text-sm);
+}
+.mfa-codes li {
+  padding: 2px 0;
+  break-inside: avoid;
+}
+.mfa-codes li::marker {
+  color: var(--clr-muted);
+}
+
+.mfa-check {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: 24px;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  color: var(--clr-text);
+}
+.mfa-check input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--clr-primary);
+}
+.mfa-check label {
+  cursor: pointer;
+}
+
+/* "Voltar para a senha", abaixo do botão largo do login. */
+.mfa-voltar {
+  margin: 0;
+  text-align: center;
+  font-size: var(--text-sm);
+}

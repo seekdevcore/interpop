@@ -117,6 +117,7 @@ Fatos do sistema que pesam na decisão:
      - Tem os botões "Ativar", "Gerar novos códigos" e "Desativar".
      - O fluxo é próprio, fora da barra "Salvar alterações", como o da senha.
      - **Já existe a linha, sem função (30/11):** mostra "Desativada", a dica "Em breve: …" e um "Ativar" com `aria-disabled`, sem nenhuma ação. Ela não finge ativar nada, para não dar falsa segurança se a página for ao ar antes do 2FA. A Fatia B troca o botão pelo fluxo de verdade e apaga a dica.
+     - **Ligada pela Fatia B (30/11):** a linha só oferece "Ativar", "Gerar novos códigos" e "Desativar" quando o `/me` traz o campo `mfa`. Sem ele, continua como acima ("Desativada", "Em breve", `aria-disabled`). Assim o front pode ir ao ar antes da Fatia A sem oferecer uma proteção que o backend ainda não tem.
    - **Campo do código:**
      - um campo só, não seis caixas;
      - `inputmode="numeric"` e `autocomplete="one-time-code"`;
@@ -136,6 +137,45 @@ Fatos do sistema que pesam na decisão:
    - O segredo TOTP fica em texto no banco, porque o servidor precisa dele para calcular o código. Os códigos de recuperação do django-otp também ficam em texto.
    - Por isso, um vazamento do banco anula o 2FA. O backup do banco continua cifrado e fora do servidor, como o deploy já exige.
 
+## Contrato da API (fixado pelo front)
+
+A Fatia B (front) foi feita antes da Fatia A (backend). Este contrato é o que o front espera; os tipos estão em `src/services/authService.ts` e `src/services/mfaService.ts`, e o mock do demo (`src/mocks/handlers/mfa.ts`) responde igual. Se o backend precisar mudar algo, muda aqui primeiro e nos tipos depois.
+
+**Rotas:**
+
+| Rota | Corpo | Resposta |
+|---|---|---|
+| `GET /auth/me/` | — | o usuário de hoje, mais `mfa: {enabled, confirmed_at, required}` |
+| `POST /auth/login/` | `{email, password}` | o usuário, **ou** `{mfa_required: true, mfa_token}`, **ou** `{mfa_setup_required: true, mfa_token}`; nesses dois, nenhum cookie |
+| `POST /auth/login/2fa/` | `{mfa_token, code}` | o usuário e os cookies; `400` código errado; `401` token vencido ou depois de 5 erros |
+| `POST /auth/2fa/setup/` | `{current_password}` (sessão) ou `{mfa_token}` (forçado) | `{otpauth_uri, qr_svg, secret}` |
+| `POST /auth/2fa/confirm/` | `{code}`, mais `mfa_token` no forçado | `{recovery_codes: string[]}`; no forçado também `user` e os cookies |
+| `POST /auth/2fa/recovery/regenerate/` | `{current_password, code}` | `{recovery_codes}` |
+| `POST /auth/2fa/disable/` | `{current_password, code}` | `204`; `403` se `mfa.required` |
+
+**Detalhes que o front assume:**
+
+1. **Onde vai o `mfa`:** em toda resposta que devolve o dono da conta, pelo `UserMeSerializer`: login, `login/2fa`, cadastro, `GET`/`PATCH /auth/me/` e o confirm forçado. Nunca no `UserPublicSerializer`, que aparece como autor de artigo e comentário.
+   - `enabled`: há um aparelho TOTP confirmado.
+   - `confirmed_at`: data ISO da confirmação, ou `null`.
+   - `required`: o cargo está em `MFA_REQUIRED_ROLES`.
+2. **O portão em produção é o `/me`, não uma variável de ambiente.** Sem o campo `mfa`, o /perfil mostra a linha de hoje ("Desativada", "Em breve", botão sem ação). A segunda etapa do login só aparece se a resposta trouxer `mfa_required` ou `mfa_setup_required`. Assim, o front pode ir ao ar antes da Fatia A sem fingir que protege nada.
+3. **`code`:**
+   - o backend normaliza antes de conferir: tira espaços e hífens e passa para minúsculas (o front também normaliza);
+   - em `login/2fa`, `regenerate` e `disable`, vale o TOTP de 6 dígitos ou um código de recuperação;
+   - em `confirm`, só o TOTP, porque o objetivo é provar que o app leu o QR.
+4. **Erros:**
+   - código errado: `400` no formato de campo do DRF, `{"code": ["Código inválido."]}`;
+   - senha errada: `400` com `{"current_password": ["Senha incorreta."]}`;
+   - `mfa_token` vencido, adulterado ou depois de 5 erros: `401` com `detail`. **A 5ª tentativa errada já responde `401`**, para a pessoa não digitar um 6º código à toa. O front volta para a senha com um aviso;
+   - limite de tentativas: `429` com `detail`, que o front mostra como veio.
+5. **`qr_svg`** é a marcação SVG crua. O front a codifica numa data URI e mostra num `<img>`, nunca com `dangerouslySetInnerHTML`: um SVG dentro do DOM pode rodar script, e num `<img>` não roda.
+6. **`secret`** vem em base32, sem espaços. O front mostra em grupos de 4 e "Copiar chave" copia o valor cru. Isso substitui o "em grupos de 4" do item 4 da Decisão: agrupar é tarefa da tela.
+7. **`otpauth_uri`** precisa começar com `otpauth://`. O front oferece "Abrir no app autenticador" com esse link, para quem ativa pelo celular e não tem como escanear a própria tela. Qualquer outro esquema é ignorado.
+8. **`setup`** substitui o aparelho ainda não confirmado, se houver. Quem fecha a tela no meio da ativação pode recomeçar. Com o 2FA já ativado, responde `400`.
+9. **As rotas com `mfa_token` não têm sessão.** O front marca essas chamadas com `skipAuthRefresh`, para o interceptor do axios não tentar renovar uma sessão que não existe.
+10. **Datas:** "Ativada desde" usa o `formatDateShort` do projeto ("30 de nov. de 2026"), o mesmo do "Membro desde" na mesma página, e não "30/11/2026" como dizia o item 8.
+
 ## Decisões em aberto (Gabriel)
 
 1. **Método:** TOTP agora e passkeys depois (recomendado), ou passkeys primeiro?
@@ -148,7 +188,7 @@ Com as duas respostas, o status muda para "Aceita" e a implementação começa p
 | Fatia | Conteúdo | Esforço |
 |---|---|---|
 | A, backend | `uv add django-otp segno`; `start_session_or_challenge`; rota `/auth/login/2fa/`; rotas `/auth/2fa/` (`setup`, `confirm`, `disable`, `recovery/regenerate`); cadastro forçado; `OTPAdminSite`; zerar o 2FA pelo painel (com AuditLog) e o comando `reset_2fa`; encerrar as sessões ao promover | cerca de 1,5 dia |
-| B, frontend | segunda etapa do login; cadastro forçado dentro do login; ligar a linha do /perfil (que já existe sem função) para ativar, desativar e gerar códigos; testes vitest e axe | cerca de 1 dia |
+| B, frontend (**feita em 30/11**, branch `feat/2fa-front`, report `docs/tests/reports/2026-11-30_20-22-08.md`) | segunda etapa do login; cadastro forçado dentro do login; ligar a linha do /perfil (que já existe sem função) para ativar, desativar e gerar códigos; testes vitest e axe | cerca de 1 dia |
 | C, Google | o login com Google (ADR-048) passa por `start_session_or_challenge`; entra junto com a Fatia 3b do Google | cerca de 2 h |
 
 ## Consequências
