@@ -34,9 +34,9 @@ export function ForgotPassword() {
       >
         <div className="auth-success">
           <svg
-            width="48"
-            height="48"
-            viewBox="0 0 24 24"
+            width="40"
+            height="40"
+            viewBox="2.25 2.25 19.5 19.5"
             fill="none"
             stroke="#16a34a"
             strokeWidth="1.5"
@@ -51,11 +51,7 @@ export function ForgotPassword() {
           <p>
             Confira sua caixa de entrada (e a pasta de spam, se necessário).
           </p>
-          <Link
-            to="/login"
-            className="btn btn--primary btn--md"
-            style={{ marginTop: '1rem', display: 'inline-block' }}
-          >
+          <Link to="/login" className="btn btn--primary btn--md">
             Voltar para o login
           </Link>
         </div>
