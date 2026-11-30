@@ -25,20 +25,21 @@ export function AuthLayout({ children, heading, subheading }: AuthLayoutProps) {
 
   return (
     <div className="auth-layout">
-      {/* Brand panel */}
-      <div className="auth-layout__brand" aria-hidden="true">
+      {/* Brand panel (só no computador). O logo é o caminho para o início;
+          o resto é decoração e fica fora da árvore de acessibilidade. */}
+      <div className="auth-layout__brand">
         <div className="auth-layout__brand-inner">
           <Link
             to="/"
             className="auth-layout__logo"
-            aria-label="Interpop — início"
+            aria-label="Interpop — página inicial"
           >
-            <img src={interpopLogo} alt="Interpop" />
+            <img src={interpopLogo} alt="" />
           </Link>
-          <blockquote className="auth-layout__tagline">
+          <blockquote className="auth-layout__tagline" aria-hidden="true">
             "O mundo acontece aqui."
           </blockquote>
-          <div className="auth-layout__brand-bottom">
+          <div className="auth-layout__brand-bottom" aria-hidden="true">
             <div className="auth-layout__dots">
               <span />
               <span />
@@ -60,8 +61,13 @@ export function AuthLayout({ children, heading, subheading }: AuthLayoutProps) {
       {/* Form panel */}
       <div className="auth-layout__form-panel">
         <div className="auth-layout__form-wrapper">
-          <Link to="/" className="auth-layout__back">
-            ← Voltar ao início
+          {/* No celular o painel da marca some; este logo leva ao início. */}
+          <Link
+            to="/"
+            className="auth-layout__home"
+            aria-label="Interpop — página inicial"
+          >
+            <img src={interpopLogo} alt="" />
           </Link>
           <div className="auth-layout__header">
             <h1>{heading}</h1>
