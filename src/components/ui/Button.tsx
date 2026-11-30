@@ -1,7 +1,9 @@
 import type { ComponentPropsWithRef, ReactNode } from 'react';
 import './Button.css';
 
-type Variant = 'primary' | 'outline' | 'ghost';
+// inverse: fundo branco e texto azul-marinho, para superfícies escuras
+// (rodapé, cartão da página Newsletter). Lá o primary some (1,1:1).
+type Variant = 'primary' | 'outline' | 'ghost' | 'inverse';
 type Size = 'sm' | 'md' | 'lg';
 
 // ComponentPropsWithRef: no React 19 o `ref` chega como prop e o spread o
