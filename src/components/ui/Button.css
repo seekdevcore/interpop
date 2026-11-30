@@ -15,8 +15,18 @@
   line-height: 1;
 }
 
-.btn:active {
+.btn:active:not(:disabled, [aria-disabled='true']) {
   transform: scale(0.98);
+}
+
+/* Desabilitado: mesmo padrão das outras telas (opacidade + cursor). Os
+   :hover abaixo usam o mesmo :not() para o botão não reagir ao mouse.
+   aria-disabled tem o mesmo visual: é o desabilitado que mantém o foco
+   (quem usa precisa bloquear a ação no handler). */
+.btn:disabled,
+.btn[aria-disabled='true'] {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 
 /* Variants */
@@ -25,7 +35,7 @@
   color: var(--clr-white);
   border: 2px solid transparent;
 }
-.btn--primary:hover {
+.btn--primary:hover:not(:disabled, [aria-disabled='true']) {
   background: var(--clr-primary-dark);
   box-shadow: var(--shadow-sm);
 }
@@ -35,7 +45,7 @@
   color: var(--clr-primary);
   border: 2px solid var(--clr-primary);
 }
-.btn--outline:hover {
+.btn--outline:hover:not(:disabled, [aria-disabled='true']) {
   background: var(--clr-primary-50);
 }
 
@@ -44,7 +54,7 @@
   color: var(--clr-muted);
   border: 2px solid transparent;
 }
-.btn--ghost:hover {
+.btn--ghost:hover:not(:disabled, [aria-disabled='true']) {
   background: var(--clr-border);
   color: var(--clr-text);
 }
