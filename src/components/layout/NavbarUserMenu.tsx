@@ -15,7 +15,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { LayoutDashboard, LogOut, UserRound } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { Avatar } from '../ui/Avatar';
-import { RoleLabel } from '../ui/RoleLabel';
+import { RoleBadge } from '../ui/RoleBadge';
 
 interface NavbarUserMenuProps {
   onAfterAction?: () => void;
@@ -121,13 +121,7 @@ export function NavbarUserMenu({ onAfterAction }: NavbarUserMenuProps = {}) {
           {currentUser.email && (
             <p className="navbar-menu__header-email">{currentUser.email}</p>
           )}
-          {showRoleBadge && (
-            <span
-              className={`navbar-menu__role-badge navbar-menu__role-badge--${currentUser.role}`}
-            >
-              <RoleLabel role={currentUser.role} />
-            </span>
-          )}
+          {showRoleBadge && <RoleBadge role={currentUser.role} />}
         </div>
 
         <div className="navbar-menu__divider" />

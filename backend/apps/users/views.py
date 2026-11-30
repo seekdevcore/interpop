@@ -15,7 +15,7 @@ from .serializers import (
     RegisterSerializer,
     UpdateProfileSerializer,
     UserAdminSerializer,
-    UserPublicSerializer,
+    UserMeSerializer,
 )
 from .services import (
     blacklist_all_user_tokens,
@@ -37,7 +37,7 @@ class LoginView(APIView):
         serializer.is_valid(raise_exception=True)
         user = serializer.validated_data['user']
         response = Response(
-            UserPublicSerializer(user, context={'request': request}).data,
+            UserMeSerializer(user, context={'request': request}).data,
             status=status.HTTP_200_OK,
         )
         issue_tokens_for_user(user, response)
@@ -64,7 +64,7 @@ class RegisterView(generics.CreateAPIView):
         serializer.is_valid(raise_exception=True)
         user = serializer.save()
         response = Response(
-            UserPublicSerializer(user, context={'request': request}).data,
+            UserMeSerializer(user, context={'request': request}).data,
             status=status.HTTP_201_CREATED,
         )
         issue_tokens_for_user(user, response)
@@ -90,7 +90,7 @@ class MeView(APIView):
 
     def get(self, request):
         return Response(
-            UserPublicSerializer(request.user, context={'request': request}).data
+            UserMeSerializer(request.user, context={'request': request}).data
         )
 
     def patch(self, request):
@@ -98,7 +98,7 @@ class MeView(APIView):
         serializer.is_valid(raise_exception=True)
         serializer.save()
         return Response(
-            UserPublicSerializer(request.user, context={'request': request}).data
+            UserMeSerializer(request.user, context={'request': request}).data
         )
 
 
