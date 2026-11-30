@@ -33,6 +33,9 @@ backend/.env
 backend/db.sqlite3
 backend/media/
 
+# PIDs e logs do `make up` (Makefile)
+.dev-pids/
+
 # Pytest + coverage (backend)
 .pytest_cache/
 .coverage
