@@ -293,7 +293,7 @@ sequenceDiagram
 
 ## 10. Open questions (próximas decisões)
 
-1. **2FA — quando e qual stack?** TOTP via `django-otp` é mainstream e barato. CONCERNS S-04 é o risco mais sério aberto. Decisão pendente: WebAuthn agora ou TOTP primeiro?
+1. **2FA — quando e qual stack?** TOTP via `django-otp` é mainstream e barato. CONCERNS S-04 é o risco mais sério aberto. Decisão pendente: WebAuthn agora ou TOTP primeiro? Proposta em [ADR-049](../../planning/adrs/ADR-049-2fa-totp-obrigatorio-equipe.md) (2026-11-30): TOTP primeiro, passkeys depois.
 2. **Email verification flow** — não existe. Cadastro emite tokens imediatos. Risco: cadastro com email alheio (spam, takeover via reset). Backlog: quando?
 3. **Social login (OAuth Google)** — sem ADR. Demanda de produto para reduzir fricção. `django-allauth` é o caminho-default. Bloqueado por: definir se identidade primária continua sendo email/senha (com Google só como conveniência) ou se Google substitui senha.
 4. **Session invalidation em mudança de email** — `MeView PATCH` não invalida sessões hoje. Atacante que troca email do alvo continua usando sessões antigas. Aplicar mesmo padrão S7?

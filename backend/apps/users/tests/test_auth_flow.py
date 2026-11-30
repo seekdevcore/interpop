@@ -39,8 +39,8 @@ def test_login_success_sets_both_cookies(reader_user, client):
     assert resp.status_code == 200
     assert resp.cookies.get(ACCESS_COOKIE) is not None
     assert resp.cookies.get(REFRESH_COOKIE) is not None
-    # Body contém payload do user serializado (UserPublicSerializer não
-    # inclui email — defensive privacy. Usar username que é safe-public).
+    # Body contém o próprio usuário (UserMeSerializer, que inclui o e-mail;
+    # ver test_me_email.py). Aqui basta conferir username e cargo.
     data = resp.json()
     assert data['username'] == 'leitor.teste'
     assert data['role'] == 'user'

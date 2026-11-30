@@ -45,7 +45,7 @@
 - **IMPACTO:** credential stuffing direcionado a `dev`/`admin` pode passar — 4 tentativas / 30 min × N IPs distintos via lista de proxies = throughput suficiente para wordlist top-1000. Comprometimento de `dev` = takeover total (role imune a ban, CLAUDE.md §4).
 - **ÉTICA (SBC §2.9):** ao deployar sem 2FA para `dev`, deliberadamente aceitamos risco de takeover total **antes** de mitigar. Se "uso indevido inevitável" for um trigger ético, fechar `/admin/` em prod via firewall ou WireGuard até 2FA chegar.
 - **MITIGAR:** `django-otp` + TOTP obrigatório no login de roles `dev`/`admin`/`editor`. Backup codes. Roadmap: Sprint 3+ DevSecOps embedded.
-- **STATUS:** débito reconhecido, sem implementação.
+- **STATUS:** débito reconhecido, sem implementação. Proposta em [ADR-049](../../planning/adrs/ADR-049-2fa-totp-obrigatorio-equipe.md) (2026-11-30): TOTP + códigos de recuperação, obrigatório para a equipe.
 
 ### S-05 — `django-axes` lockout só por (IP, username); botnet residencial bypassa
 
