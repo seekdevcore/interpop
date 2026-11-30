@@ -12,6 +12,7 @@ import { articleHandlers } from './articles';
 import { authHandlers } from './auth';
 import { commentHandlers } from './comments';
 import { metricsHandlers } from './metrics';
+import { mfaHandlers } from './mfa';
 import { moderationHandlers } from './moderation';
 import { newsletterHandlers } from './newsletter';
 import { searchHandlers } from './search';
@@ -20,6 +21,7 @@ export const handlers = [...searchHandlers];
 
 export const demoHandlers = [
   ...authHandlers,
+  ...mfaHandlers,
   ...articleHandlers,
   ...commentHandlers,
   ...moderationHandlers,
