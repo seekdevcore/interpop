@@ -284,6 +284,14 @@
   padding: var(--sp-4) 0;
 }
 
+/* Linha do 2FA ativado: "Gerar novos códigos" e "Desativar" lado a lado. */
+.perfil-conta__acoes {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--sp-2);
+}
+
 /* "~" e não "+": o painel da senha fica entre a linha da senha e a do 2FA. */
 .perfil-conta__row ~ .perfil-conta__row {
   border-top: 1px solid var(--clr-border-soft);
@@ -507,6 +515,11 @@ html:has(.perfil-salvar--fixa) {
   .perfil-conta__trigger {
     grid-column: 1 / -1;
     width: 100%;
+  }
+
+  .perfil-conta__acoes {
+    grid-column: 1 / -1;
+    flex-direction: column;
   }
 
   .perfil-senha {

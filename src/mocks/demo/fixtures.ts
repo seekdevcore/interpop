@@ -29,6 +29,12 @@ export interface DemoUser {
   updated_at: string;
   is_active: boolean;
   is_banned: boolean;
+  /** 2FA (ADR-049). Ausente = nunca ativou; ver handlers/mfa.ts. */
+  mfa_confirmed_at?: string | null;
+  /** Segredo do QR gerado e ainda não confirmado. */
+  mfa_pending_secret?: string | null;
+  /** Códigos de recuperação ainda não usados. */
+  mfa_recovery_codes?: string[];
 }
 
 export interface DemoArticle {

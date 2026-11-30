@@ -6,6 +6,10 @@
  * - troca de senha aceita qualquer senha atual não vazia;
  * - redefinição aceita qualquer UUID como token (não há e-mail para receber);
  * - `GET /auth/users/` exige editor+.
+ *
+ * A equipe (dev, admin, editor) tem 2FA obrigatória (ADR-049): depois da
+ * senha, o login devolve o desafio em vez da sessão. As rotas do 2FA e os
+ * desvios do demo nelas estão em `mfa.ts`.
  */
 import { demoDb } from '@/mocks/demo/db';
 import type { DemoUser } from '@/mocks/demo/fixtures';
@@ -29,7 +33,8 @@ import {
   uuidField,
   type ErrorBag,
 } from '@/mocks/demo/http';
-import { adminUser, publicUser } from '@/mocks/demo/serializers';
+import { adminUser, meUser } from '@/mocks/demo/serializers';
+import { loginChallenge, openSession } from './mfa';
 
 const USERNAME_RE = /^[A-Za-z0-9_.-]+$/;
 
@@ -72,9 +77,10 @@ export const authHandlers = [
       return fieldErrors({ non_field_errors: ['E-mail ou senha inválidos.'] });
     if (user.is_banned)
       return fieldErrors({ non_field_errors: ['Conta suspensa.'] });
-    user.last_login = demoDb.nowIso();
-    demoDb.setSession(user.id);
-    return json(publicUser(user));
+    const challenge = loginChallenge(user);
+    if (challenge) return challenge;
+    openSession(user);
+    return json(meUser(user));
   }),
 
   route('post', '/auth/logout/', () => {
@@ -138,13 +144,13 @@ export const authHandlers = [
     };
     users.push(user);
     demoDb.setSession(user.id);
-    return json(publicUser(user), 201);
+    return json(meUser(user), 201);
   }),
 
   route('get', '/auth/me/', () => {
     const auth = authenticate({ allowBanned: true });
     if (auth.error) return auth.error;
-    return json(publicUser(auth.user));
+    return json(meUser(auth.user));
   }),
 
   route('patch', '/auth/me/', async ({ request }) => {
@@ -172,7 +178,7 @@ export const authHandlers = [
     const avatar = fileUrl(body.avatar);
     if (avatar) user.avatar = avatar;
     user.updated_at = demoDb.nowIso();
-    return json(publicUser(user));
+    return json(meUser(user));
   }),
 
   route('post', '/auth/me/password/', async ({ request }) => {
