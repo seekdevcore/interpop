@@ -12,19 +12,32 @@ interface AuthLayoutProps {
   children: ReactNode;
   heading: string;
   subheading: string;
+  /** `steps`: formulário em etapas (Criar conta). O topo fica fixo em vez de
+   *  centralizado pela etapa atual, para o título e o indicador não pularem
+   *  a cada troca de etapa. */
+  variant?: 'steps';
 }
 
 /** Qual painel está aberto no footer de auth — `null` = todos fechados. */
 type AuthDoc = null | 'sobre' | 'privacidade' | 'termos';
 
-export function AuthLayout({ children, heading, subheading }: AuthLayoutProps) {
+export function AuthLayout({
+  children,
+  heading,
+  subheading,
+  variant,
+}: AuthLayoutProps) {
   // Modal trigger state — abre Sobre/Privacidade/Termos *inline* sem fazer
   // o usuário sair da tela de login/cadastro (perderia os dados do form).
   const [openDoc, setOpenDoc] = useState<AuthDoc>(null);
   const close = () => setOpenDoc(null);
 
   return (
-    <div className="auth-layout">
+    <div
+      className={
+        variant ? `auth-layout auth-layout--${variant}` : 'auth-layout'
+      }
+    >
       {/* Brand panel (só no computador). O logo é o caminho para o início;
           o resto é decoração e fica fora da árvore de acessibilidade. */}
       <div className="auth-layout__brand">
