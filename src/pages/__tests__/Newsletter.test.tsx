@@ -9,12 +9,13 @@
  * contraste.
  */
 import type { ReactNode } from 'react';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { afterEach, describe, it, expect, vi, beforeEach } from 'vitest';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { axe } from 'vitest-axe';
 import { toHaveNoViolations } from 'vitest-axe/dist/matchers.js';
 import newsletterService from '@/services/newsletterService';
+import { gsapClock, stubMotionMedia, unstubMotionMedia } from '@/test/motion';
 import { Newsletter } from '../Newsletter';
 
 declare module 'vitest' {
@@ -89,5 +90,81 @@ describe('Newsletter — formulário', () => {
   it('não tem violações de acessibilidade (axe)', async () => {
     const { container } = render(<Newsletter />);
     expect(await axe(container)).toHaveNoViolations();
+  });
+});
+
+/*
+ * Fatia 6a (ADR-050): ímã leve (só mouse, sem cobrir o campo) e
+ * carregando → ✓. Com movimento, a mensagem de sucesso só aparece depois
+ * do ✓. O jsdom não calcula layout: todos os retângulos são zero, então o
+ * centro do botão fica em (0, 0). O retângulo também não acompanha o
+ * deslocamento; o código desconta o deslocamento atual (no navegador o
+ * retângulo já o inclui), então depois de puxar 17,5px o centro "de
+ * repouso" visto aqui é −17,5.
+ */
+describe('Newsletter — com movimento', () => {
+  let clock: Awaited<ReturnType<typeof gsapClock>>;
+  beforeEach(async () => {
+    subscribe.mockReset();
+    stubMotionMedia();
+    clock = await gsapClock();
+    clock.fast();
+  });
+  afterEach(() => {
+    clock.reset();
+    unstubMotionMedia();
+  });
+
+  it('o ímã puxa o "Assinar" no máximo 18px e solta sobre o campo', async () => {
+    const { container } = render(<Newsletter />);
+    const form = container.querySelector('form')!;
+    const btn = screen.getByRole('button', { name: 'Assinar' });
+    const input = screen.getByLabelText('Seu e-mail');
+
+    fireEvent.pointerMove(form, { pointerType: 'mouse', clientX: 50 });
+    await waitFor(() =>
+      expect(clock.gsap.getProperty(btn, 'x')).toBeCloseTo(17.5, 1),
+    );
+    // 60 + 17,5 = 77,5 do centro, dentro do alcance; 77,5 × 0,35 = 27 → teto 18
+    fireEvent.pointerMove(form, { pointerType: 'mouse', clientX: 60 });
+    await waitFor(() =>
+      expect(clock.gsap.getProperty(btn, 'x')).toBeCloseTo(18, 1),
+    );
+    fireEvent.pointerMove(input, { pointerType: 'mouse', clientX: 100 });
+    await waitFor(() =>
+      expect(clock.gsap.getProperty(btn, 'x')).toBeCloseTo(0, 1),
+    );
+  });
+
+  it('o ímã não age no toque', async () => {
+    const { container } = render(<Newsletter />);
+    const form = container.querySelector('form')!;
+    const btn = screen.getByRole('button', { name: 'Assinar' });
+    fireEvent.pointerMove(form, { pointerType: 'touch', clientX: 50 });
+    await new Promise((r) => setTimeout(r, 30));
+    expect(clock.gsap.getProperty(btn, 'x')).toBe(0);
+  });
+
+  it('mostra o ✓ e só depois a mensagem de sucesso', async () => {
+    const user = userEvent.setup();
+    subscribe.mockResolvedValue({
+      data: { detail: 'Inscrição confirmada.' },
+    } as Awaited<ReturnType<typeof newsletterService.subscribe>>);
+    render(<Newsletter />);
+
+    await user.type(screen.getByLabelText('Seu e-mail'), 'leitor@exemplo.com');
+    clock.pause();
+    await user.click(screen.getByRole('button', { name: 'Assinar' }));
+    await waitFor(() => expect(subscribe).toHaveBeenCalled());
+    await new Promise((r) => setTimeout(r, 50));
+    expect(
+      screen.getByRole('button', { name: 'Inscrevendo…' }),
+    ).toHaveAttribute('data-feedback');
+    expect(screen.queryByText('Inscrição confirmada.')).not.toBeInTheDocument();
+
+    clock.fast();
+    expect(
+      await screen.findByText('Inscrição confirmada.'),
+    ).toBeInTheDocument();
   });
 });

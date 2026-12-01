@@ -10,11 +10,13 @@
  * Os espaços em pixels são medidos no Chromium e ficam no report.
  */
 import type { ReactNode } from 'react';
-import { describe, it, expect, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { authService } from '@/services/authService';
+import { gsapClock, stubMotionMedia, unstubMotionMedia } from '@/test/motion';
+import { AuthSuccess } from '../AuthSuccess';
 import { ForgotPassword } from '../ForgotPassword';
 import { ResetPassword } from '../ResetPassword';
 
@@ -90,5 +92,96 @@ describe('Redefinir senha — tela de sucesso', () => {
       await screen.findByText('Sua senha foi atualizada com sucesso.'),
     ).toBeInTheDocument();
     expectSuccessBox('Ir para o login');
+  });
+});
+
+/*
+ * Fatia 6a (ADR-050): o bloco ✓ + texto + botão era copiado nas duas telas.
+ * Agora é o componente `AuthSuccess`. Com movimento, o botão de envio mostra
+ * o ✓ antes de trocar a tela; com movimento reduzido, troca na hora (acima).
+ */
+describe('AuthSuccess', () => {
+  it('desenha o ✓, a mensagem e o botão para o login', () => {
+    render(
+      <MemoryRouter>
+        <AuthSuccess message="Tudo certo." linkLabel="Ir para o login" />
+      </MemoryRouter>,
+    );
+    expect(screen.getByText('Tudo certo.')).toBeInTheDocument();
+    expectSuccessBox('Ir para o login');
+    expect(screen.getByRole('link', { name: 'Ir para o login' })).toHaveClass(
+      'btn',
+      'btn--primary',
+      'btn--md',
+    );
+  });
+});
+
+describe('Recuperar e redefinir senha — com movimento', () => {
+  let clock: Awaited<ReturnType<typeof gsapClock>>;
+  beforeEach(async () => {
+    stubMotionMedia();
+    clock = await gsapClock();
+  });
+  afterEach(() => {
+    clock.reset();
+    unstubMotionMedia();
+  });
+
+  it('Recuperar senha: a tela de sucesso só aparece depois do ✓', async () => {
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter>
+        <ForgotPassword />
+      </MemoryRouter>,
+    );
+    await user.type(screen.getByLabelText(/e-mail/i), 'ana@exemplo.com');
+    clock.pause();
+    await user.click(
+      screen.getByRole('button', { name: 'Enviar link de recuperação' }),
+    );
+    await waitFor(() =>
+      expect(vi.mocked(authService.requestPasswordReset)).toHaveBeenCalled(),
+    );
+    await new Promise((r) => setTimeout(r, 50));
+    expect(
+      screen.queryByText(/confira sua caixa de entrada/i),
+    ).not.toBeInTheDocument();
+
+    clock.fast();
+    expect(
+      await screen.findByText(/confira sua caixa de entrada/i),
+    ).toBeInTheDocument();
+    expectSuccessBox('Voltar para o login');
+  });
+
+  it('Redefinir senha: a tela de sucesso só aparece depois do ✓', async () => {
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter initialEntries={['/redefinir-senha/abc123']}>
+        <Routes>
+          <Route path="/redefinir-senha/:token" element={<ResetPassword />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    await user.type(screen.getByLabelText('Nova senha'), 'Interpop#2026');
+    await user.type(
+      screen.getByLabelText('Confirmar nova senha'),
+      'Interpop#2026',
+    );
+    clock.pause();
+    await user.click(screen.getByRole('button', { name: 'Salvar nova senha' }));
+    await waitFor(() =>
+      expect(vi.mocked(authService.confirmPasswordReset)).toHaveBeenCalled(),
+    );
+    await new Promise((r) => setTimeout(r, 50));
+    expect(
+      screen.queryByText('Sua senha foi atualizada com sucesso.'),
+    ).not.toBeInTheDocument();
+
+    clock.fast();
+    expect(
+      await screen.findByText('Sua senha foi atualizada com sucesso.'),
+    ).toBeInTheDocument();
   });
 });

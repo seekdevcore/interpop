@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { PageLayout } from '../components/layout/PageLayout';
 import { Button } from '../components/ui/Button';
 import newsletterService from '../services/newsletterService';
@@ -7,10 +7,15 @@ import './Newsletter.css';
 
 export function Newsletter() {
   const [email, setEmail] = useState('');
+  // loading → done (✓ no botão) → success (o cartão de confirmação)
   const [status, setStatus] = useState<
-    'idle' | 'loading' | 'success' | 'error'
+    'idle' | 'loading' | 'done' | 'success' | 'error'
   >('idle');
   const [message, setMessage] = useState('');
+  const sending = status === 'loading' || status === 'done';
+  // Ímã do "Assinar": age no formulário e nunca cobre o campo.
+  const formRef = useRef<HTMLFormElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -20,8 +25,7 @@ export function Newsletter() {
     try {
       const { data } = await newsletterService.subscribe(email.trim());
       setMessage(data.detail);
-      setStatus('success');
-      setEmail('');
+      setStatus('done');
     } catch (err: unknown) {
       setMessage(
         extractApiError(
@@ -62,6 +66,7 @@ export function Newsletter() {
             </div>
           ) : (
             <form
+              ref={formRef}
               className="newsletter-page__form"
               onSubmit={handleSubmit}
               noValidate
@@ -74,6 +79,7 @@ export function Newsletter() {
               </label>
               <div className="newsletter-page__field">
                 <input
+                  ref={inputRef}
                   id="newsletter-email"
                   type="email"
                   value={email}
@@ -83,15 +89,27 @@ export function Newsletter() {
                     status === 'error' ? 'newsletter-error' : undefined
                   }
                   required
-                  disabled={status === 'loading'}
+                  disabled={sending}
                 />
                 <Button
                   type="submit"
                   variant="inverse"
                   size="lg"
-                  disabled={status === 'loading'}
+                  magnet={{ zone: formRef, guard: inputRef, max: 18 }}
+                  feedback={
+                    status === 'loading'
+                      ? 'busy'
+                      : status === 'done'
+                        ? 'done'
+                        : 'idle'
+                  }
+                  onFeedbackEnd={() => {
+                    setStatus('success');
+                    setEmail('');
+                  }}
+                  disabled={sending}
                 >
-                  {status === 'loading' ? 'Inscrevendo…' : 'Assinar'}
+                  {sending ? 'Inscrevendo…' : 'Assinar'}
                 </Button>
               </div>
               {status === 'error' && (
