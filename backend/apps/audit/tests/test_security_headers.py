@@ -106,6 +106,36 @@ def test_csp_policy_includes_strict_defaults(client):
         )
 
 
+def _directives(policy: str) -> dict[str, list[str]]:
+    out = {}
+    for part in policy.split(';'):
+        tokens = part.split()
+        if tokens:
+            out[tokens[0]] = tokens[1:]
+    return out
+
+
+@pytest.mark.django_db
+def test_csp_libera_o_google_identity_services(client):
+    """Entrar com Google (ADR-048, Fatia 3b). O script do botão, o iframe,
+    as chamadas e o CSS do GIS vêm de https://accounts.google.com/gsi/,
+    nas diretivas que a documentação do GIS pede. Só esse caminho, não o
+    domínio inteiro, e nada muda em frame-ancestors."""
+    resp = client.get('/healthz/')
+    d = _directives(resp.headers['Content-Security-Policy-Report-Only'])
+
+    assert 'https://accounts.google.com/gsi/client' in d['script-src']
+    assert 'https://accounts.google.com/gsi/style' in d['style-src']
+    assert 'https://accounts.google.com/gsi/' in d['frame-src']
+    assert 'https://accounts.google.com/gsi/' in d['connect-src']
+    assert "'self'" in d['frame-src']
+    assert d['frame-ancestors'] == ["'none'"]
+    assert d['default-src'] == ["'self'"]
+    for values in d.values():
+        assert 'https://accounts.google.com' not in values
+        assert 'https://accounts.google.com/' not in values
+
+
 @pytest.mark.django_db
 def test_csp_allows_inline_for_django_admin_compatibility(client):
     """Django admin usa <script> e <style> inline — sem 'unsafe-inline'

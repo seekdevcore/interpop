@@ -62,6 +62,30 @@ Dois fatos do sistema atual pesam na decisão:
    - as páginas que mostram o botão precisam de `Cross-Origin-Opener-Policy: same-origin-allow-popups`, porque com `same-origin` a janela do Google não devolve o resultado. Conferir no Nginx de produção.
 9. **Desempenho:** o script do Google (`https://accounts.google.com/gsi/client`) só carrega nas telas de login e de cadastro, com `async`, num espaço de altura fixa, para não mexer no LCP das outras páginas nem causar CLS.
 
+## Implementação (Fatia 3b, 01/12/2026)
+
+Branch `feat/entrar-com-google`, report `docs/tests/reports/2026-12-01_07-22-35.md`. O PR fica aberto, sem merge, até o teste com o Client ID real e a revisão de segurança independente.
+
+**O que a Decisão não fixava e ficou assim:**
+
+1. **Uma porta só para abrir sessão.** Senha, cadastro, Google e ligação chamam `services.start_session`, e nenhuma view chama `issue_tokens_for_user` (um teste varre o código). Quando a Fatia A do ADR-049 trocar essa função pela que pede o segundo fator, o Google passa pelo 2FA sem mexer nas views. No front, `mfa_required` ou `mfa_setup_required` vindos do Google caem na mesma etapa do login por senha.
+2. **"Lembrar de mim":** o botão do Google não tem a caixa. A entrada pelo Google vale 30 dias (`remember=True`), igual ao cadastro. O `link_token` leva esse `remember`, e a ligação abre a sessão com ele.
+3. **Só JSON (login CSRF).** As duas rotas aceitam só `application/json`; formulário, multipart e texto levam `415`. Um site de terceiros consegue mandar um `<form>` para cá sem preflight, mas não um corpo JSON (o CORS barra). Isso impede que ele logue o leitor numa conta Google do atacante.
+4. **Respostas.** Toda falha do token (assinatura, `aud`, `iss`, validade, `email_verified` diferente de `true`, rede ao buscar os certificados) responde `400` com o mesmo texto neutro, "Não foi possível entrar com o Google. Tente de novo." O mesmo vale para os casos estranhos: duas contas com o mesmo e-mail em caixa diferente, e-mail de uma conta já ligada a outro Google, corrida ao criar a conta, conta desativada. É `400` e não `401`, porque o front trata `401` como sessão vencida. O motivo vai só para o log, sem o token e sem o e-mail.
+5. **Ligação.** O `link_token` usa um sal só dele (`apps.users.google.link`) e vale 10 minutos; leva o `sub`, o e-mail, o id da conta e o `remember`. Na ligação o backend confere de novo que a conta existe, tem o mesmo e-mail e não tem Google, e que o `sub` não foi para outra conta. Grava com um UPDATE condicional (`google_sub IS NULL`) e o índice único, então uma corrida vira mensagem neutra, não `500`. A senha passa por `authenticate(request, email=..., password=...)`, que o django-axes conta.
+6. **Conta nova:** leitor, senha inutilizável, sem foto. Não grava aceite de termos (o aviso abaixo do botão cumpre esse papel) nem manda e-mail de boas-vindas. A auditoria ganha uma linha `auth.google.signup` ou `auth.google.link`, com a conta como autora e sem o token, o `sub` ou o e-mail.
+7. **`google_sub`:** único, `NULL` quando não há Google (nunca `''`), `editable=False` e só leitura no admin. Trocá-lo à mão daria a uma conta Google a entrada em outra conta sem a senha.
+8. **Sem a variável:** as rotas respondem `404` antes de ler o corpo e de gastar o limite de tentativas. Sem `VITE_GOOGLE_CLIENT_ID`, o front não mostra o botão, o aviso nem o divisor, e não pede o script.
+9. **Tela.** O script entra uma vez só, `async`, só em Entrar e Criar conta, num espaço de 44 px. Se não carregar, o mesmo espaço diz "O botão do Google não carregou. Entre com seu e-mail abaixo." Em Criar conta, o botão fica no topo do passo 1. O aviso dos termos tem duas linhas fixas: numa linha só, a chegada da fonte Inter refazia a quebra a 375 e 390 px e o texto mexia (CLS até 0,041).
+10. **Testes:** o pytest roda a verificação de verdade da `google-auth` (assinatura RS256, `aud`, `iss`, `exp`) com tokens assinados por uma chave de teste. Só a busca dos certificados do Google é trocada (`mock.patch` em `_fetch_certs`). Não existe desvio no código que pule a verificação, nem por `DEBUG` nem por variável de ambiente.
+
+**Desvios da Decisão:**
+
+- **Nome de usuário (item 2).** Vem do **nome** do Google, não do e-mail: `ana.souza.3f9a`, o nome em ASCII mais 4 caracteres aleatórios, sempre. Motivo: o nome de usuário é público (perfil e comentários) e o e-mail não é; mostrar o começo do e-mail ajuda spam e phishing. O sufixo sempre presente impede adivinhar o nome de usuário de alguém só pelo nome dela. Sem nome no Google, fica `leitor.<aleatório>`.
+- **Conta banida (item 2).** A resposta é "Conta suspensa.", o mesmo texto do login por senha. A Decisão fala em "a mesma mensagem neutra do login por senha", mas o login por senha já diz que a conta está suspensa. Nos dois casos, só lê "Conta suspensa." quem provou ser o dono: com a senha certa, ou com um token do Google cujo e-mail verificado é o da conta. Na ligação, a senha é conferida antes do banimento.
+- **CSP (item 8).** Libera só os caminhos do Google Identity Services, não o domínio todo: `https://accounts.google.com/gsi/client` em `script-src`, `https://accounts.google.com/gsi/style` em `style-src`, `https://accounts.google.com/gsi/` em `connect-src` e `frame-src`. São as diretivas da documentação do GIS.
+- **COOP (item 8).** O Django continua com `same-origin` (`SECURE_CROSS_ORIGIN_OPENER_POLICY`). COOP só vale para a página aberta na janela. As respostas do Django são a API (JSON, onde ele não tem efeito) e o `/django-admin/`, que não mostra o botão. Quem serve a SPA é o Nginx, e é lá que entra `same-origin-allow-popups`: ver "Nginx" no `docs/planning/HOSTING-DEPLOY-PLAN.md`.
+
 ## Pré-requisito fora do código
 
 Criar o OAuth Client ID no Google Cloud com a conta Google do projeto:
@@ -71,7 +95,8 @@ Criar o OAuth Client ID no Google Cloud com a conta Google do projeto:
 3. Em Credenciais, criar um ID do cliente OAuth do tipo **Aplicativo da Web**:
    - em **Origens JavaScript autorizadas**, pôr `http://localhost`, `http://localhost:5173` e `https://<domínio de produção>`;
    - URI de redirecionamento não é necessária, porque o fluxo do botão não usa redirecionamento.
-4. Pôr o Client ID em `backend/.env` (`GOOGLE_OAUTH_CLIENT_ID`) e num `.env.local` na raiz (`VITE_GOOGLE_CLIENT_ID`). Os dois arquivos não vão para o Git.
+4. Pôr o Client ID em `backend/.env` (`GOOGLE_OAUTH_CLIENT_ID`) e num `.env.local` na raiz (`VITE_GOOGLE_CLIENT_ID`). Os dois arquivos não vão para o Git. O `VITE_` entra no build: depois de mudar, rodar `npm run dev` ou `npm run build` de novo.
+5. Em produção, antes de ligar a variável: os cabeçalhos do Nginx (CSP e `Cross-Origin-Opener-Policy: same-origin-allow-popups` nas páginas da SPA), descritos em `docs/planning/HOSTING-DEPLOY-PLAN.md`.
 
 ## Consequências
 
@@ -81,7 +106,7 @@ Criar o OAuth Client ID no Google Cloud com a conta Google do projeto:
 - a sessão e o banimento continuam num lugar só.
 
 **Negativas:**
-- uma dependência nova no backend (`google-auth`);
+- uma dependência nova no backend (`google-auth`, fixada em 2.63.1, que traz `cryptography` e `pyasn1-modules`). O `urllib3` já vinha com o `sentry-sdk` e passa a ser declarado no `pyproject.toml`, porque o código o importa para buscar os certificados do Google com tempo-limite;
 - um script de terceiro nas telas de acesso;
 - o botão é o do Google, então o visual pode ficar um pouco diferente do da réplica (o tema "outline" com formato pílula é o mais próximo);
 - quem já tem conta com senha passa por uma tela a mais, uma vez só.

@@ -23,7 +23,7 @@
  */
 import './Legal.css';
 
-const LAST_UPDATE = '17 de maio de 2026';
+const LAST_UPDATE = '1 de dezembro de 2026';
 const CONTACT_EMAIL = 'interpop.cc@gmail.com';
 
 interface LegalContentProps {
@@ -85,6 +85,11 @@ function TermsBody() {
         <li>
           A senha é pessoal e intransferível. O Interpop nunca solicitará sua
           senha por e-mail ou telefone.
+        </li>
+        <li>
+          Se você entrar com o Google, a sua conta Interpop fica ligada à sua
+          conta Google: quem acessa essa conta Google consegue entrar na
+          Interpop. Proteja-a como protege a senha.
         </li>
         <li>
           Comunique imediatamente qualquer uso não autorizado de sua conta
@@ -233,6 +238,17 @@ function PrivacyBody() {
           </tr>
           <tr>
             <td>
+              Do Google: o identificador da sua conta Google, e-mail, nome e
+              sobrenome. <strong>A foto do perfil não é guardada.</strong>
+            </td>
+            <td>Quando você entra ou cria a conta com o Google</td>
+            <td>
+              Execução de contrato (Art. 7º, V da LGPD) — identificar a sua
+              conta sem senha
+            </td>
+          </tr>
+          <tr>
+            <td>
               Cookies de autenticação <em>httpOnly</em> (JWT access + refresh)
             </td>
             <td>No login</td>
@@ -323,6 +339,13 @@ function PrivacyBody() {
           33 da LGPD;
         </li>
         <li>
+          <strong>Google (Entrar com o Google)</strong> — só se você usar o
+          botão. O Google confirma quem você é e nos envia os dados da tabela
+          acima. O script do botão é carregado apenas nas páginas Entrar e Criar
+          conta, direto do Google, que trata esse acesso pela própria política
+          de privacidade;
+        </li>
+        <li>
           <strong>Provedor de hospedagem</strong> — armazena os dados em
           servidores que serão divulgados conforme escolhidos;
         </li>
@@ -349,6 +372,11 @@ function PrivacyBody() {
           Forgery).
         </li>
       </ul>
+      <p>
+        Nas páginas Entrar e Criar conta, o botão do Google vem do domínio do
+        Google, que pode usar cookies próprios para saber se você está conectado
+        a uma conta Google. O Interpop não lê esses cookies.
+      </p>
       <p>
         Não usamos cookies analíticos nem publicitários. Não há banner de
         consentimento de cookies porque os cookies utilizados se enquadram na

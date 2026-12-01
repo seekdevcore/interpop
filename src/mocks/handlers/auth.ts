@@ -10,6 +10,14 @@
  * A equipe (dev, admin, editor) tem 2FA obrigatória (ADR-049): depois da
  * senha, o login devolve o desafio em vez da sessão. As rotas do 2FA e os
  * desvios do demo nelas estão em `mfa.ts`.
+ *
+ * Entrar com Google (ADR-048, Fatia 3b), com mais três desvios:
+ * - o demo não fala com o Google: lê o payload do ID token sem verificar a
+ *   assinatura, o `aud` nem a validade (o backend verifica tudo com
+ *   google-auth). Exige `sub`, `email` e `email_verified: true`;
+ * - o `link_token` é JSON em base64, sem assinatura (o backend assina com
+ *   `django.core.signing`); vale 10 minutos, como lá;
+ * - ligar aceita qualquer senha não vazia, como o login do demo.
  */
 import { demoDb } from '@/mocks/demo/db';
 import type { DemoUser } from '@/mocks/demo/fixtures';
@@ -37,6 +45,118 @@ import { adminUser, meUser } from '@/mocks/demo/serializers';
 import { loginChallenge, openSession } from './mfa';
 
 const USERNAME_RE = /^[A-Za-z0-9_.-]+$/;
+
+// Mesmas frases de backend/apps/users/google_signin.py.
+const GOOGLE_NEUTRAL = 'Não foi possível entrar com o Google. Tente de novo.';
+const LINK_NEUTRAL =
+  'Não foi possível ligar a conta. Entre com o Google de novo.';
+const LINK_EXPIRED = {
+  code: 'link_expired',
+  detail: 'O tempo para ligar a conta acabou. Entre com o Google de novo.',
+};
+const LINK_TTL_MS = 10 * 60 * 1000;
+
+interface GoogleIdentity {
+  sub: string;
+  email: string;
+  given: string;
+  family: string;
+  name: string;
+}
+
+function base64UrlJson(part: string): unknown {
+  const b64 = part.replace(/-/g, '+').replace(/_/g, '/');
+  const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+  return JSON.parse(new TextDecoder().decode(bytes));
+}
+
+const text = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
+
+/** O payload do ID token, sem verificar (ver o cabeçalho). */
+function readGoogleCredential(credential: unknown): GoogleIdentity | null {
+  if (typeof credential !== 'string') return null;
+  const parts = credential.split('.');
+  if (parts.length !== 3) return null;
+  let claims: Record<string, unknown>;
+  try {
+    claims = base64UrlJson(parts[1]) as Record<string, unknown>;
+  } catch {
+    return null;
+  }
+  if (!claims || typeof claims !== 'object') return null;
+  if (claims.email_verified !== true) return null;
+  const sub = text(claims.sub);
+  const email = text(claims.email).toLowerCase();
+  if (!sub || !email.includes('@')) return null;
+  return {
+    sub,
+    email,
+    given: text(claims.given_name),
+    family: text(claims.family_name),
+    name: text(claims.name),
+  };
+}
+
+/** `generate_username`: nome em ASCII + sufixo aleatório, nunca o e-mail. */
+function googleUsername(identity: GoogleIdentity): string {
+  const full = `${identity.given} ${identity.family}`.trim() || identity.name;
+  const base =
+    full
+      .normalize('NFKD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .replace(/'/g, '')
+      .replace(/[^a-z0-9_]+/g, '.')
+      .replace(/\.{2,}/g, '.')
+      .replace(/^\.|\.$/g, '')
+      .slice(0, 30)
+      .replace(/\.$/, '') || 'leitor';
+  const taken = (name: string) =>
+    demoDb.state.users.some((u) => u.username.toLowerCase() === name);
+  for (;;) {
+    const suffix = crypto.randomUUID().replace(/-/g, '').slice(0, 4);
+    const candidate = `${base}.${suffix}`;
+    if (!taken(candidate)) return candidate;
+  }
+}
+
+interface LinkPayload {
+  uid: string;
+  sub: string;
+  email: string;
+  exp: number;
+}
+
+function makeLinkToken(user: DemoUser, identity: GoogleIdentity): string {
+  const payload: LinkPayload = {
+    uid: user.id,
+    sub: identity.sub,
+    email: user.email.toLowerCase(),
+    exp: demoDb.now() + LINK_TTL_MS,
+  };
+  return btoa(JSON.stringify(payload));
+}
+
+function readLinkToken(token: unknown): LinkPayload | null {
+  if (typeof token !== 'string') return null;
+  try {
+    const p = JSON.parse(atob(token)) as Partial<LinkPayload>;
+    if (
+      typeof p.uid !== 'string' ||
+      typeof p.sub !== 'string' ||
+      typeof p.email !== 'string' ||
+      typeof p.exp !== 'number' ||
+      p.exp < demoDb.now()
+    )
+      return null;
+    return p as LinkPayload;
+  } catch {
+    return null;
+  }
+}
+
+const subTaken = (sub: string) =>
+  demoDb.state.users.some((u) => u.google_sub === sub);
 
 /** `_validate_username` (roda depois dos validadores de campo). */
 function validateUsername(bag: ErrorBag, username: string, selfId?: string) {
@@ -147,6 +267,81 @@ export const authHandlers = [
     users.push(user);
     demoDb.setSession(user.id);
     return json(meUser(user), 201);
+  }),
+
+  route('post', '/auth/google/', async ({ request }) => {
+    const body = await readBody(request);
+    const identity = readGoogleCredential(body.credential);
+    if (!identity) return detail(GOOGLE_NEUTRAL, 400);
+    const { users } = demoDb.state;
+
+    const bySub = users.find((u) => u.google_sub === identity.sub);
+    const user = bySub ?? demoDb.findUserByEmail(identity.email);
+    if (!user) {
+      const now = demoDb.nowIso();
+      const created: DemoUser = {
+        id: crypto.randomUUID(),
+        email: identity.email,
+        username: googleUsername(identity),
+        first_name: identity.given.slice(0, 150),
+        last_name: identity.family.slice(0, 150),
+        role: 'user',
+        bio: '',
+        avatar: null,
+        date_joined: now,
+        last_login: now,
+        updated_at: now,
+        is_active: true,
+        is_banned: false,
+        google_sub: identity.sub,
+      };
+      users.push(created);
+      demoDb.setSession(created.id);
+      return json(meUser(created), 201);
+    }
+
+    if (!user.is_active) return detail(GOOGLE_NEUTRAL, 400);
+    if (user.is_banned) return detail('Conta suspensa.', 400);
+    if (user.google_sub === identity.sub) {
+      const challenge = loginChallenge(user);
+      if (challenge) return challenge;
+      openSession(user);
+      return json(meUser(user));
+    }
+    if (user.google_sub) return detail(GOOGLE_NEUTRAL, 400);
+    return json(
+      {
+        code: 'link_required',
+        email: user.email,
+        link_token: makeLinkToken(user, identity),
+      },
+      409,
+    );
+  }),
+
+  route('post', '/auth/google/link/', async ({ request }) => {
+    const body = await readBody(request);
+    if (typeof body.password !== 'string' || !body.password)
+      return detail('Digite a sua senha.', 400);
+    const payload = readLinkToken(body.link_token);
+    if (!payload) return json(LINK_EXPIRED, 400);
+    const user = demoDb.state.users.find((u) => u.id === payload.uid);
+    if (
+      !user ||
+      user.email.toLowerCase() !== payload.email ||
+      user.google_sub ||
+      subTaken(payload.sub)
+    )
+      return detail(LINK_NEUTRAL, 400);
+    // O demo aceita qualquer senha (cabeçalho); o authenticate do Django
+    // recusa conta inativa com a mesma mensagem da senha errada.
+    if (!user.is_active) return detail('Senha incorreta.', 400);
+    if (user.is_banned) return detail('Conta suspensa.', 400);
+    user.google_sub = payload.sub;
+    const challenge = loginChallenge(user);
+    if (challenge) return challenge;
+    openSession(user);
+    return json(meUser(user));
   }),
 
   route('get', '/auth/me/', () => {

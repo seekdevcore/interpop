@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ChangeEvent, FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { GoogleSignIn } from '@/components/auth/GoogleSignIn';
 import { AuthLayout } from '@/components/layout/AuthLayout';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
@@ -8,7 +9,11 @@ import { Modal } from '@/components/ui/Modal';
 import { LegalContent } from '@/pages/Legal/LegalContent';
 import { useAuth } from '@/contexts/AuthContext';
 import type { FeedbackPhase } from '@/motion/feedback';
-import { authService } from '@/services/authService';
+import {
+  authService,
+  isGoogleLinkRequired,
+  isMfaChallenge,
+} from '@/services/authService';
 import { extractApiError } from '@/utils/extractApiError';
 import { PasswordChecklist } from '@/components/ui/PasswordChecklist';
 import { isPasswordStrong } from '@/utils/passwordRules';
@@ -150,7 +155,7 @@ function useNarrowNav(): boolean {
 
 export function Register() {
   const navigate = useNavigate();
-  const { refreshUser } = useAuth();
+  const { refreshUser, completeLogin } = useAuth();
   const [form, setForm] = useState<RegisterForm>({
     firstName: '',
     lastName: '',
@@ -171,6 +176,8 @@ export function Register() {
   const [phase, setPhase] = useState<FeedbackPhase>('idle');
   const submitting = phase !== 'idle';
   const narrow = useNarrowNav();
+  // Uma credencial do Google por vez (o botão pode responder de novo).
+  const googleBusy = useRef(false);
 
   const titleRef = useRef<HTMLHeadingElement>(null);
   // Para onde o foco vai depois da próxima renderização: o título da etapa
@@ -260,6 +267,42 @@ export function Register() {
     }
   };
 
+  /** Continuar com o Google (ADR-048): conta nova entra direto; a ligação
+   *  e o 2FA acontecem em Entrar, que já tem essas etapas. */
+  async function handleGoogle(credential: string) {
+    if (googleBusy.current) return;
+    googleBusy.current = true;
+    setError('');
+    try {
+      const { data } = await authService.googleLogin(credential);
+      if (isGoogleLinkRequired(data)) {
+        navigate('/login', {
+          state: {
+            googleLink: { email: data.email, link_token: data.link_token },
+          },
+        });
+      } else if (isMfaChallenge(data)) {
+        navigate('/login', { state: { mfaChallenge: data } });
+      } else {
+        completeLogin(data);
+        navigate('/');
+      }
+    } catch (err: unknown) {
+      const status = (err as { response?: { status?: number } })?.response
+        ?.status;
+      setError(
+        status === 404
+          ? 'Entrar com o Google não está disponível agora. Crie a conta com seu e-mail.'
+          : extractApiError(
+              err,
+              'Não foi possível entrar com o Google. Tente de novo.',
+            ),
+      );
+    } finally {
+      googleBusy.current = false;
+    }
+  }
+
   const confirmError =
     errors.confirm ?? (passwordMismatch ? MISMATCH : undefined);
 
@@ -334,6 +377,15 @@ export function Register() {
           })}
         </ol>
       </div>
+
+      {/* Fatia 3b (ADR-048): no topo da etapa 1; sem VITE_GOOGLE_CLIENT_ID,
+          nada aparece. */}
+      {step === 1 && (
+        <GoogleSignIn
+          divider="ou crie a conta com seu e-mail"
+          onCredential={handleGoogle}
+        />
+      )}
 
       <form
         onSubmit={handleSubmit}

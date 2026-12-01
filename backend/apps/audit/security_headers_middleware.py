@@ -34,6 +34,14 @@ _PERMISSIONS_POLICY = (
 )
 
 
+# Entrar com Google (ADR-048, Fatia 3b). O Google Identity Services carrega o
+# script, o CSS, o iframe do botão e as chamadas deste caminho, nas diretivas
+# que a documentação do GIS lista. Só o caminho /gsi/, nunca o domínio todo.
+# A política que vale para as páginas do site (a SPA) é a do Nginx; esta
+# cobre as respostas do Django (API e admin) e fica igual à do Nginx.
+_GIS = 'https://accounts.google.com/gsi/'
+
+
 def _build_csp(report_uri: str) -> str:
     """Constrói o header CSP a partir de diretivas baseline.
 
@@ -51,11 +59,12 @@ def _build_csp(report_uri: str) -> str:
     """
     parts = [
         "default-src 'self'",
-        "script-src 'self' 'unsafe-inline'",
-        "style-src 'self' 'unsafe-inline'",
+        f"script-src 'self' 'unsafe-inline' {_GIS}client",
+        f"style-src 'self' 'unsafe-inline' {_GIS}style",
         "img-src 'self' data: https:",
         "font-src 'self' data:",
-        "connect-src 'self'",
+        f"connect-src 'self' {_GIS}",
+        f"frame-src 'self' {_GIS}",
         "frame-ancestors 'none'",
         "base-uri 'self'",
         "form-action 'self'",
