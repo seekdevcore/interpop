@@ -9,14 +9,23 @@
   z-index: 300;
 }
 
+/* Fatia 6d: a largura fica em 100% e o progresso entra como scaleX(p),
+   escrito pelo ReadingProgress uma vez por quadro. Transform não refaz
+   layout; will-change deixa a barra na própria camada. Sem transição, como
+   na réplica: a barra já muda a cada quadro de rolagem, e suavizar só a
+   atrasaria e custaria um recálculo de estilo a mais por quadro. Assim ela
+   é igual com e sem movimento reduzido. */
 .article-progress__fill {
+  width: 100%;
   height: 100%;
   background: linear-gradient(
     90deg,
     var(--clr-primary),
     var(--clr-primary-light)
   );
-  transition: width 100ms linear;
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+  will-change: transform;
   border-radius: 0 var(--radius-full) var(--radius-full) 0;
 }
 

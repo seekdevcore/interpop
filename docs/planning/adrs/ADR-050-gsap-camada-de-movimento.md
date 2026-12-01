@@ -1,6 +1,6 @@
 # ADR-050: GSAP como camada de movimento da réplica animada
 
-- **Status:** Aceita (Fatia 6a, botões; Fatia 6b, entradas; Fatia 6c, capa que voa).
+- **Status:** Aceita (Fatia 6a, botões; Fatia 6b, entradas; Fatia 6c, capa que voa; Fatia 6d, barra de leitura, sem ScrollTrigger).
 - **Data:** 2026-11-30
 - **Tags:** frontend, performance, a11y, dependência
 - **Stakeholders:** Gabriel Marques (dono do produto), frontend-architect, code-implementer
@@ -15,7 +15,7 @@ A Fatia 6 traz para o site os movimentos da réplica:
 - botões com mola, preenchimento circular, ímã e carregando → ✓ (6a);
 - texto do hero em linhas (6b);
 - cards e listas com Flip (6c; ficou a capa que voa do card até o artigo, sem o plugin Flip, ver abaixo);
-- entradas na rolagem (6d).
+- barra de leitura que acompanha a rolagem (6d; ficou com `scaleX` e sem o ScrollTrigger, ver abaixo).
 
 O CSS dá conta de transições simples. Ele não dá conta de quatro coisas: molas com `elastic`, uma linha do tempo que se desfaz pela metade quando o envio falha, a medição da largura para recolher o botão em círculo, e a divisão do texto em linhas que acompanha a quebra real.
 
@@ -38,7 +38,7 @@ O LCP da home é o manifesto do hero (`h1.home-hero__manifesto`), pintado junto 
      | --- | --- | --- |
      | núcleo (`gsap`, com CSSPlugin) | 73 357 B | **28 415 B** |
      | Flip (6c, não usado: ver Fatia 6c) | 25 596 B | **9 719 B** |
-     | ScrollTrigger (6d) | 44 683 B | **18 034 B** |
+     | ScrollTrigger (6d, não usado: ver Fatia 6d) | 44 683 B | **18 034 B** |
      | SplitText (6b) | 7 955 B | **3 657 B** |
 
      A 6a usa só o núcleo. Os plugins entram cada um na sua subfatia e são carregados só pela página que os usa.
@@ -71,8 +71,10 @@ Método: `docs/tests/reports/2026-11-30_22-28-38/lcp.py`.
 | Depois (Fatia 6b) | 1 688 ms | 356 ms | 138,79 kB |
 | Antes da 6c (develop `692263b`), build do demo | 3 060 ms | 712 ms | 139,00 kB |
 | Depois (Fatia 6c), build do demo | 2 932 ms | 668 ms | 141,58 kB |
+| Antes da 6d (develop `4177200`), build do demo | 3 124 ms | 692 ms | 141,58 kB |
+| Depois (Fatia 6d), build do demo | 2 984 ms | 680 ms | 141,71 kB |
 
-O elemento do LCP é o `h1.home-hero__manifesto` em todas as medições. As duas linhas da 6c são do build do demo (com o MSW e o painel do demo), por isso não se comparam com as de cima, que são do build normal. O LCP da linha "Depois (Fatia 6c)" foi medido no build de 141,38 kB, antes das três correções descritas abaixo, que somaram 0,20 kB gzip ao pacote de entrada. A home não foi medida de novo; o artigo foi (par 4 no relatório).
+O elemento do LCP é o `h1.home-hero__manifesto` em todas as medições. As duas linhas da 6c são do build do demo (com o MSW e o painel do demo), por isso não se comparam com as de cima, que são do build normal. O LCP da linha "Depois (Fatia 6c)" foi medido no build de 141,38 kB, antes das três correções descritas abaixo, que somaram 0,20 kB gzip ao pacote de entrada. A home não foi medida de novo; o artigo foi (par 4 no relatório). As duas linhas da 6d também são do build do demo, no build final da fatia.
 
 A diferença no LCP fica dentro da variação entre rodadas (celular: 1 596 a 1 972 ms depois). O pacote de entrada cresceu 2,96 kB gzip: é o código de movimento do projeto (`src/motion/`, as props novas do botão). O GSAP ficou fora dele, num chunk próprio de 27,43 kB gzip que não está no HTML e é pedido depois do LCP nas 5 rodadas de `gsap-ocioso.py` (mesma pasta). Relatório: `docs/tests/reports/2026-11-30_22-28-38.md`.
 
@@ -111,6 +113,44 @@ A diferença no LCP fica dentro da variação entre rodadas (celular: 1 596 a 1 
 
   Decisão: manter o `whenIdle` (rIC com teto de 4 s). Risco que fica: com a API real numa rede lenta, o GSAP (27 kB) pode disputar banda com o JSON do artigo. Isso não foi medido, porque o demo usa o MSW. Se a medição com a API real mostrar a disputa, vale o passo 2 do plano B: pré-carregar na primeira interação.
 
+### Barra de leitura (Fatia 6d)
+
+- **`scaleX` sim, ScrollTrigger não (desvio da regra 3 e do pedido).** O pedido era trocar o motor da barra para o ScrollTrigger com `scaleX`. O `scaleX` entrou, o plugin não. O componente `src/components/article/ReadingProgress.tsx` escreve `transform: scaleX(p)` direto no preenchimento, com `p = scrollY / (scrollHeight − clientHeight)`, no máximo uma vez por quadro:
+  - o evento `scroll` (passivo) só agenda um `requestAnimationFrame`, e o quadro lê a rolagem e escreve;
+  - a altura rolável fica guardada e é medida de novo quando o `body` muda de tamanho (`ResizeObserver`) ou a janela muda (`resize`), nunca no quadro de rolagem;
+  - valor igual ao anterior não é escrito, e o React não renderiza nada na rolagem.
+
+  Para decidir, uma variante do mesmo componente trocava esse caminho pelo `ScrollTrigger.create({ start: 0, end: 'max', onUpdate })` depois de carregar o plugin como o `splitText.ts`. Foi medida no mesmo build do demo. Três motivos para deixar o plugin de fora:
+  - **Erra a posição sem ajuda.** O ScrollTrigger só recalcula o `end` no `load`, no `resize`, no `visibilitychange` e no `DOMContentLoaded`. Criado depois do `load`, com o artigo ainda montando, ele guardou `end` = 2 010 px numa página de 2 757 px. A barra marcava 0,686 no meio do texto e 100% com 73% lidos. Com 2 000 px de conteúdo a mais no fim (comentários, imagens), o erro chegou a 0,5. O caminho escolhido errou 0,000 nos dois casos. Corrigir pediria um `ResizeObserver` chamando `ScrollTrigger.refresh()`, que refaz a medida de todos os gatilhos com layout forçado: o mesmo mecanismo do caminho escolhido, mais caro e com o plugin por cima.
+  - **Não ganha nada por quadro.** Com o mesmo CSS, a variante gastou 0,998 ms de tarefas por quadro no desktop e 3,865 ms no celular, contra 1,062 e 3,585 ms do caminho escolhido.
+  - **Custa 17,4 kB gzip e um pedido.** O chunk `ScrollTrigger-*.js` que o Vite gerava tinha 42 867 B minificado e 17 423 B com `gzip -9` (17,57 kB no relatório do Vite).
+
+  Sem plugin, não há chunk novo nem decisão de pré-carga. O que a barra mede é o mesmo da `develop` (a fração do documento inteiro), não o da réplica (de `.article-page` no topo até o fim dela).
+- **Sem transição.** A `develop` tinha `transition: width 100ms linear`. Com o `scaleX` e 100 ms de transição em `transform`, cada quadro de rolagem redirecionava a transição: 1,99 recálculos de estilo por quadro em vez de 0,99, e a barra ficava atrás da rolagem (0,188 no meio do texto, dois quadros depois de rolar). A réplica também usa `transition: none`. Sem transição, a barra é a mesma com e sem movimento reduzido: segue a rolagem sem suavizar e não tem o que desligar em `prefers-reduced-motion`.
+- **Custo por quadro.** Medido com `quadro.py`, com 180 quadros de rolagem do topo ao fim, 5 rodadas por perfil, medianas do `Performance.getMetrics` do CDP, no build do demo:
+
+  | Perfil | Layouts por quadro | Recálculos de estilo | Script | Tarefas |
+  | --- | --- | --- | --- | --- |
+  | Desktop, antes (`4177200`) | 1,00 (0,105 ms) | 1,01 (0,207 ms) | 3,395 ms | 4,888 ms |
+  | Desktop, depois | 0 | 0,99 (0,056 ms) | 0,063 ms | 0,744 ms |
+  | Celular (CPU 4×), antes | 1,00 (0,410 ms) | 1,01 (0,828 ms) | 13,477 ms | 19,382 ms |
+  | Celular (CPU 4×), depois | 0 | 0,99 (0,242 ms) | 0,248 ms | 2,855 ms |
+
+  O script de antes era o React renderizando a página inteira do artigo a cada evento de rolagem (`setState` no `scroll`), e a largura forçava um layout por quadro.
+- **Acessibilidade: barra decorativa (`aria-hidden`), sem `role="progressbar"`.** A `develop` e a réplica expunham a barra como `progressbar`, com `aria-valuenow` mudando a cada evento de rolagem. O papel `progressbar` é para o andamento de uma tarefa. Aqui a barra só repete a posição da rolagem, que o navegador e o leitor de tela já informam. Com isso:
+  - WCAG 1.3.1 (Informações e relações): nada que a barra mostra fica sem equivalente;
+  - WCAG 4.1.2 (Nome, função, valor): a barra não é um componente de interface, então não precisa de papel nem de valor.
+
+  Um valor que muda a cada pixel vira ruído para quem usa leitor de tela. Não foi testado com leitor de tela real.
+- **Peso:** o `ReadingProgress` vai no pacote de entrada, junto com a página do artigo: +327 B minificados e +140 B com `gzip -9` (Vite: 141,58 → 141,71 kB). O CSS cresceu 44 B minificados, e o gzip ficou igual.
+- **LCP e CLS:** sem piora. Mesmo `lcp.py` da 6c, build do demo em `vite preview`, antes (`develop` `4177200`) e depois medidos em seguida, medianas:
+  - artigo, 30 rodadas por lado (dois pares de 15): celular 3 764 → 3 534 ms, desktop 1 094 → 1 098 ms. O mesmo build "antes" deu 4 040 e 3 616 ms no celular nos dois pares, então a queda está dentro da variação e não é um ganho medido. Elemento do LCP: `h1.article-title` no celular e a capa no desktop;
+  - home, 15 rodadas: celular 3 124 → 2 984 ms, desktop 692 → 680 ms (tabela acima). Elemento: `h1.home-hero__manifesto`;
+  - CLS igual: artigo 0,5816 no celular e 0,5162 no desktop (já existia, vem do corpo e da capa chegando depois do título); home 0,3026 / 0,2438. A barra não é fonte de nenhum `layout-shift`.
+
+  A barra é um `div` fixo de 3 px, não é candidata a LCP, e o que ela tirou foi trabalho da rolagem, que vem depois da carga.
+- **Relatório:** `docs/tests/reports/2026-12-01_03-37-02.md`, com `lcp.py`, `quadro.py`, `crescer.py`, `medir.py`, a variante com o ScrollTrigger e as saídas na pasta de mesmo nome.
+
 ## Plano B
 
 Se a mediana do LCP no celular piorar mais que a variação entre rodadas, na ordem:
@@ -143,3 +183,9 @@ Se a mediana do LCP no celular piorar mais que a variação entre rodadas, na or
   - interrupções (artigo lento, erro, sair no meio, rolar, clicar de novo) sem cópia sobrando e sem nada escondido; StrictMode com uma cópia só; foco igual;
   - o destino que anda no meio do voo (capa na ida, card na volta) recebe a cópia onde está; a cópia entra no DOM uma vez só; a legenda da capa some e volta junto com ela;
   - no Chromium, a 1366 e a 390: a cópia sai do card e pousa na capa (e o contrário), nunca duas, axe limpo no meio do voo, sem rolagem horizontal, CLS igual ao do movimento reduzido.
+- Fatia 6d:
+  - `scaleX` (nunca `width`) em 0, 0,5 e 1, com limite nas pontas e com página que não rola;
+  - uma escrita por quadro, nenhuma durante o evento; nova medida quando o `body` ou a janela mudam de tamanho; nada sobrando ao desmontar;
+  - a página do artigo sem `progressbar` e sem nova renderização do React na rolagem;
+  - no Chromium, a 1366 e a 390, no dev e no build: a barra coerente com a rolagem de 0 a 100%, também depois de mudar a janela e de o conteúdo crescer, com e sem movimento reduzido; axe; sem rolagem horizontal; CLS sem a barra; sem ouvinte nem observador sobrando ao sair do artigo; o chunk do ScrollTrigger nunca pedido;
+  - custo por quadro na rolagem, antes e depois (`quadro.py`).
