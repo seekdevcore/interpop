@@ -6,6 +6,7 @@ import { MfaLoginCode } from '@/components/mfa/MfaLoginCode';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { useAuth } from '@/contexts/AuthContext';
+import type { FeedbackPhase } from '@/motion/feedback';
 import type { ApiUser } from '@/services/authService';
 import { extractApiError } from '@/utils/extractApiError';
 import './Auth.css';
@@ -55,7 +56,10 @@ export function Login() {
   const [form, setForm] = useState({ email: '', password: '' });
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
-  const [loading, setLoading] = useState(false);
+  // idle → busy (entrando) → done (✓ no botão) → início. Com desafio de
+  // 2FA, volta a idle e a tela troca para a segunda etapa.
+  const [phase, setPhase] = useState<FeedbackPhase>('idle');
+  const loading = phase !== 'idle';
   const [stage, setStage] = useState<Stage>({ kind: 'senha' });
   const [recovery, setRecovery] = useState(false);
 
@@ -74,13 +78,14 @@ export function Login() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
-    setLoading(true);
+    setPhase('busy');
     try {
       const challenge = await login(form.email, form.password);
       if (!challenge) {
-        navigate('/');
+        setPhase('done');
         return;
       }
+      setPhase('idle');
       // A senha já cumpriu o papel; o token do desafio vale 5 minutos.
       setForm((f) => ({ ...f, password: '' }));
       setRecovery(false);
@@ -91,8 +96,7 @@ export function Login() {
       );
     } catch (err: unknown) {
       setError(extractApiError(err, 'Erro inesperado.'));
-    } finally {
-      setLoading(false);
+      setPhase('idle');
     }
   };
 
@@ -208,6 +212,9 @@ export function Login() {
           variant="primary"
           size="lg"
           fullWidth
+          spring
+          feedback={phase}
+          onFeedbackEnd={() => navigate('/')}
           disabled={loading}
         >
           {loading ? 'Entrando…' : 'Entrar'}

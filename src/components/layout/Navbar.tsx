@@ -82,6 +82,7 @@ export function Navbar() {
               <Button
                 variant="outline"
                 size="sm"
+                fill
                 onClick={() => navigate('/login')}
               >
                 Entrar
@@ -89,6 +90,7 @@ export function Navbar() {
               <Button
                 variant="primary"
                 size="sm"
+                spring
                 onClick={() => navigate('/cadastro')}
               >
                 Criar conta
@@ -159,6 +161,7 @@ export function Navbar() {
                 <Button
                   variant="outline"
                   fullWidth
+                  fill
                   onClick={() => {
                     navigate('/login');
                     setMenuOpen(false);
@@ -169,6 +172,7 @@ export function Navbar() {
                 <Button
                   variant="primary"
                   fullWidth
+                  spring
                   onClick={() => {
                     navigate('/cadastro');
                     setMenuOpen(false);

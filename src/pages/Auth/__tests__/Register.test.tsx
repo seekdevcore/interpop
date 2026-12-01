@@ -13,13 +13,14 @@
  */
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, render, screen, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { axe } from 'vitest-axe';
 import { toHaveNoViolations } from 'vitest-axe/dist/matchers.js';
 import { useAuth } from '@/contexts/AuthContext';
 import { authService } from '@/services/authService';
+import { gsapClock, stubMotionMedia, unstubMotionMedia } from '@/test/motion';
 import { Register } from '../Register';
 
 declare module 'vitest' {
@@ -91,10 +92,19 @@ function stubNarrow(initial: boolean) {
     removeListener: () => {},
     dispatchEvent: () => true,
   };
+  // As outras consultas (movimento reduzido, ponteiro fino) ficam fixas:
+  // movimento reduzido ligado, para os testes de fluxo não esperarem o ✓.
+  const other = (media: string) => ({
+    ...mql,
+    matches: media.includes('prefers-reduced-motion: reduce'),
+    media,
+  });
   Object.defineProperty(window, 'matchMedia', {
     configurable: true,
     writable: true,
-    value: vi.fn(() => mql),
+    value: vi.fn((media: string) =>
+      media === '(max-width: 480px)' ? mql : other(media),
+    ),
   });
   return {
     set(next: boolean) {
@@ -584,5 +594,42 @@ describe('Criar conta — acessibilidade (axe)', () => {
     await fillStep1(ue);
     await ue.click(submit());
     expect(await axe(container)).toHaveNoViolations();
+  });
+});
+
+/*
+ * Fatia 6a (ADR-050): com movimento, "Criar conta" tem mola e mostra o ✓
+ * antes de ir ao início.
+ */
+describe('Criar conta — com movimento', () => {
+  let clock: Awaited<ReturnType<typeof gsapClock>>;
+  beforeEach(async () => {
+    stubMotionMedia();
+    clock = await gsapClock();
+  });
+  afterEach(() => {
+    clock.reset();
+    unstubMotionMedia();
+  });
+
+  it('o botão principal tem mola', () => {
+    renderRegister();
+    expect(submit()).toHaveClass('btn--mo');
+  });
+
+  it('mostra o ✓ e só depois vai ao início', async () => {
+    register.mockResolvedValueOnce({} as never);
+    const { ue } = renderRegister();
+    await toStep3(ue);
+    await fillStep3(ue);
+    clock.pause();
+    await ue.click(submit());
+    await waitFor(() => expect(refreshUser).toHaveBeenCalled());
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.queryByTestId('home')).not.toBeInTheDocument();
+    expect(submit()).toHaveAttribute('data-feedback');
+
+    clock.fast();
+    expect(await screen.findByTestId('home')).toBeInTheDocument();
   });
 });
