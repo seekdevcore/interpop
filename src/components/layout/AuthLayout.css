@@ -117,6 +117,16 @@
   justify-content: center;
 }
 
+/* Formulário em etapas (Criar conta): centralizar pela etapa atual fazia o
+   topo pular a cada troca (as etapas têm alturas diferentes). O topo fica
+   fixo e o bloco é centralizado pela etapa mais alta (≈ 630px de conteúdo
+   mais o rodapé). Os 700/760/804px vêm da réplica animada (v8). */
+.auth-layout--steps .auth-layout__form-wrapper {
+  justify-content: flex-start;
+  padding-top: max(var(--sp-10), calc((100vh - 700px) / 2));
+  padding-top: max(var(--sp-10), calc((100svh - 700px) / 2));
+}
+
 /* Logo no topo do formulário: só no celular, onde o painel da marca some. */
 .auth-layout__home {
   display: none;
@@ -197,7 +207,19 @@
     align-self: center;
     margin-bottom: var(--sp-6);
   }
+  .auth-layout--steps .auth-layout__form-wrapper {
+    padding-top: max(var(--sp-8), calc((100vh - 760px) / 2));
+    padding-top: max(var(--sp-8), calc((100svh - 760px) / 2));
+  }
   .auth-layout__footer {
     padding: var(--sp-5) var(--sp-6);
+  }
+}
+
+/* Celular: Continuar e Voltar empilhados somam 60px à etapa mais alta. */
+@media (max-width: 480px) {
+  .auth-layout--steps .auth-layout__form-wrapper {
+    padding-top: max(var(--sp-8), calc((100vh - 804px) / 2));
+    padding-top: max(var(--sp-8), calc((100svh - 804px) / 2));
   }
 }
