@@ -1,7 +1,8 @@
 import { useState, useRef, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, Eye, ImagePlus, Pencil, X } from 'lucide-react';
+import { Eye, ImagePlus, Pencil, X } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
+import { ArrowLink } from '@/components/ui/ArrowLink';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import articleService, { type ApiCategory } from '@/services/articleService';
@@ -230,13 +231,9 @@ export function CreatePost({ editingSlug }: CreatePostProps = {}) {
       {/* ── Header ── */}
       <header className="create-post__header">
         <div className="create-post__header-left">
-          <button
-            className="create-post__back"
-            onClick={() => navigate('/admin')}
-          >
-            <ArrowLeft size={16} />
+          <ArrowLink to="/admin" direction="back">
             Painel Admin
-          </button>
+          </ArrowLink>
           <div>
             <h1>{isEditing ? 'Editar publicação' : 'Nova publicação'}</h1>
             <p>

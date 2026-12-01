@@ -1,0 +1,128 @@
+/* ─── Link de seta (Fatia 5 da réplica animada) ───
+   Pílula com borda leve e a seta num círculo. No hover o círculo enche e a
+   seta anda 3px na direção dela. Altura mínima de 40px (WCAG 2.5.8 pede 24).
+   Com movimento reduzido a seta não anda, só muda de cor.
+
+   Diferenças da réplica:
+   - movimento reduzido vem de @media (prefers-reduced-motion), não de
+     uma classe no <html>;
+   - o fundo escuro mantém o tamanho de texto do claro (14px). A réplica
+     usava 12px porque copiava o rodapé antigo do Admin; hoje o "Sair",
+     logo abaixo, tem 14px;
+   - a página que usa o componente só cuida da posição (margem). Cor,
+     fonte e hover ficam aqui. */
+
+.arrow-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  width: fit-content;
+  max-width: 100%;
+  min-height: 40px;
+  padding: 4px var(--sp-4) 4px 4px;
+  border: 1.5px solid var(--clr-primary-100);
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--clr-primary);
+  font: 600 var(--text-sm) / 1.2 var(--font-sans);
+  letter-spacing: 0;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color var(--t-fast),
+    border-color var(--t-fast),
+    color var(--t-fast);
+}
+
+.arrow-link--forward {
+  padding: 4px 4px 4px var(--sp-4);
+}
+
+.arrow-link__icon {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--clr-primary-50);
+  color: var(--clr-primary);
+  transition:
+    transform 280ms cubic-bezier(0.2, 0.7, 0.2, 1),
+    background-color var(--t-fast),
+    color var(--t-fast);
+}
+
+.arrow-link__icon svg {
+  display: block;
+}
+
+.arrow-link:hover {
+  background: var(--clr-primary-50);
+}
+
+.arrow-link:hover .arrow-link__icon {
+  background: var(--clr-primary);
+  color: var(--clr-white);
+}
+
+.arrow-link--back:hover .arrow-link__icon {
+  transform: translateX(-3px);
+}
+
+.arrow-link--forward:hover .arrow-link__icon {
+  transform: translateX(3px);
+}
+
+/* O :focus-visible global usa --radius-sm, o que deixaria o anel quadrado
+   em volta da pílula. */
+.arrow-link:focus-visible {
+  outline: 2px solid var(--clr-primary);
+  outline-offset: 2px;
+  border-radius: var(--radius-full);
+}
+
+.arrow-link:active {
+  transform: scale(0.98);
+}
+
+/* ── Fundo escuro (sidebar do Admin, --clr-primary-dark) ── */
+.arrow-link--on-dark {
+  border-color: rgba(255, 255, 255, 0.24);
+  color: rgba(255, 255, 255, 0.9);
+}
+
+.arrow-link--on-dark .arrow-link__icon {
+  background: rgba(255, 255, 255, 0.12);
+  color: var(--clr-white);
+}
+
+.arrow-link--on-dark:hover {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.45);
+  color: var(--clr-white);
+}
+
+.arrow-link--on-dark:hover .arrow-link__icon {
+  background: var(--clr-white);
+  color: var(--clr-primary);
+}
+
+.arrow-link--on-dark:focus-visible {
+  outline-color: var(--clr-white);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .arrow-link--back:hover .arrow-link__icon,
+  .arrow-link--forward:hover .arrow-link__icon,
+  .arrow-link:active {
+    transform: none;
+  }
+
+  .arrow-link__icon {
+    transition:
+      background-color var(--t-fast),
+      color var(--t-fast);
+  }
+}

@@ -173,18 +173,9 @@
   color: var(--clr-subtle);
 }
 
+/* Link de seta (ArrowLink): aqui só a posição. */
 .home-news__see-all {
   margin-left: auto;
-  font-family: var(--font-display);
-  font-size: var(--text-sm);
-  font-weight: 700;
-  letter-spacing: 0.02em;
-  color: var(--clr-primary);
-  transition: opacity var(--t-fast);
-}
-
-.home-news__see-all:hover {
-  opacity: 0.75;
 }
 
 /* ─── Filters ─── */

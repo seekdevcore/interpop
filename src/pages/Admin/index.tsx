@@ -1,7 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  ArrowLeft,
   Ban,
   ChartNoAxesColumn,
   FileText,
@@ -13,6 +12,7 @@ import {
   Users,
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
+import { ArrowLink } from '@/components/ui/ArrowLink';
 import { Avatar } from '@/components/ui/Avatar';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
@@ -387,10 +387,9 @@ export function Admin() {
             </div>
           </div>
           <div className="admin__footer-actions">
-            <button className="admin__back-link" onClick={() => navigate('/')}>
-              <ArrowLeft size={18} />
+            <ArrowLink to="/" direction="back" onDark>
               Voltar ao site
-            </button>
+            </ArrowLink>
             <button
               className="admin__back-link admin__back-link--danger"
               onClick={handleLogout}

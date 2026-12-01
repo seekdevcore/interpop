@@ -79,25 +79,6 @@
   gap: var(--sp-5);
 }
 
-.create-post__back {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--sp-1);
-  font-size: var(--text-sm);
-  color: var(--clr-muted);
-  font-weight: 500;
-  background: none;
-  border: none;
-  cursor: pointer;
-  padding: 0;
-  white-space: nowrap;
-  transition: color var(--t-fast);
-}
-
-.create-post__back:hover {
-  color: var(--clr-primary);
-}
-
 .create-post__header-left h1 {
   font-size: var(--text-lg);
   font-weight: 800;
@@ -497,6 +478,19 @@
 
 /* ─── Responsive ─── */
 @media (max-width: 900px) {
+  /* Em tela estreita o cabeçalho quebra linha: Prévia e Publicar descem.
+     Sem isso a 390px a página rolava de lado (111px na develop, 153px com
+     o link de seta, que é mais largo que o botão de texto antigo). */
+  .create-post__header {
+    flex-wrap: wrap;
+    gap: var(--sp-3) var(--sp-4);
+    padding: var(--sp-3) var(--sp-4);
+  }
+  .create-post__header-left {
+    flex-wrap: wrap;
+    gap: var(--sp-2) var(--sp-4);
+    min-width: 0;
+  }
   .create-post__body {
     padding: var(--sp-4);
   }
