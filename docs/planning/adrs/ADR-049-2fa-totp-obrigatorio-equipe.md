@@ -27,7 +27,7 @@ Fatos do sistema que pesam na decisão:
 
 1. **O login por senha** é `POST /api/v1/auth/login/`, que grava o JWT em cookie httpOnly com `issue_tokens_for_user` (`apps/users/services.py`). O access token dura 30 minutos e o refresh, 30 dias. O cadastro (`RegisterView`) chama a mesma função.
 2. **Existe uma segunda porta, `/django-admin/`**, que usa a sessão do Django e pede só a senha.
-3. **O login com Google (ADR-048)** está decidido, mas não implementado. Vai ser a terceira porta.
+3. **O login com Google (ADR-048)** é a terceira porta. Foi implementado na Fatia 3b da réplica animada (01/12, PR aberto até o teste com o Client ID real), já passando pela porta única de sessão: ver a linha C em "Implementação em fatias".
 4. **A redefinição de senha por e-mail não abre sessão**, só troca a senha. Isso é bom: com 2FA, quem controla o e-mail continua precisando do segundo fator.
 5. **Trocar a senha já encerra todas as sessões** (S7).
 
@@ -194,7 +194,19 @@ Com as duas respostas, o status muda para "Aceita" e a implementação começa p
 |---|---|---|
 | A, backend | `uv add django-otp segno`; `start_session_or_challenge`; rota `/auth/login/2fa/`; rotas `/auth/2fa/` (`setup`, `confirm`, `disable`, `recovery/regenerate`); cadastro forçado; `OTPAdminSite`; zerar o 2FA pelo painel (com AuditLog) e o comando `reset_2fa`; encerrar as sessões ao promover | cerca de 1,5 dia |
 | B, frontend (**feita em 30/11**, branch `feat/2fa-front`, report `docs/tests/reports/2026-11-30_20-22-08.md`) | segunda etapa do login; cadastro forçado dentro do login; ligar a linha do /perfil (que já existe sem função) para ativar, desativar e gerar códigos; testes vitest e axe | cerca de 1 dia |
-| C, Google | o login com Google (ADR-048) passa por `start_session_or_challenge`; entra junto com a Fatia 3b do Google | cerca de 2 h |
+| C, Google (**parte feita em 01/12 pela Fatia 3b**, ver abaixo) | o login com Google (ADR-048) passa por `start_session_or_challenge`; entra junto com a Fatia 3b do Google | cerca de 2 h, menos o que a 3b já fez |
+
+**O que a Fatia 3b já deixou pronto para a Fatia C (01/12):**
+
+- **A porta única existe:** `services.start_session(request, user, *, remember, status_code=200)`. Login por senha, cadastro, `POST /auth/google/` e `POST /auth/google/link/` chamam só ela, e um teste (`apps/users/tests/test_start_session.py`) falha se outra view chamar `issue_tokens_for_user`. A Fatia A troca o corpo dessa função (ou a renomeia para `start_session_or_challenge`) e as quatro portas passam pelo desafio de uma vez.
+- **O `remember` já chega à porta:** o Google passa `True` (o botão não tem a caixa), a ligação passa o valor guardado no `link_token`. A Fatia A só precisa guardá-lo no `mfa_token`, como no item 11 do contrato.
+- **O front já trata o desafio vindo do Google:** `mfa_required` e `mfa_setup_required` em `/auth/google/` ou `/auth/google/link/` abrem a mesma etapa do login por senha (vitest `LoginGoogle.test.tsx` e Playwright com o mock do demo, a 1366 e 320 px).
+
+**O que fica para a Fatia C:**
+
+1. Testes pytest: equipe com 2FA entrando pelo Google recebe `mfa_required` e nenhum cookie; o mesmo na ligação; equipe sem 2FA recebe `mfa_setup_required`; leitor criado pelo Google entra direto; o `remember=True` do Google sai no `mfa_token`.
+2. **Ordem da ligação:** hoje `/auth/google/link/` grava o `google_sub` depois da senha e antes de abrir a sessão. Com 2FA, a conta fica ligada antes do segundo fator. Isso não abre sessão (toda entrada pelo Google passa pelo desafio), e quem tem a senha já consegue chegar ao mesmo desafio pelo login por senha. Recomendação: manter. A alternativa, levar o `sub` no `mfa_token` e ligar só depois do código, custa mais e não fecha nenhum caminho novo. Decidir na Fatia A.
+3. **Conta sem senha:** quem foi criado pelo Google não tem senha utilizável. Se essa conta for promovida a editor, `setup/` pela sessão, `recovery/regenerate/` e `disable/` pedem `current_password` e ela não tem como responder. O cadastro forçado no login usa o `mfa_token` e funciona. Para o resto, escolher na Fatia A: exigir que a pessoa crie uma senha por "Esqueceu a senha?" antes, ou aceitar uma nova entrada pelo Google no lugar da senha.
 
 ## Consequências
 

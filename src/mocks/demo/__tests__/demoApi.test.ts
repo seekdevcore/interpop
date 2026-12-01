@@ -28,6 +28,7 @@ import { demoDb, DEMO_ACCOUNTS } from '@/mocks/demo/db';
 import articleService from '@/services/articleService';
 import {
   authService,
+  isGoogleLinkRequired,
   isMfaChallenge,
   type ApiUser,
   type MfaChallenge,
@@ -912,5 +913,133 @@ describe('2FA (ADR-049, contrato fixado pelo front)', () => {
     await loginAs(ADMIN);
     const res = await failure(mfaService.disable('x', '123456'));
     expect(res.status).toBe(403);
+  });
+});
+
+/**
+ * Entrar com Google no demo (Fatia 3b, ADR-048). O demo não fala com o
+ * Google: lê o payload do JWT sem verificar a assinatura (só no demo; o
+ * backend verifica com google-auth). Os casos e as mensagens são os do
+ * backend.
+ */
+function googleCredential(claims: Record<string, unknown>): string {
+  const part = (o: unknown) =>
+    btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(o))))
+      .replace(/\+/g, '-')
+      .replace(/\//g, '_')
+      .replace(/=+$/, '');
+  return `${part({ alg: 'RS256', typ: 'JWT' })}.${part({
+    iss: 'https://accounts.google.com',
+    email_verified: true,
+    ...claims,
+  })}.assinatura-falsa`;
+}
+
+describe('Entrar com Google (demo)', () => {
+  it('e-mail novo: cria conta de leitor, abre a sessão e devolve 201', async () => {
+    const res = await authService.googleLogin(
+      googleCredential({
+        sub: 'g-novo',
+        email: 'Nova.Pessoa@Gmail.com',
+        given_name: 'Nová',
+        family_name: 'Pessoa',
+      }),
+    );
+    expect(res.status).toBe(201);
+    expect(res.data).toMatchObject({
+      role: 'user',
+      first_name: 'Nová',
+      last_name: 'Pessoa',
+    });
+    const { data: me } = await authService.me();
+    expect(me.email).toBe('nova.pessoa@gmail.com');
+    // O usuário vem do nome, nunca do e-mail (ADR-048, nota da Fatia 3b).
+    expect(me.username).not.toContain('gmail');
+
+    // Na segunda vez, o mesmo `sub` entra direto (200).
+    await authService.logout();
+    const again = await authService.googleLogin(
+      googleCredential({ sub: 'g-novo', email: 'nova.pessoa@gmail.com' }),
+    );
+    expect(again.status).toBe(200);
+    expect((again.data as ApiUser).id).toBe(me.id);
+  });
+
+  it('conta com o e-mail e sem Google: 409 link_required, depois a senha liga', async () => {
+    const res = await authService.googleLogin(
+      googleCredential({ sub: 'g-leitor', email: READER.toUpperCase() }),
+    );
+    expect(res.status).toBe(409);
+    expect(res.data).toMatchObject({ code: 'link_required', email: READER });
+    if (!isGoogleLinkRequired(res.data))
+      throw new Error('esperava link_required');
+    expect((await failure(authService.me())).status).toBe(401);
+
+    const { data } = await authService.googleLink(
+      res.data.link_token,
+      'qualquer',
+    );
+    expect(isMfaChallenge(data)).toBe(false);
+    expect((await authService.me()).data.email).toBe(READER);
+
+    await authService.logout();
+    const linked = await authService.googleLogin(
+      googleCredential({ sub: 'g-leitor', email: READER }),
+    );
+    expect(linked.status).toBe(200);
+  });
+
+  it('a equipe ligada ao Google ainda passa pelo 2FA (ADR-049)', async () => {
+    const res = await authService.googleLogin(
+      googleCredential({ sub: 'g-admin', email: ADMIN }),
+    );
+    if (!isGoogleLinkRequired(res.data))
+      throw new Error('esperava link_required');
+    const { data: linked } = await authService.googleLink(
+      res.data.link_token,
+      'qualquer',
+    );
+    expect(isMfaChallenge(linked)).toBe(true);
+    expect((await failure(authService.me())).status).toBe(401);
+
+    const again = await authService.googleLogin(
+      googleCredential({ sub: 'g-admin', email: ADMIN }),
+    );
+    expect(isMfaChallenge(again.data as MfaChallenge)).toBe(true);
+  });
+
+  it('conta suspensa: 400 "Conta suspensa."', async () => {
+    const banned = demoDb.state.users.find((u) => u.is_banned)!;
+    const res = await failure(
+      authService.googleLogin(
+        googleCredential({ sub: 'g-banida', email: banned.email }),
+      ),
+    );
+    expect(res.status).toBe(400);
+    expect(res.data.detail).toBe('Conta suspensa.');
+  });
+
+  it('credencial ilegível ou sem e-mail verificado: 400 neutro', async () => {
+    const neutral = 'Não foi possível entrar com o Google. Tente de novo.';
+    for (const credential of [
+      'nao-e-jwt',
+      googleCredential({ sub: 'g-x', email: 'x@y.co', email_verified: false }),
+      googleCredential({ email: 'x@y.co' }),
+    ]) {
+      const res = await failure(authService.googleLogin(credential));
+      expect(res.status).toBe(400);
+      expect(res.data.detail).toBe(neutral);
+    }
+  });
+
+  it('ligar: sem senha pede a senha; token inválido diz que o tempo acabou', async () => {
+    const empty = await failure(authService.googleLink('qualquer', ''));
+    expect(empty.data.detail).toBe('Digite a sua senha.');
+    const expired = await failure(authService.googleLink('nao-vale', 'x'));
+    expect(expired.status).toBe(400);
+    expect(expired.data).toEqual({
+      code: 'link_expired',
+      detail: 'O tempo para ligar a conta acabou. Entre com o Google de novo.',
+    });
   });
 });
