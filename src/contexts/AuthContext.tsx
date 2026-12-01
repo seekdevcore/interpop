@@ -37,7 +37,11 @@ interface AuthContextValue {
   isLoading: boolean;
   /** Devolve `null` quando a sessão abriu, ou o desafio do 2FA quando o
    *  backend pede o segundo fator (aí ninguém fica logado ainda). */
-  login: (email: string, password: string) => Promise<MfaChallenge | null>;
+  login: (
+    email: string,
+    password: string,
+    remember?: boolean,
+  ) => Promise<MfaChallenge | null>;
   /** Marca o usuário depois do segundo fator (o backend já gravou os
    *  cookies na resposta de login/2fa ou do confirm forçado). */
   completeLogin: (user: ApiUser) => void;
@@ -75,12 +79,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener('auth:logout', handler);
   }, []);
 
-  const login = useCallback(async (email: string, password: string) => {
-    const { data } = await authService.login({ email, password });
-    if (isMfaChallenge(data)) return data;
-    setCurrentUser(data);
-    return null;
-  }, []);
+  const login = useCallback(
+    async (email: string, password: string, remember = false) => {
+      const { data } = await authService.login({ email, password, remember });
+      if (isMfaChallenge(data)) return data;
+      setCurrentUser(data);
+      return null;
+    },
+    [],
+  );
 
   const completeLogin = useCallback(
     (user: ApiUser) => setCurrentUser(user),

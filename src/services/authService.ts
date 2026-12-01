@@ -51,6 +51,13 @@ export function isMfaChallenge(data: LoginResponse): data is MfaChallenge {
 export interface LoginPayload {
   email: string;
   password: string;
+  /**
+   * "Lembrar de mim". `true`: os cookies duram (sessão de 30 dias).
+   * `false` ou ausente: cookies de sessão do navegador, que somem quando
+   * ele fecha. Com 2FA, o servidor guarda a escolha no `mfa_token` e a usa
+   * no fim da segunda etapa (ADR-049, contrato).
+   */
+  remember?: boolean;
 }
 
 export interface RegisterPayload {

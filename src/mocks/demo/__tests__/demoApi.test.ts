@@ -780,6 +780,41 @@ describe('2FA (ADR-049, contrato fixado pelo front)', () => {
     expect((await authService.me()).data.id).toBe(user.id);
   });
 
+  /*
+   * "Lembrar de mim" (Fatia 3): o demo não tem cookie, então aceita o campo
+   * e não faz nada com ele. O que importa aqui é não quebrar o login, nem o
+   * direto nem o que passa pelo código.
+   */
+  it.each([true, false, undefined])(
+    'remember=%s no login: leitor entra direto e a sessão abre',
+    async (remember) => {
+      const { data } = await authService.login({
+        email: READER,
+        password: 'x',
+        remember,
+      });
+      expect(isMfaChallenge(data)).toBe(false);
+      expect((await authService.me()).data.id).toBe((data as ApiUser).id);
+    },
+  );
+
+  it.each([true, false])(
+    'remember=%s no login com 2FA: o desafio vem igual e o código abre a sessão',
+    async (remember) => {
+      await loginAs(EDITOR);
+      await authService.logout();
+      const { data } = await authService.login({
+        email: EDITOR,
+        password: 'x',
+        remember,
+      });
+      expect(data).toMatchObject({ mfa_required: true });
+      const { mfa_token } = data as MfaChallenge;
+      const { data: user } = await mfaService.verifyLogin(mfa_token, '123456');
+      expect((await authService.me()).data.id).toBe(user.id);
+    },
+  );
+
   it('código de recuperação entra uma vez só', async () => {
     const { mfa_token } = await challengeFor(EDITOR);
     await mfaService.setup({ mfa_token });

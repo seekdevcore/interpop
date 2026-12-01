@@ -116,7 +116,11 @@ describe('Login — sem 2FA (regressão)', () => {
     const { ue } = renderLogin();
     await signIn(null, ue);
     expect(await screen.findByTestId('home')).toBeInTheDocument();
-    expect(login).toHaveBeenCalledWith('ana@example.com', 'SenhaForte!2026');
+    expect(login).toHaveBeenCalledWith(
+      'ana@example.com',
+      'SenhaForte!2026',
+      false,
+    );
     expect(mfaService.verifyLogin).not.toHaveBeenCalled();
     expect(mfaService.setup).not.toHaveBeenCalled();
   });
@@ -170,6 +174,44 @@ describe('Login — segunda etapa (mfa_required)', () => {
     await ue.click(screen.getByRole('button', { name: 'Confirmar' }));
     expect(await screen.findByTestId('home')).toBeInTheDocument();
     expect(completeLogin).toHaveBeenCalledWith(USER);
+  });
+
+  /*
+   * "Lembrar de mim" com 2FA (Fatia 3): a escolha vai no corpo do login,
+   * junto da senha. O servidor a guarda no `mfa_token` assinado (contrato do
+   * ADR-049) e a usa quando grava os cookies, no fim da segunda etapa. Por
+   * isso a verificação do código não repete o campo.
+   */
+  it('"Lembrar de mim" marcado vai no login; o código só leva token e código', async () => {
+    vi.mocked(mfaService.verifyLogin).mockResolvedValue({
+      data: USER,
+    } as Awaited<ReturnType<typeof mfaService.verifyLogin>>);
+    const { ue } = renderLogin();
+    await ue.click(screen.getByRole('checkbox', { name: 'Lembrar de mim' }));
+    await signIn(CHALLENGE, ue);
+    expect(login).toHaveBeenCalledWith(
+      'ana@example.com',
+      'SenhaForte!2026',
+      true,
+    );
+    await ue.type(
+      await screen.findByLabelText('Código de 6 dígitos'),
+      '654321',
+    );
+    await ue.click(screen.getByRole('button', { name: 'Confirmar' }));
+    expect(await screen.findByTestId('home')).toBeInTheDocument();
+    expect(mfaService.verifyLogin).toHaveBeenCalledWith('tok', '654321');
+  });
+
+  it('voltar do código para a senha mantém a caixa como estava', async () => {
+    const { ue } = renderLogin();
+    await ue.click(screen.getByRole('checkbox', { name: 'Lembrar de mim' }));
+    await signIn(CHALLENGE, ue);
+    await screen.findByLabelText('Código de 6 dígitos');
+    await ue.click(screen.getByRole('button', { name: /voltar/i }));
+    expect(
+      await screen.findByRole('checkbox', { name: 'Lembrar de mim' }),
+    ).toBeChecked();
   });
 
   it('menos de 6 números: erro sem chamar a API, foco no campo', async () => {

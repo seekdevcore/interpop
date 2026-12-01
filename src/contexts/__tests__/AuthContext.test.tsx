@@ -112,6 +112,26 @@ describe('AuthContext — login com 2FA', () => {
     },
   );
 
+  /* Fatia 3: "Lembrar de mim" vai no corpo do login; sem ele, false. */
+  it.each([
+    [true, true],
+    [false, false],
+    [undefined, false],
+  ])('login(…, %s) manda remember=%s ao serviço', async (arg, expected) => {
+    await mount();
+    vi.mocked(authService.login).mockResolvedValue({
+      data: ana,
+    } as Awaited<ReturnType<typeof authService.login>>);
+    await act(async () => {
+      await ctx.login('ana@example.com', 'x', arg);
+    });
+    expect(authService.login).toHaveBeenLastCalledWith({
+      email: 'ana@example.com',
+      password: 'x',
+      remember: expected,
+    });
+  });
+
   it('completeLogin marca o usuário depois do segundo fator', async () => {
     await mount();
     act(() => ctx.completeLogin(ana));

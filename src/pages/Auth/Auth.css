@@ -11,8 +11,25 @@
   gap: var(--sp-4);
 }
 
-.auth-form__row--end {
-  justify-content: flex-end;
+/* Login: "Lembrar de mim" à esquerda, "Esqueceu a senha?" à direita. Se a
+   tela for estreita demais para os dois, o link desce e fica à direita. */
+.auth-form__row--remember {
+  flex-wrap: wrap;
+  row-gap: var(--sp-2);
+}
+.auth-form__row--remember .auth-checkbox {
+  align-items: center;
+}
+.auth-form__row--remember .auth-checkbox input {
+  margin: 0;
+  cursor: pointer;
+}
+/* Link fora de frase: 24 px de altura de alvo (WCAG 2.5.8). */
+.auth-form__row--remember .auth-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  margin-left: auto;
 }
 
 .auth-form__row--cols {
