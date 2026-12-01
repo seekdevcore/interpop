@@ -8,6 +8,7 @@ import { ArticleShareBar } from '../components/article/ArticleShareBar';
 import { ArticleAdminActions } from '../components/article/ArticleAdminActions';
 import { formatDateLong } from '../utils/formatDate';
 import { ArticleComments } from '../components/article/ArticleComments';
+import { ReadingProgress } from '../components/article/ReadingProgress';
 import { useAuth } from '../contexts/AuthContext';
 import articleService, { type ApiArticle } from '../services/articleService';
 import { renderArticleBody } from '../utils/renderArticleBody';
@@ -43,19 +44,7 @@ export function Article() {
   const [article, setArticle] = useState<ApiArticle | null>(null);
   const [loadError, setLoadError] = useState<string>('');
   const [loadingArticle, setLoading] = useState(true);
-  const [progress, setProgress] = useState(0);
   const viewedRef = useRef(false);
-
-  // Reading progress bar
-  useEffect(() => {
-    const onScroll = () => {
-      const el = document.documentElement;
-      const total = el.scrollHeight - el.clientHeight;
-      setProgress(total > 0 ? (el.scrollTop / total) * 100 : 0);
-    };
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
-  }, []);
 
   // Load article
   useEffect(() => {
@@ -164,19 +153,7 @@ export function Article() {
 
   return (
     <PageLayout>
-      <div
-        className="article-progress"
-        role="progressbar"
-        aria-valuenow={Math.round(progress)}
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-label="Progresso de leitura"
-      >
-        <div
-          className="article-progress__fill"
-          style={{ width: `${progress}%` }}
-        />
-      </div>
+      <ReadingProgress />
 
       <article className="article-page">
         <div className="container-sm">
