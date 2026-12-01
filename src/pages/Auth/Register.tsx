@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import type { ChangeEvent, FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { AuthLayout } from '@/components/layout/AuthLayout';
 import { Button } from '@/components/ui/Button';
@@ -21,8 +22,130 @@ interface RegisterForm {
   confirm: string;
 }
 
+type Field = keyof RegisterForm;
+type FieldErrors = Partial<Record<Field, string>>;
+type Step = 1 | 2 | 3;
+
 /** Qual documento legal está aberto no modal — `null` significa fechado. */
 type OpenDoc = null | 'termos' | 'privacidade';
+
+/**
+ * As 3 etapas, cada uma cabendo numa tela de notebook ou de celular sem
+ * rolar. `label` é o nome curto do indicador; `title`, o do título da etapa.
+ */
+const STEPS: ReadonlyArray<{
+  label: string;
+  title: string;
+  fields: readonly Field[];
+}> = [
+  { label: 'Conta', title: 'Sua conta', fields: ['email'] },
+  {
+    label: 'Perfil',
+    title: 'Seu perfil',
+    fields: ['firstName', 'lastName', 'username'],
+  },
+  { label: 'Senha', title: 'Sua senha', fields: ['password', 'confirm'] },
+];
+
+const FIELD_ORDER = STEPS.flatMap((s) => s.fields);
+const stepOf = (field: Field) =>
+  (STEPS.findIndex((s) => s.fields.includes(field)) + 1) as Step;
+
+/** Chaves de erro do RegisterSerializer → campos deste formulário. */
+const API_FIELD: Record<string, Field> = {
+  email: 'email',
+  first_name: 'firstName',
+  last_name: 'lastName',
+  username: 'username',
+  password: 'password',
+  password2: 'confirm',
+};
+
+// Mesmas frases do backend (DRF em pt-BR e RegisterSerializer), para o erro
+// não mudar de texto entre a checagem da etapa e a do envio.
+const BLANK = 'Este campo não pode ser em branco.';
+const BAD_EMAIL = 'Insira um endereço de email válido.';
+const BAD_USERNAME =
+  'Use apenas letras, números, ponto, hífen ou underline (sem espaços).';
+const MISMATCH = 'As senhas não coincidem.';
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const USERNAME_RE = /^[A-Za-z0-9_.-]+$/;
+
+/** Checagens que não precisam do backend. E-mail e usuário em uso só são
+ *  conhecidos no envio final (D3). */
+function validateStep(step: Step, form: RegisterForm): FieldErrors {
+  const errors: FieldErrors = {};
+  if (step === 1) {
+    const email = form.email.trim();
+    if (!email) errors.email = BLANK;
+    else if (!EMAIL_RE.test(email)) errors.email = BAD_EMAIL;
+  } else if (step === 2) {
+    if (!form.firstName.trim()) errors.firstName = BLANK;
+    if (!form.lastName.trim()) errors.lastName = BLANK;
+    const username = form.username.trim();
+    if (!username) errors.username = BLANK;
+    else if (!USERNAME_RE.test(username)) errors.username = BAD_USERNAME;
+  }
+  return errors;
+}
+
+/** Erros por campo de um 400 do cadastro (`{campo: [mensagens]}`). */
+function fieldErrorsFrom(err: unknown): FieldErrors {
+  const data = (err as { response?: { data?: unknown } })?.response?.data;
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return {};
+  const errors: FieldErrors = {};
+  for (const [key, value] of Object.entries(data)) {
+    const field = API_FIELD[key];
+    if (!field) continue;
+    const messages = Array.isArray(value)
+      ? value.map(String)
+      : typeof value === 'string'
+        ? [value]
+        : [];
+    if (messages.length > 0) errors[field] = messages.join(' ');
+  }
+  return errors;
+}
+
+const NARROW = '(max-width: 480px)';
+
+/**
+ * Tela estreita: Continuar fica em cima de Voltar. A ordem no DOM troca
+ * junto, para o Tab e o leitor de tela seguirem a tela (WCAG 1.3.2 e
+ * 2.4.3); só com CSS a ordem do teclado ficaria invertida. Mover o botão no
+ * DOM tira o foco dele, então quem estava focado o recebe de volta.
+ */
+function useNarrowNav(): boolean {
+  const [mql] = useState(() =>
+    typeof window.matchMedia === 'function' ? window.matchMedia(NARROW) : null,
+  );
+  const [narrow, setNarrow] = useState(() => mql?.matches ?? false);
+  const refocus = useRef<Element | null>(null);
+
+  useEffect(() => {
+    if (!mql) return;
+    const onChange = () => {
+      refocus.current = document.activeElement;
+      setNarrow(mql.matches);
+    };
+    mql.addEventListener('change', onChange);
+    return () => mql.removeEventListener('change', onChange);
+  }, [mql]);
+
+  useLayoutEffect(() => {
+    const el = refocus.current;
+    refocus.current = null;
+    if (
+      el instanceof HTMLElement &&
+      el.isConnected &&
+      document.activeElement !== el
+    ) {
+      el.focus({ preventScroll: true });
+    }
+  }, [narrow]);
+
+  return narrow;
+}
 
 export function Register() {
   const navigate = useNavigate();
@@ -35,26 +158,77 @@ export function Register() {
     password: '',
     confirm: '',
   });
+  const [step, setStep] = useState<Step>(1);
+  // Sentido da última troca de etapa: só escolhe de que lado a etapa entra.
+  const [dir, setDir] = useState<'next' | 'prev' | undefined>(undefined);
+  const [errors, setErrors] = useState<FieldErrors>({});
   const [agreed, setAgreed] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
   const [openDoc, setOpenDoc] = useState<OpenDoc>(null);
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const narrow = useNarrowNav();
 
-  const set =
-    (field: keyof RegisterForm) => (e: React.ChangeEvent<HTMLInputElement>) =>
-      setForm((f) => ({ ...f, [field]: e.target.value }));
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  // Para onde o foco vai depois da próxima renderização: o título da etapa
+  // nova (o leitor de tela anuncia "Etapa n de 3") ou o campo com erro.
+  const pendingFocus = useRef<'title' | Field | null>(null);
+  useEffect(() => {
+    const target = pendingFocus.current;
+    if (!target) return;
+    pendingFocus.current = null;
+    if (target === 'title') titleRef.current?.focus();
+    else document.getElementById(target)?.focus();
+  });
+
+  const set = (field: Field) => (e: ChangeEvent<HTMLInputElement>) => {
+    const { value } = e.target;
+    setForm((f) => ({ ...f, [field]: value }));
+    // Editar o campo apaga o erro dele (inclusive o que veio do backend).
+    setErrors((prev) => (prev[field] ? { ...prev, [field]: undefined } : prev));
+  };
 
   const passwordMismatch =
     form.confirm !== '' && form.confirm !== form.password;
-  const passwordWeak = !isPasswordStrong(form.password);
+  const canCreate =
+    agreed && isPasswordStrong(form.password) && form.confirm === form.password;
 
-  // Cadastro real: POST /auth/register/ (seta cookie httpOnly + emite tokens),
-  // depois refreshUser() carrega o usuário no contexto via /auth/me/, então
-  // navega autenticado pra home. Aceite dos termos + senhas batendo são
-  // pré-requisito (botão disabled), mas revalidamos aqui por segurança.
-  const handleSubmit = async (e: React.FormEvent) => {
+  const goTo = (next: Step, focus: 'title' | Field = 'title') => {
+    pendingFocus.current = focus;
+    setError('');
+    if (next !== step) {
+      setDir(next > step ? 'next' : 'prev');
+      setStep(next);
+    }
+  };
+
+  // Um <form> só, com um botão de envio cujo rótulo muda: Enter avança em
+  // qualquer etapa. Os campos das etapas escondidas continuam no DOM, então
+  // Voltar não perde nada e o gerenciador de senhas vê o e-mail no envio.
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    if (passwordMismatch || passwordWeak || !agreed || submitting) return;
+    if (submitting) return;
+
+    if (step < 3) {
+      // Erro do backend num campo que não mudou continua valendo: avançar
+      // com ele só levaria ao mesmo erro no fim.
+      const found = validateStep(step, form);
+      const stepErrors: FieldErrors = {};
+      for (const f of STEPS[step - 1].fields) {
+        const msg = found[f] ?? errors[f];
+        if (msg) stepErrors[f] = msg;
+      }
+      const first = STEPS[step - 1].fields.find((f) => stepErrors[f]);
+      if (first) {
+        setErrors((prev) => ({ ...prev, ...stepErrors }));
+        pendingFocus.current = first;
+        return;
+      }
+      goTo((step + 1) as Step);
+      return;
+    }
+
+    if (!canCreate) return;
     setError('');
     setSubmitting(true);
     try {
@@ -69,114 +243,234 @@ export function Register() {
       await refreshUser();
       navigate('/');
     } catch (err: unknown) {
-      setError(extractApiError(err, 'Não foi possível criar a conta.'));
+      // D3: erro de campo leva à primeira etapa que tem erro, com o foco
+      // no campo. Erro sem campo (limite de tentativas, rede) fica aqui.
+      const fieldErrors = fieldErrorsFrom(err);
+      const first = FIELD_ORDER.find((f) => fieldErrors[f]);
+      if (first) {
+        setErrors(fieldErrors);
+        goTo(stepOf(first), first);
+      } else {
+        setError(extractApiError(err, 'Não foi possível criar a conta.'));
+      }
     } finally {
       setSubmitting(false);
     }
   };
 
+  const confirmError =
+    errors.confirm ?? (passwordMismatch ? MISMATCH : undefined);
+
+  const backButton =
+    step > 1 ? (
+      <Button
+        key="back"
+        type="button"
+        variant="outline"
+        size="lg"
+        fullWidth
+        className="auth-steps-back"
+        aria-label={`Voltar para a etapa ${step - 1}`}
+        disabled={submitting}
+        onClick={() => goTo((step - 1) as Step)}
+      >
+        Voltar
+      </Button>
+    ) : null;
+  const nextButton = (
+    <Button
+      key="next"
+      type="submit"
+      variant="primary"
+      size="lg"
+      fullWidth
+      disabled={submitting || (step === 3 && !canCreate)}
+    >
+      {step < 3 ? 'Continuar' : submitting ? 'Criando conta…' : 'Criar conta'}
+    </Button>
+  );
+
+  const stepProps = (n: Step) => ({
+    className: 'auth-step',
+    hidden: step !== n,
+    'data-enter': dir,
+  });
+
   return (
     <AuthLayout
       heading="Criar conta"
       subheading="Junte-se à Interpop e leia sem limites."
+      variant="steps"
     >
-      <form onSubmit={handleSubmit} className="auth-form" noValidate>
-        <p className="auth-section-label">Informações pessoais</p>
+      {/* D4: "Etapa n de 3" em texto e uma barra em 3 partes, que só reforça
+          o texto (por isso a trilha cinza não precisa de contraste 3:1). */}
+      <div className="auth-steps">
+        <h2 className="auth-steps__title" tabIndex={-1} ref={titleRef}>
+          <span className="auth-steps__count">Etapa {step} de 3</span>
+          <span aria-hidden="true"> · </span>
+          {STEPS[step - 1].title}
+        </h2>
+        <ol className="auth-steps__list" aria-label="Etapas do cadastro">
+          {STEPS.map((s, i) => {
+            const n = i + 1;
+            const done = n < step;
+            return (
+              <li
+                key={s.label}
+                className={done ? 'is-done' : undefined}
+                aria-current={n === step ? 'step' : undefined}
+              >
+                <span className="auth-sr">
+                  {s.label}
+                  {done ? ', concluída' : ''}
+                </span>
+              </li>
+            );
+          })}
+        </ol>
+      </div>
 
-        <div className="auth-form__row auth-form__row--cols">
+      <form
+        onSubmit={handleSubmit}
+        className="auth-form auth-form--steps"
+        noValidate
+      >
+        <div {...stepProps(1)}>
           <Input
-            id="firstName"
-            type="text"
-            label="Nome"
-            placeholder="João"
-            value={form.firstName}
-            onChange={set('firstName')}
-            autoComplete="given-name"
-            required
-          />
-          <Input
-            id="lastName"
-            type="text"
-            label="Sobrenome"
-            placeholder="Silva"
-            value={form.lastName}
-            onChange={set('lastName')}
-            autoComplete="family-name"
+            id="email"
+            type="email"
+            label="E-mail"
+            placeholder="seu@email.com"
+            value={form.email}
+            onChange={set('email')}
+            error={errors.email}
+            autoComplete="email"
+            maxLength={254}
             required
           />
         </div>
 
-        <Input
-          id="username"
-          type="text"
-          label="Nome de usuário"
-          placeholder="joaosilva"
-          value={form.username}
-          onChange={set('username')}
-          autoComplete="username"
-          required
-        />
-
-        <Input
-          id="email"
-          type="email"
-          label="E-mail"
-          placeholder="seu@email.com"
-          value={form.email}
-          onChange={set('email')}
-          autoComplete="email"
-          required
-        />
-
-        <p className="auth-section-label">Segurança</p>
-
-        <Input
-          id="password"
-          type="password"
-          label="Senha"
-          placeholder="Crie uma senha forte"
-          value={form.password}
-          onChange={set('password')}
-          autoComplete="new-password"
-          required
-        />
-        <PasswordChecklist value={form.password} />
-        <Input
-          id="confirm"
-          type="password"
-          label="Confirmar senha"
-          placeholder="Repita a senha"
-          value={form.confirm}
-          onChange={set('confirm')}
-          error={passwordMismatch ? 'As senhas não coincidem.' : undefined}
-          autoComplete="new-password"
-          required
-        />
-
-        <label className="auth-checkbox">
-          <input
-            type="checkbox"
-            checked={agreed}
-            onChange={(e) => setAgreed(e.target.checked)}
+        <div {...stepProps(2)}>
+          <div className="auth-form__row auth-form__row--cols">
+            <Input
+              id="firstName"
+              type="text"
+              label="Nome"
+              placeholder="João"
+              value={form.firstName}
+              onChange={set('firstName')}
+              error={errors.firstName}
+              autoComplete="given-name"
+              maxLength={150}
+              required
+            />
+            <Input
+              id="lastName"
+              type="text"
+              label="Sobrenome"
+              placeholder="Silva"
+              value={form.lastName}
+              onChange={set('lastName')}
+              error={errors.lastName}
+              autoComplete="family-name"
+              maxLength={150}
+              required
+            />
+          </div>
+          {/* "nickname", não "username": quem entra é o e-mail. Com
+              "username" o gerenciador de senhas guardava o apelido como
+              login e não preenchia a tela de Entrar. */}
+          <Input
+            id="username"
+            type="text"
+            label="Nome de usuário"
+            placeholder="joaosilva"
+            value={form.username}
+            onChange={set('username')}
+            error={errors.username}
+            autoComplete="nickname"
+            autoCapitalize="none"
+            spellCheck={false}
+            maxLength={150}
             required
           />
-          Aceito os{' '}
-          <button
-            type="button"
-            className="auth-link auth-link--btn"
-            onClick={() => setOpenDoc('termos')}
-          >
-            Termos de uso
-          </button>{' '}
-          e a{' '}
-          <button
-            type="button"
-            className="auth-link auth-link--btn"
-            onClick={() => setOpenDoc('privacidade')}
-          >
-            Política de privacidade
-          </button>
-        </label>
+        </div>
+
+        <div {...stepProps(3)}>
+          <div className="auth-password-field">
+            {/* O erro da senha fica fora do Input: o botão Mostrar é
+                posicionado no pé do campo e cobriria a mensagem. */}
+            <Input
+              id="password"
+              type={showPassword ? 'text' : 'password'}
+              label="Senha"
+              placeholder="Crie uma senha forte"
+              value={form.password}
+              onChange={set('password')}
+              aria-invalid={errors.password ? true : undefined}
+              aria-describedby={errors.password ? 'password-error' : undefined}
+              autoComplete="new-password"
+              required
+            />
+            <button
+              type="button"
+              className="auth-password-toggle"
+              onClick={() => setShowPassword((v) => !v)}
+              aria-label={showPassword ? 'Ocultar senha' : 'Mostrar senha'}
+              aria-controls="password confirm"
+            >
+              {showPassword ? 'Ocultar' : 'Mostrar'}
+            </button>
+          </div>
+          {errors.password && (
+            <span id="password-error" className="input-error auth-field-error">
+              {errors.password}
+            </span>
+          )}
+          <PasswordChecklist value={form.password} />
+          <Input
+            id="confirm"
+            type={showPassword ? 'text' : 'password'}
+            label="Confirmar senha"
+            placeholder="Repita a senha"
+            value={form.confirm}
+            onChange={set('confirm')}
+            error={confirmError}
+            autoComplete="new-password"
+            required
+          />
+
+          <label className="auth-checkbox">
+            <input
+              type="checkbox"
+              checked={agreed}
+              onChange={(e) => setAgreed(e.target.checked)}
+              required
+            />
+            <span>
+              Aceito os{' '}
+              <button
+                type="button"
+                className="auth-link auth-link--btn"
+                onClick={() => setOpenDoc('termos')}
+              >
+                Termos de uso
+              </button>{' '}
+              {/* "e a" vai junto da Política: sem isto o "e a" sobrava
+                  sozinho no fim da linha no celular. */}
+              <span className="auth-nowrap">
+                e a{' '}
+                <button
+                  type="button"
+                  className="auth-link auth-link--btn"
+                  onClick={() => setOpenDoc('privacidade')}
+                >
+                  Política de privacidade
+                </button>
+              </span>
+            </span>
+          </label>
+        </div>
 
         {error && (
           <p className="auth-error" role="alert">
@@ -184,23 +478,19 @@ export function Register() {
           </p>
         )}
 
-        <Button
-          type="submit"
-          variant="primary"
-          size="lg"
-          fullWidth
-          disabled={!agreed || passwordMismatch || passwordWeak || submitting}
-        >
-          {submitting ? 'Criando conta…' : 'Criar conta'}
-        </Button>
+        <div className="auth-steps-nav">
+          {narrow ? [nextButton, backButton] : [backButton, nextButton]}
+        </div>
       </form>
 
-      <p className="auth-switch">
-        Já tem uma conta?{' '}
-        <Link to="/login" className="auth-link auth-link--strong">
-          Entrar
-        </Link>
-      </p>
+      {step === 1 && (
+        <p className="auth-switch">
+          Já tem uma conta?{' '}
+          <Link to="/login" className="auth-link auth-link--strong">
+            Entrar
+          </Link>
+        </p>
+      )}
 
       {/* Modais de documento legal — leitura rápida sem sair do fluxo de
           cadastro. As páginas dedicadas /termos e /privacidade (linkadas no
