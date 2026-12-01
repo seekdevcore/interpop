@@ -12,8 +12,23 @@ import { useAuth } from '../contexts/AuthContext';
 import articleService, { type ApiArticle } from '../services/articleService';
 import { renderArticleBody } from '../utils/renderArticleBody';
 import { useLineReveal } from '../motion/useLineReveal';
+import { useCoverFlight, type CoverState } from '../motion/coverFlight';
 import '../styles/article-body.css';
 import './Article.css';
+
+/** Estado da capa para o voo do card (Fatia 6c). */
+function coverState(
+  slug: string | undefined,
+  article: ApiArticle | null,
+  loading: boolean,
+  error: string,
+): CoverState {
+  if (loading) return 'loading';
+  if (error || !article) return 'none';
+  // Um render com o artigo anterior, logo depois de trocar de slug.
+  if (article.slug !== slug) return 'loading';
+  return article.cover_image ? 'cover' : 'none';
+}
 
 function readingTime(body: string): number {
   const words = body.trim().split(/\s+/).length;
@@ -93,6 +108,13 @@ export function Article() {
     stagger: 0.08,
     delay: 0.1,
   });
+
+  // Capa que voa do card (Fatia 6c): destino da ida, ponto de partida da
+  // volta.
+  const coverRef = useCoverFlight(
+    slug,
+    coverState(slug, article, loadingArticle, loadError),
+  );
 
   if (loadingArticle) {
     return (
@@ -220,6 +242,7 @@ export function Article() {
                 aplicam object-fit: cover — atributos NÃO travam o tamanho
                 renderizado, só dão a proporção. */}
             <img
+              ref={coverRef}
               src={article.cover_image}
               alt={article.title}
               loading="eager"
