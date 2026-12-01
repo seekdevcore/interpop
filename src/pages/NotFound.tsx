@@ -9,6 +9,7 @@
 import { Link, useLocation } from 'react-router-dom';
 import { useEffect } from 'react';
 import { PageLayout } from '../components/layout/PageLayout';
+import { ButtonLink } from '../components/ui/ButtonLink';
 import './NotFound.css';
 
 export function NotFound() {
@@ -37,12 +38,12 @@ export function NotFound() {
           </p>
 
           <div className="not-found__actions">
-            <Link to="/" className="btn btn--primary btn--lg">
+            <ButtonLink to="/" size="lg" spring>
               Ir para a home
-            </Link>
-            <Link to="/noticias" className="btn btn--outline btn--lg">
+            </ButtonLink>
+            <ButtonLink to="/noticias" variant="outline" size="lg" fill>
               Ver todas as notícias
-            </Link>
+            </ButtonLink>
           </div>
 
           <hr className="not-found__divider" />

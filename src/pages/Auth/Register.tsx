@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
 import { LegalContent } from '@/pages/Legal/LegalContent';
 import { useAuth } from '@/contexts/AuthContext';
+import type { FeedbackPhase } from '@/motion/feedback';
 import { authService } from '@/services/authService';
 import { extractApiError } from '@/utils/extractApiError';
 import { PasswordChecklist } from '@/components/ui/PasswordChecklist';
@@ -166,7 +167,9 @@ export function Register() {
   const [showPassword, setShowPassword] = useState(false);
   const [openDoc, setOpenDoc] = useState<OpenDoc>(null);
   const [error, setError] = useState('');
-  const [submitting, setSubmitting] = useState(false);
+  // idle → busy (criando) → done (✓ no botão) → início
+  const [phase, setPhase] = useState<FeedbackPhase>('idle');
+  const submitting = phase !== 'idle';
   const narrow = useNarrowNav();
 
   const titleRef = useRef<HTMLHeadingElement>(null);
@@ -230,7 +233,7 @@ export function Register() {
 
     if (!canCreate) return;
     setError('');
-    setSubmitting(true);
+    setPhase('busy');
     try {
       await authService.register({
         email: form.email.trim(),
@@ -241,7 +244,7 @@ export function Register() {
         password2: form.confirm,
       });
       await refreshUser();
-      navigate('/');
+      setPhase('done');
     } catch (err: unknown) {
       // D3: erro de campo leva à primeira etapa que tem erro, com o foco
       // no campo. Erro sem campo (limite de tentativas, rede) fica aqui.
@@ -253,8 +256,7 @@ export function Register() {
       } else {
         setError(extractApiError(err, 'Não foi possível criar a conta.'));
       }
-    } finally {
-      setSubmitting(false);
+      setPhase('idle');
     }
   };
 
@@ -284,6 +286,9 @@ export function Register() {
       variant="primary"
       size="lg"
       fullWidth
+      spring
+      feedback={phase}
+      onFeedbackEnd={() => navigate('/')}
       disabled={submitting || (step === 3 && !canCreate)}
     >
       {step < 3 ? 'Continuar' : submitting ? 'Criando conta…' : 'Criar conta'}

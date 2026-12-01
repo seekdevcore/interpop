@@ -1,11 +1,13 @@
 import { useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import { AuthLayout } from '@/components/layout/AuthLayout';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
+import type { FeedbackPhase } from '@/motion/feedback';
 import { authService } from '@/services/authService';
 import { PasswordChecklist } from '@/components/ui/PasswordChecklist';
 import { isPasswordStrong } from '@/utils/passwordRules';
+import { AuthSuccess } from './AuthSuccess';
 import './Auth.css';
 
 export function ResetPassword() {
@@ -14,7 +16,9 @@ export function ResetPassword() {
 
   const [form, setForm] = useState({ password: '', confirm: '' });
   const [showPassword, setShowPassword] = useState(false);
-  const [loading, setLoading] = useState(false);
+  // idle → busy (salvando) → done (✓ no botão) → tela de sucesso
+  const [phase, setPhase] = useState<FeedbackPhase>('idle');
+  const loading = phase !== 'idle';
   const [error, setError] = useState('');
   const [success, setSuccess] = useState(false);
 
@@ -39,11 +43,10 @@ export function ResetPassword() {
       return;
     }
 
-    setLoading(true);
+    setPhase('busy');
     try {
       await authService.confirmPasswordReset(token, form.password);
-      setSuccess(true);
-      setTimeout(() => navigate('/login'), 3000);
+      setPhase('done');
     } catch (err: unknown) {
       const data = (err as { response?: { data?: Record<string, string[]> } })
         ?.response?.data;
@@ -52,9 +55,13 @@ export function ResetPassword() {
         data?.new_password?.[0] ??
         'Não foi possível redefinir a senha.';
       setError(msg);
-    } finally {
-      setLoading(false);
+      setPhase('idle');
     }
+  };
+
+  const showSuccess = () => {
+    setSuccess(true);
+    setTimeout(() => navigate('/login'), 3000);
   };
 
   if (success) {
@@ -63,27 +70,10 @@ export function ResetPassword() {
         heading="Senha redefinida!"
         subheading="Você será redirecionado para o login em instantes."
       >
-        <div className="auth-success">
-          <svg
-            width="40"
-            height="40"
-            viewBox="2.25 2.25 19.5 19.5"
-            fill="none"
-            stroke="#16a34a"
-            strokeWidth="1.5"
-            aria-hidden="true"
-          >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
-            />
-          </svg>
-          <p>Sua senha foi atualizada com sucesso.</p>
-          <Link to="/login" className="btn btn--primary btn--md">
-            Ir para o login
-          </Link>
-        </div>
+        <AuthSuccess
+          message="Sua senha foi atualizada com sucesso."
+          linkLabel="Ir para o login"
+        />
       </AuthLayout>
     );
   }
@@ -144,6 +134,9 @@ export function ResetPassword() {
           variant="primary"
           size="lg"
           fullWidth
+          spring
+          feedback={phase}
+          onFeedbackEnd={showSuccess}
           disabled={
             loading ||
             !isPasswordStrong(form.password) ||
