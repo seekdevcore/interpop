@@ -10,6 +10,7 @@
  * Estilos compartilhados em /pages/About/About.css.
  */
 import { Link } from 'react-router-dom';
+import { ArrowLink } from '@/components/ui/ArrowLink';
 
 interface AboutContentProps {
   /** Quando dentro de Modal, queremos que o "Assinar newsletter" feche o
@@ -93,12 +94,12 @@ export function AboutContent({
           >
             Assinar newsletter
           </Link>
-          <a
+          <ArrowLink
             href="mailto:interpop.cc@gmail.com?subject=Contato"
-            className="about-content__contact-link"
+            direction="forward"
           >
-            Falar com a redação →
-          </a>
+            Falar com a redação
+          </ArrowLink>
         </div>
       </section>
     </div>
