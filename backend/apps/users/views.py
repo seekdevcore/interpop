@@ -40,7 +40,9 @@ class LoginView(APIView):
             UserMeSerializer(user, context={'request': request}).data,
             status=status.HTTP_200_OK,
         )
-        issue_tokens_for_user(user, response)
+        issue_tokens_for_user(
+            user, response, remember=serializer.validated_data['remember'],
+        )
         return response
 
 

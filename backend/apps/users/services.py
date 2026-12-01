@@ -17,17 +17,38 @@ def _jwt_settings():
     return getattr(settings, 'SIMPLE_JWT', {})
 
 
-def _set_auth_cookies(response: Response, refresh: RefreshToken) -> None:
+# "Lembrar de mim" (réplica animada, Fatia 3; plano D2). A escolha do login
+# viaja DENTRO do refresh token, numa claim assinada: o cliente não consegue
+# trocá-la, e a rotação (rotate_refresh_token) a lê do token velho e a repete
+# no novo. Um cookie à parte poderia ser editado; um campo no banco pediria
+# migration; e o navegador não manda de volta o Max-Age do cookie, então não
+# dá para inferir a escolha pelo próprio cookie.
+REMEMBER_CLAIM = 'remember'
+
+
+def _set_auth_cookies(
+    response: Response, refresh: RefreshToken, *, remember: bool = True
+) -> None:
+    """Grava os dois cookies httpOnly.
+
+    `remember=True`: o de acesso dura o tempo do access token e o de sessão
+    (refresh), o do refresh token (30 dias). `remember=False`: os dois saem
+    sem `max_age`, ou seja, sem Max-Age e sem Expires. Viram cookies de
+    sessão do navegador e somem quando ele fecha. Os JWTs dentro deles
+    continuam com o mesmo `exp`; muda só quanto tempo o navegador os guarda.
+    """
     s   = _jwt_settings()
     access_str  = str(refresh.access_token)
     refresh_str = str(refresh)
 
-    access_max_age: int = int(
+    access_max_age: int | None = int(
         s.get('ACCESS_TOKEN_LIFETIME', timedelta(minutes=15)).total_seconds()
     )
-    refresh_max_age: int = int(
+    refresh_max_age: int | None = int(
         s.get('REFRESH_TOKEN_LIFETIME', timedelta(days=7)).total_seconds()
     )
+    if not remember:
+        access_max_age = refresh_max_age = None
 
     cookie_kwargs = dict(
         httponly=s.get('AUTH_COOKIE_HTTP_ONLY', True),
@@ -61,10 +82,25 @@ def _clear_auth_cookies(response: Response) -> None:
     )
 
 
-def issue_tokens_for_user(user, response: Response) -> None:
-    """Create a fresh token pair and attach them as httpOnly cookies."""
+def _new_refresh(user, remember: bool) -> RefreshToken:
+    """Refresh token novo com a claim do "Lembrar de mim".
+
+    `for_user` já grava o OutstandingToken antes da claim entrar. O registro
+    fica sem ela, mas a blacklist procura pelo `jti`, que é o mesmo.
+    """
     refresh = RefreshToken.for_user(user)
-    _set_auth_cookies(response, refresh)
+    refresh[REMEMBER_CLAIM] = bool(remember)
+    return refresh
+
+
+def issue_tokens_for_user(user, response: Response, *, remember: bool = True) -> None:
+    """Create a fresh token pair and attach them as httpOnly cookies.
+
+    O login passa a escolha da caixa "Lembrar de mim". O cadastro não tem a
+    caixa e fica no padrão (`True`): sessão de 30 dias, como antes.
+    """
+    refresh = _new_refresh(user, remember)
+    _set_auth_cookies(response, refresh, remember=remember)
 
 
 def rotate_refresh_token(request, response: Response) -> bool:
@@ -89,10 +125,14 @@ def rotate_refresh_token(request, response: Response) -> bool:
     try:
         refresh     = RefreshToken(raw_token)
         user_id     = refresh['user_id']
+        # Sem a claim (token emitido antes do "Lembrar de mim"): continua
+        # persistente, como era. Com ela, a escolha do login passa adiante;
+        # sem isso, a primeira renovação devolveria um cookie de 30 dias.
+        remember    = bool(refresh.get(REMEMBER_CLAIM, True))
         refresh.blacklist()
         user        = get_user_model().objects.get(pk=user_id)
-        new_refresh = RefreshToken.for_user(user)
-        _set_auth_cookies(response, new_refresh)
+        new_refresh = _new_refresh(user, remember)
+        _set_auth_cookies(response, new_refresh, remember=remember)
         return True
     except Exception:
         # Logger expõe o motivo real (refresh inválido, expirado, blacklisted,
