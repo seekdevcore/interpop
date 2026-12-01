@@ -100,12 +100,30 @@ describe('Admin — rodapé da sidebar', () => {
     await screen.findByRole('table');
 
     const aside = screen.getByRole('complementary');
-    const back = within(aside).getByRole('button', { name: 'Voltar ao site' });
+    const back = within(aside).getByRole('link', { name: 'Voltar ao site' });
     expect(back.textContent).not.toMatch(GLYPH);
     expectDecorativeSvg(back, 'Voltar ao site');
 
     const logout = within(aside).getByRole('button', { name: 'Sair' });
     expectDecorativeSvg(logout, 'Sair');
+  });
+
+  // Fatia 5: era um <button> que só chamava navigate('/'). Como link, abre
+  // em nova aba e o leitor de tela anuncia "link". Sair continua botão,
+  // porque é uma ação.
+  it('"Voltar ao site" é o link de seta para o fundo escuro, apontando para /', async () => {
+    mockAuth('admin');
+    renderAdmin();
+    await screen.findByRole('table');
+
+    const aside = screen.getByRole('complementary');
+    const back = within(aside).getByRole('link', { name: 'Voltar ao site' });
+    expect(back).toHaveAttribute('href', '/');
+    expect(back).toHaveClass(
+      'arrow-link',
+      'arrow-link--back',
+      'arrow-link--on-dark',
+    );
   });
 
   it.each([

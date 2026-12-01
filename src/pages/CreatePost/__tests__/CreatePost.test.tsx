@@ -52,9 +52,18 @@ beforeEach(() => {
 describe('CreatePost — ícones', () => {
   it('voltar ao painel tem nome "Painel Admin" e ícone SVG', async () => {
     renderPage();
-    const back = await screen.findByRole('button', { name: 'Painel Admin' });
+    const back = await screen.findByRole('link', { name: 'Painel Admin' });
     expect(back.textContent).not.toMatch(GLYPH);
     expectDecorativeSvg(back, 'Painel Admin');
+  });
+
+  // Fatia 5: era um <button> que só chamava navigate('/admin').
+  it('"Painel Admin" é o link de seta de voltar, apontando para /admin', async () => {
+    renderPage();
+    const back = await screen.findByRole('link', { name: 'Painel Admin' });
+    expect(back).toHaveAttribute('href', '/admin');
+    expect(back).toHaveClass('arrow-link', 'arrow-link--back');
+    expect(back).not.toHaveClass('arrow-link--on-dark');
   });
 
   it('alternância Prévia/Editar sem emoji, com ícone nos dois estados', async () => {
