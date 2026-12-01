@@ -8,10 +8,18 @@
  * (o WAVE acusa "Redundant link" quando os dois nomes são iguais).
  */
 import type { ReactNode } from 'react';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import articleService from '@/services/articleService';
+import { loadSplitText } from '@/motion/splitText';
+import {
+  gsapClock,
+  holdIdle,
+  releaseIdle,
+  stubMotionMedia,
+  unstubMotionMedia,
+} from '@/test/motion';
 import { Home } from '../Home';
 
 vi.mock('@/services/articleService', () => ({
@@ -80,5 +88,74 @@ describe('Home — "Ver todas" de Últimas Notícias', () => {
       'aria-hidden',
       'true',
     );
+  });
+});
+
+/**
+ * Manifesto subindo linha a linha (Fatia 6b). Só quando o SplitText já está
+ * na memória ao montar (navegação dentro do site): na carga fria o manifesto
+ * é o LCP e fica parado (ver useLineReveal.test.tsx).
+ */
+describe('Home — manifesto em linhas (Fatia 6b)', () => {
+  const FRASE =
+    'O Interpop é um projeto independente que busca analisar criticamente o Soft Power e seu papel na manutenção da hegemonia global.';
+  let clock: Awaited<ReturnType<typeof gsapClock>>;
+
+  beforeEach(async () => {
+    holdIdle();
+    stubMotionMedia();
+    await loadSplitText();
+    clock = await gsapClock();
+  });
+  afterEach(() => {
+    clock.reset();
+    releaseIdle();
+    unstubMotionMedia();
+  });
+
+  it('durante a subida, o título e a seção do hero têm a frase inteira como nome', async () => {
+    clock.pause();
+    render(
+      <MemoryRouter>
+        <Home />
+      </MemoryRouter>,
+    );
+    const h1 = screen.getByRole('heading', { level: 1, name: FRASE });
+    expect(h1.querySelectorAll('[aria-hidden="true"]').length).toBeGreaterThan(
+      0,
+    );
+    expect(screen.getByRole('region', { name: FRASE })).toHaveClass(
+      'home-hero',
+    );
+    await screen.findByText('Nenhum artigo disponível no momento.');
+  });
+
+  it('no fim, o manifesto volta a ser o HTML de sempre, com os destaques em itálico', async () => {
+    clock.fast(60);
+    render(
+      <MemoryRouter>
+        <Home />
+      </MemoryRouter>,
+    );
+    const h1 = screen.getByRole('heading', { level: 1 });
+    await waitFor(() => expect(h1).not.toHaveAttribute('aria-label'));
+    expect(h1.querySelectorAll('em')).toHaveLength(2);
+    expect(h1.querySelector('div')).toBeNull();
+    expect(h1).toHaveTextContent(FRASE);
+    await screen.findByText('Nenhum artigo disponível no momento.');
+  });
+
+  it('com movimento reduzido, o manifesto não se divide', async () => {
+    unstubMotionMedia();
+    stubMotionMedia({ reducedMotion: true });
+    render(
+      <MemoryRouter>
+        <Home />
+      </MemoryRouter>,
+    );
+    const h1 = screen.getByRole('heading', { level: 1 });
+    expect(h1).not.toHaveAttribute('aria-label');
+    expect(h1.querySelector('div')).toBeNull();
+    await screen.findByText('Nenhum artigo disponível no momento.');
   });
 });

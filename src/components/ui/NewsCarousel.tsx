@@ -1,7 +1,19 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { NewsCard } from './NewsCard';
 import type { ApiArticle } from '@/services/articleService';
+import { useCascade } from '@/motion/useCascade';
 import './NewsCarousel.css';
+
+/** Slides que aparecem no trilho agora (os outros estão rolados para o lado). */
+function visibleSlides(track: HTMLElement): HTMLElement[] {
+  const box = track.getBoundingClientRect();
+  return Array.from(
+    track.querySelectorAll<HTMLElement>('.news-carousel__slide'),
+  ).filter((slide) => {
+    const r = slide.getBoundingClientRect();
+    return r.left < box.right && r.right > box.left;
+  });
+}
 
 interface NewsCarouselProps {
   articles: ApiArticle[];
@@ -37,6 +49,27 @@ export function NewsCarousel({
   label = 'Últimas notícias',
 }: NewsCarouselProps) {
   const trackRef = useRef<HTMLDivElement>(null);
+  // Cards visíveis entram juntos quando o carrossel chega a 90% da tela
+  // (Fatia 6b). O trilho é o gatilho; os slides de fora ficam parados.
+  const cascadeRef = useCascade<HTMLDivElement>({
+    trigger: 'container',
+    items: visibleSlides,
+    start: 0.9,
+    y: 30,
+    duration: 0.6,
+    stagger: 0.08,
+  });
+  const setTrackRef = useCallback(
+    (el: HTMLDivElement | null) => {
+      trackRef.current = el;
+      const undo = cascadeRef(el);
+      return () => {
+        undo?.();
+        trackRef.current = null;
+      };
+    },
+    [cascadeRef],
+  );
   const [isPlaying, setIsPlaying] = useState(true);
   const [isHovered, setIsHovered] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
@@ -181,7 +214,7 @@ export function NewsCarousel({
        * já satisfaz. */
     >
       <div
-        ref={trackRef}
+        ref={setTrackRef}
         className="news-carousel__track"
         tabIndex={0}
         aria-live={isPlaying ? 'off' : 'polite'}
