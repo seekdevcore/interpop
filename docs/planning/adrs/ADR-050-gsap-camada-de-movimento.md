@@ -1,6 +1,6 @@
 # ADR-050: GSAP como camada de movimento da réplica animada
 
-- **Status:** Aceita (Fatia 6a, botões).
+- **Status:** Aceita (Fatia 6a, botões; Fatia 6b, entradas).
 - **Data:** 2026-11-30
 - **Tags:** frontend, performance, a11y, dependência
 - **Stakeholders:** Gabriel Marques (dono do produto), frontend-architect, code-implementer
@@ -67,10 +67,27 @@ Método: `docs/tests/reports/2026-11-30_22-28-38/lcp.py`.
 | --- | --- | --- | --- |
 | Antes do GSAP (develop `8a2bea5`) | 1 852 ms | 340 ms | 134,09 kB |
 | Depois (Fatia 6a) | 1 660 ms | 280 ms | 137,05 kB |
+| Antes da 6b (develop `352aeb6`) | 1 754 ms | 334 ms | 137,06 kB |
+| Depois (Fatia 6b) | 1 688 ms | 356 ms | 138,79 kB |
 
 O elemento do LCP é o `h1.home-hero__manifesto` nas duas medições.
 
 A diferença no LCP fica dentro da variação entre rodadas (celular: 1 596 a 1 972 ms depois). O pacote de entrada cresceu 2,96 kB gzip: é o código de movimento do projeto (`src/motion/`, as props novas do botão). O GSAP ficou fora dele, num chunk próprio de 27,43 kB gzip que não está no HTML e é pedido depois do LCP nas 5 rodadas de `gsap-ocioso.py` (mesma pasta). Relatório: `docs/tests/reports/2026-11-30_22-28-38.md`.
+
+**Fatia 6b** (mesmo `lcp.py`, agora em `docs/tests/reports/2026-12-01_00-17-25/`; a home foi medida em dois pares de 15 rodadas e as medianas da tabela juntam as 30):
+
+- O elemento do LCP da home continua o manifesto. O mesmo build da develop deu 1 852 ms na 6a e 1 754 ms agora: a variação de um dia para o outro é maior que a diferença entre antes e depois. Sem piora; o plano B não foi usado.
+- O título do artigo também sobe em linhas, então o artigo (`/noticia/:slug`, build do demo) foi medido em três pares de 15 rodadas: celular 3 604 → 3 672 ms (o LCP é o `h1.article-title`) e desktop 1 180 → 1 192 ms (o LCP é a capa). Os pares do mesmo build "antes" variaram de 3 524 a 3 792 ms no celular, então também sem piora.
+- O CLS não mudou: home 0,1967 (celular) e 0,1243 (desktop); artigo 0,5816 e cerca de 0,516. Ele já existia e vem da chegada dos dados, não das entradas (rolar com as entradas soma 0 no Chromium).
+- O pacote de entrada cresceu 1,73 kB gzip: `useCascade`, `useLineReveal` e `splitText.ts`.
+
+### SplitText (Fatia 6b)
+
+- Vem por `import('gsap/SplitText')` em `src/motion/splitText.ts` e é registrado no mesmo GSAP do site. O chunk `SplitText-*.js` tem 7,35 kB minificado e 3,36 kB gzip, fica fora do HTML e é pré-carregado no ócio, só quando a página tem texto para dividir. No artigo, isso quer dizer depois que os dados chegam, sem disputar a rede com eles.
+- **Só anima na navegação dentro do site.** O texto só sobe se o SplitText já estava na memória quando a página montou. Na carga fria, o manifesto e o título do artigo são o LCP e já foram pintados: ficam parados. Assim, a regra 4 vale por construção na primeira visita, sem depender de medição.
+- Usa `mask: 'lines'` (só `transform`, sem opacidade) e `aria: 'auto'`: durante a subida, o elemento tem `aria-label` com a frase inteira e as linhas têm `aria-hidden`. No fim, `revert()` devolve o HTML original. `autoSplit` refaz a divisão se a fonte chegar ou a largura mudar no meio.
+- A cascata dos cards não usa plugin. Ela é feita com `IntersectionObserver` e `gsap.to` do núcleo, e o ScrollTrigger fica para a 6d.
+- O escopo das subfatias foi fixado no plano depois deste ADR: 6b cascata e linhas, 6c capa que voa do card até o artigo (Flip) e 6d barra de leitura (ScrollTrigger).
 
 ## Plano B
 
@@ -93,3 +110,8 @@ Se a mediana do LCP no celular piorar mais que a variação entre rodadas, na or
 - Integração: mola, preenchimento, ímã e carregando → ✓ no `Button`, com e sem movimento reduzido; fluxo dos formulários (rodapé, Newsletter, login, cadastro, esqueci e redefinir a senha) esperando o ✓ antes da mensagem de sucesso ou da navegação.
 - Acessibilidade: axe nos componentes tocados; o nome acessível do botão continua o texto do rótulo durante o carregamento; `aria-busy` no envio.
 - Performance: LCP antes e depois, com o mesmo método (tabela acima).
+- Fatia 6b:
+  - cascata nas quatro listas (grade da /noticias, resultados da /buscar e carrossel da home), com e sem movimento reduzido;
+  - carga fria parada e foco do teclado mostrando o item na hora;
+  - texto em linhas com `aria-label` e HTML devolvido no fim;
+  - no Chromium, a árvore de acessibilidade lendo o título inteiro durante a subida.

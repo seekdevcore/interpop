@@ -18,6 +18,7 @@
  * aria-live no cabeçalho "X resultados" permite que SR anuncie a
  * mudança de contagem sem mover foco — leitura editorial não-intrusiva.
  */
+import { useCascade } from '@/motion/useCascade';
 import { useSearch } from '../hooks/useSearch';
 import { isSearchError } from '../services/searchService';
 import { ResultCard } from './ResultCard';
@@ -40,6 +41,8 @@ export function SearchResults() {
     error,
     refetch,
   } = useSearch();
+  // Resultados em cascata na primeira vez que a lista aparece (Fatia 6b).
+  const listRef = useCascade<HTMLUListElement>();
 
   // 1. Empty inicial — usuário ainda não digitou o suficiente.
   if (!isEnabled) {
@@ -103,7 +106,7 @@ export function SearchResults() {
         </span>
       </header>
 
-      <ul className="search-results__list">
+      <ul ref={listRef} className="search-results__list">
         {allResults.map((item) => (
           <li key={item.id} className="search-results__item">
             <ResultCard item={item} terms={terms} />
