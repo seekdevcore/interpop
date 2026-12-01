@@ -88,3 +88,140 @@ export function setBox(
       toJSON: () => ({}),
     }) as DOMRect;
 }
+
+/**
+ * `requestIdleCallback` preso: o pré-carregamento no ócio só roda quando o
+ * teste chama `flush`. Sem isso, o download do GSAP e do SplitText dispara
+ * no meio de um teste e muda o que está "na memória ao montar".
+ */
+export function holdIdle() {
+  const queue: Array<() => void> = [];
+  const ric = vi.fn((cb: () => void) => {
+    queue.push(cb);
+    return queue.length;
+  });
+  Object.defineProperty(window, 'requestIdleCallback', {
+    configurable: true,
+    writable: true,
+    value: ric,
+  });
+  return {
+    ric,
+    flush() {
+      queue.splice(0).forEach((cb) => cb());
+    },
+  };
+}
+
+export function releaseIdle() {
+  delete (window as { requestIdleCallback?: unknown }).requestIdleCallback;
+}
+
+/**
+ * `IntersectionObserver` falso (o jsdom não tem): o teste decide quem
+ * chega perto da tela com `enter`.
+ */
+export function stubIntersectionObserver() {
+  const instances: FakeObserver[] = [];
+
+  class FakeObserver {
+    readonly targets = new Set<Element>();
+    readonly root = null;
+    readonly rootMargin: string;
+    readonly thresholds: number[] = [0];
+    readonly callback: IntersectionObserverCallback;
+    constructor(
+      callback: IntersectionObserverCallback,
+      options: IntersectionObserverInit = {},
+    ) {
+      this.callback = callback;
+      this.rootMargin = options.rootMargin ?? '0px';
+      instances.push(this);
+    }
+    observe(el: Element) {
+      this.targets.add(el);
+    }
+    unobserve(el: Element) {
+      this.targets.delete(el);
+    }
+    disconnect() {
+      this.targets.clear();
+    }
+    takeRecords(): IntersectionObserverEntry[] {
+      return [];
+    }
+  }
+
+  Object.defineProperty(window, 'IntersectionObserver', {
+    configurable: true,
+    writable: true,
+    value: FakeObserver,
+  });
+
+  return {
+    instances,
+    /** Elementos observados agora, em todas as instâncias. */
+    observed(): Element[] {
+      return instances.flatMap((io) => [...io.targets]);
+    },
+    /** Avisa os observadores que estes elementos entraram na área. */
+    enter(...els: Element[]) {
+      for (const io of instances) {
+        const hits = els.filter((el) => io.targets.has(el));
+        if (hits.length === 0) continue;
+        io.callback(
+          hits.map(
+            (target) =>
+              ({
+                target,
+                isIntersecting: true,
+                intersectionRatio: 1,
+              }) as IntersectionObserverEntry,
+          ),
+          io as unknown as IntersectionObserver,
+        );
+      }
+    },
+  };
+}
+
+export function unstubIntersectionObserver() {
+  delete (window as { IntersectionObserver?: unknown }).IntersectionObserver;
+}
+
+/**
+ * Retângulos de layout que o jsdom não calcula (ele devolve tudo zerado).
+ * `layout` diz a caixa de cada elemento; `null` deixa a caixa zerada.
+ * Devolve a função que desfaz o dublê.
+ */
+export function stubRects(
+  layout: (el: HTMLElement) => {
+    top: number;
+    left?: number;
+    width?: number;
+    height?: number;
+  } | null,
+) {
+  const original = HTMLElement.prototype.getBoundingClientRect;
+  HTMLElement.prototype.getBoundingClientRect = function (this: HTMLElement) {
+    const box = layout(this);
+    const top = box?.top ?? 0;
+    const left = box?.left ?? 0;
+    const width = box ? (box.width ?? 300) : 0;
+    const height = box ? (box.height ?? 200) : 0;
+    return {
+      top,
+      left,
+      width,
+      height,
+      bottom: top + height,
+      right: left + width,
+      x: left,
+      y: top,
+      toJSON: () => ({}),
+    } as DOMRect;
+  };
+  return () => {
+    HTMLElement.prototype.getBoundingClientRect = original;
+  };
+}

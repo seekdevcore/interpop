@@ -36,3 +36,34 @@ describe('loadGsap', () => {
     expect(calls).toEqual(['antes', 'depois']);
   });
 });
+
+describe('onGsapLoaded (Fatia 6b)', () => {
+  it('não pede o download; avisa quando outro pedido carrega o GSAP', async () => {
+    const { onGsapLoaded, loadGsap, gsapIfLoaded } = await import('../gsap');
+    const fn = vi.fn();
+    onGsapLoaded(fn);
+    await new Promise((r) => setTimeout(r, 20));
+    expect(gsapIfLoaded()).toBeNull();
+    expect(fn).not.toHaveBeenCalled();
+    const gsap = await loadGsap();
+    expect(fn).toHaveBeenCalledTimes(1);
+    expect(fn).toHaveBeenCalledWith(gsap);
+  });
+
+  it('roda na hora quando o GSAP já está na memória', async () => {
+    const { onGsapLoaded, loadGsap } = await import('../gsap');
+    const gsap = await loadGsap();
+    const fn = vi.fn();
+    onGsapLoaded(fn);
+    expect(fn).toHaveBeenCalledWith(gsap);
+  });
+
+  it('a função devolvida cancela o aviso', async () => {
+    const { onGsapLoaded, loadGsap } = await import('../gsap');
+    const fn = vi.fn();
+    const off = onGsapLoaded(fn);
+    off();
+    await loadGsap();
+    expect(fn).not.toHaveBeenCalled();
+  });
+});

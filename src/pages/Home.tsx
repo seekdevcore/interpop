@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { PageLayout } from '../components/layout/PageLayout';
 import { ArrowLink } from '../components/ui/ArrowLink';
 import { ButtonLink } from '../components/ui/ButtonLink';
 import { NewsCard } from '../components/ui/NewsCard';
 import { NewsCarousel } from '../components/ui/NewsCarousel';
 import articleService, { type ApiArticle } from '../services/articleService';
+import { useLineReveal } from '../motion/useLineReveal';
 import interpopLogo from '../assets/interpop-logo.svg';
 import './Home.css';
 
@@ -26,6 +27,10 @@ export function Home() {
   const [carouselArticles, setCarouselArticles] = useState<ApiArticle[]>([]);
   const [featured, setFeatured] = useState<ApiArticle | null>(null);
   const [loading, setLoading] = useState(true);
+  const manifestoRef = useRef<HTMLHeadingElement>(null);
+  // Manifesto subindo linha a linha (Fatia 6b). Só na navegação dentro do
+  // site: na carga fria ele é o LCP e fica parado (ver useLineReveal).
+  useLineReveal(manifestoRef, 'manifesto', { duration: 0.9, stagger: 0.1 });
 
   useEffect(() => {
     setLoading(true);
@@ -61,7 +66,11 @@ export function Home() {
           <div className="home-hero__grid">
             <div className="home-hero__text">
               <p className="home-hero__tag">Sobre o projeto</p>
-              <h1 id="hero-manifesto" className="home-hero__manifesto">
+              <h1
+                id="hero-manifesto"
+                ref={manifestoRef}
+                className="home-hero__manifesto"
+              >
                 O <em>Interpop</em> é um projeto independente que busca analisar
                 criticamente o <em>Soft Power</em> e seu papel na manutenção da
                 hegemonia global.
