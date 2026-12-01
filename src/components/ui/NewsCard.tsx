@@ -4,6 +4,7 @@ import { Badge } from './Badge';
 import { categoryVariant } from '@/utils/categoryVariant';
 import { formatDateShort } from '@/utils/formatDate';
 import type { ApiArticle } from '@/services/articleService';
+import { useCardFlight } from '@/motion/coverFlight';
 import './NewsCard.css';
 
 interface NewsCardProps {
@@ -36,6 +37,11 @@ export function NewsCard({
     article.category?.slug ?? article.category?.name,
   );
   const Title = titleAs;
+  // A capa voa do card até o artigo (Fatia 6c). Sem capa, sem voo.
+  const { attachBox, onClick } = useCardFlight(
+    article.slug,
+    Boolean(article.cover_image),
+  );
 
   return (
     <Link
@@ -43,8 +49,9 @@ export function NewsCard({
       className={`news-card news-card--${variant}`}
       data-category={catVariant}
       aria-label={article.title}
+      onClick={onClick}
     >
-      <div className="news-card__image">
+      <div className="news-card__image" ref={attachBox}>
         <img
           src={article.cover_image ?? PLACEHOLDER_SVG}
           alt=""
