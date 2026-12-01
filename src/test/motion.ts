@@ -166,23 +166,31 @@ export function stubIntersectionObserver() {
     },
     /** Avisa os observadores que estes elementos entraram na área. */
     enter(...els: Element[]) {
-      for (const io of instances) {
-        const hits = els.filter((el) => io.targets.has(el));
-        if (hits.length === 0) continue;
-        io.callback(
-          hits.map(
-            (target) =>
-              ({
-                target,
-                isIntersecting: true,
-                intersectionRatio: 1,
-              }) as IntersectionObserverEntry,
-          ),
-          io as unknown as IntersectionObserver,
-        );
-      }
+      notify(els, true);
+    },
+    /** Avisa os observadores que estes elementos saíram da área (Fatia 7). */
+    leave(...els: Element[]) {
+      notify(els, false);
     },
   };
+
+  function notify(els: Element[], isIntersecting: boolean) {
+    for (const io of instances) {
+      const hits = els.filter((el) => io.targets.has(el));
+      if (hits.length === 0) continue;
+      io.callback(
+        hits.map(
+          (target) =>
+            ({
+              target,
+              isIntersecting,
+              intersectionRatio: isIntersecting ? 1 : 0,
+            }) as IntersectionObserverEntry,
+        ),
+        io as unknown as IntersectionObserver,
+      );
+    }
+  }
 }
 
 export function unstubIntersectionObserver() {

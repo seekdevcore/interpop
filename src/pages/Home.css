@@ -53,52 +53,16 @@
   max-width: 52ch;
 }
 
+/* Painel do globo (Fatia 7, ADR-051). A altura vem daqui desde o primeiro
+   quadro: no desktop, a da coluna do texto (mínimo de 280 px); até 900 px,
+   300 px (ver a media query). O conteúdo fica todo em position: absolute
+   (HeroGlobe.css), então o pôster e o movimento não mexem no layout. */
 .home-hero__visual {
   position: relative;
   border-radius: var(--radius-xl);
-  background: linear-gradient(
-    135deg,
-    var(--clr-primary) 0%,
-    var(--clr-primary-dark) 100%
-  );
   overflow: hidden;
   min-height: 280px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: var(--sp-8);
   isolation: isolate;
-}
-
-.home-hero__visual-pattern {
-  position: absolute;
-  inset: 0;
-  background-image: radial-gradient(
-    circle,
-    rgba(255, 255, 255, 0.18) 1.4px,
-    transparent 1.6px
-  );
-  background-size: 18px 18px;
-  mask-image: radial-gradient(ellipse at 50% 50%, #000 0%, transparent 78%);
-  -webkit-mask-image: radial-gradient(
-    ellipse at 50% 50%,
-    #000 0%,
-    transparent 78%
-  );
-  z-index: 0;
-}
-
-.home-hero__visual-mark {
-  position: relative;
-  z-index: 1;
-  /* SVG navy → white sobre painel hero navy. viewBox cortado → width
-     pode ser maior agora que o conteúdo enche o frame. */
-  width: clamp(220px, 65%, 380px);
-  height: auto;
-  filter: brightness(0) invert(1);
-  opacity: 0.95;
-  user-select: none;
-  pointer-events: none;
 }
 
 /* ─── Featured ─── */
@@ -317,7 +281,7 @@
     gap: var(--sp-6);
   }
   .home-hero__visual {
-    min-height: 180px;
+    min-height: 300px;
   }
 }
 
