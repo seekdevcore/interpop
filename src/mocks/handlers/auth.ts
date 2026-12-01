@@ -70,6 +70,8 @@ export const authHandlers = [
     const bag = errorBag();
     const email = emailField(bag, body, 'email');
     charField(bag, body, 'password');
+    // `remember` ("Lembrar de mim"): o backend escolhe entre cookie de 30
+    // dias e cookie de sessão. O demo não tem cookie: aceita e ignora.
     if (bag.has()) return bag.response();
     const user = demoDb.findUserByEmail(email!);
     // authenticate() do Django devolve None para inativo → mesma mensagem

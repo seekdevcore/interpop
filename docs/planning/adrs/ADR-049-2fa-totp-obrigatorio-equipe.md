@@ -86,7 +86,7 @@ Fatos do sistema que pesam na decisão:
    - `POST /auth/login/` confere a senha como hoje, e o django-axes continua contando os erros. As respostas:
      - se a conta tem 2FA: `200` com `{"mfa_required": true, "mfa_token": "..."}` e **nenhum cookie**;
      - se é da equipe e ainda não tem 2FA: `{"mfa_setup_required": true, "mfa_token": "..."}`.
-   - O `mfa_token` é assinado com `django.core.signing` (sal próprio) e vale 5 minutos. Ele leva o id do usuário e um identificador aleatório. Não é sessão e não dá acesso a nenhuma outra rota.
+   - O `mfa_token` é assinado com `django.core.signing` (sal próprio) e vale 5 minutos. Ele leva o id do usuário, um identificador aleatório e o `remember` do login (item 11 do contrato, abaixo). Não é sessão e não dá acesso a nenhuma outra rota.
    - `POST /auth/login/2fa/` recebe o `mfa_token` e o `code`, que pode ser o TOTP ou um código de recuperação.
      - Com o código certo, a sessão é aberta como hoje.
      - Usa o mesmo limite de tentativas do login (`ScopedRateThrottle`, escopo `auth`) e a espera crescente do django-otp.
@@ -146,7 +146,7 @@ A Fatia B (front) foi feita antes da Fatia A (backend). Este contrato é o que o
 | Rota | Corpo | Resposta |
 |---|---|---|
 | `GET /auth/me/` | — | o usuário de hoje, mais `mfa: {enabled, confirmed_at, required}` |
-| `POST /auth/login/` | `{email, password}` | o usuário, **ou** `{mfa_required: true, mfa_token}`, **ou** `{mfa_setup_required: true, mfa_token}`; nesses dois, nenhum cookie |
+| `POST /auth/login/` | `{email, password, remember}` | o usuário, **ou** `{mfa_required: true, mfa_token}`, **ou** `{mfa_setup_required: true, mfa_token}`; nesses dois, nenhum cookie |
 | `POST /auth/login/2fa/` | `{mfa_token, code}` | o usuário e os cookies; `400` código errado; `401` token vencido ou depois de 5 erros |
 | `POST /auth/2fa/setup/` | `{current_password}` (sessão) ou `{mfa_token}` (forçado) | `{otpauth_uri, qr_svg, secret}` |
 | `POST /auth/2fa/confirm/` | `{code}`, mais `mfa_token` no forçado | `{recovery_codes: string[]}`; no forçado também `user` e os cookies |
@@ -175,6 +175,11 @@ A Fatia B (front) foi feita antes da Fatia A (backend). Este contrato é o que o
 8. **`setup`** substitui o aparelho ainda não confirmado, se houver. Quem fecha a tela no meio da ativação pode recomeçar. Com o 2FA já ativado, responde `400`.
 9. **As rotas com `mfa_token` não têm sessão.** O front marca essas chamadas com `skipAuthRefresh`, para o interceptor do axios não tentar renovar uma sessão que não existe.
 10. **Datas:** "Ativada desde" usa o `formatDateShort` do projeto ("30 de nov. de 2026"), o mesmo do "Membro desde" na mesma página, e não "30/11/2026" como dizia o item 8.
+11. **`remember` ("Lembrar de mim", acrescentado em 01/12 pela Fatia 3 da réplica animada).** O front manda o campo só no `POST /auth/login/`, junto da senha. Ele é booleano; ausente vale `false`, e valor que não é booleano dá `400` no serializer.
+    - `true`: cookies como hoje, o de acesso com o tempo do access token e o de sessão com 30 dias. `false`: os dois sem `max_age`, ou seja, cookies de sessão do navegador.
+    - **Com desafio, o servidor guarda `remember` dentro do `mfa_token` assinado**, ao lado do id do usuário e do identificador aleatório. Quem grava os cookies no fim, `login/2fa` ou o `confirm` forçado, lê o valor do token e o passa para `issue_tokens_for_user(user, response, remember=...)`. O front **não** repete o campo nessas rotas, e o corpo delas fica como está na tabela.
+    - Por que no token e não no corpo da segunda etapa: a escolha é feita uma vez, no mesmo pedido em que a senha é conferida, igual para quem tem e quem não tem 2FA. Ela também atravessa as duas chamadas do cadastro forçado (`setup` e `confirm`) sem o front ter de carregá-la de tela em tela. O cliente não consegue trocá-la, porque o token é assinado. É o mesmo desenho da renovação: o refresh token leva a claim `remember`, e `rotate_refresh_token` a repete no token novo (`backend/apps/users/services.py`).
+    - O mock do demo aceita o campo e o ignora, porque o demo não tem cookie.
 
 ## Decisões em aberto (Gabriel)
 
