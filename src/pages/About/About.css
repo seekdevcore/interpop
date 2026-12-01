@@ -109,14 +109,3 @@
   margin-top: var(--sp-5);
   flex-wrap: wrap;
 }
-
-.about-content__contact-link {
-  font-size: var(--text-sm);
-  font-weight: 600;
-  color: var(--clr-primary);
-  transition: opacity var(--t-fast);
-}
-
-.about-content__contact-link:hover {
-  opacity: 0.8;
-}

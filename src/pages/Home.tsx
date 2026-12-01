@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { PageLayout } from '../components/layout/PageLayout';
+import { ArrowLink } from '../components/ui/ArrowLink';
 import { NewsCard } from '../components/ui/NewsCard';
 import { NewsCarousel } from '../components/ui/NewsCarousel';
 import articleService, { type ApiArticle } from '../services/articleService';
@@ -107,13 +108,14 @@ export function Home() {
                 — ambos apontam pra /noticias mas WAVE flagga como Redundant
                 link se accessible name for igual. Texto visual fica curto pra
                 o header, leitor de tela ouve o contexto da seção. */}
-            <Link
+            <ArrowLink
               to="/noticias"
+              direction="forward"
               className="home-news__see-all"
               aria-label="Ver todas as notícias do header"
             >
-              Ver todas →
-            </Link>
+              Ver todas
+            </ArrowLink>
           </div>
 
           {loading ? (
