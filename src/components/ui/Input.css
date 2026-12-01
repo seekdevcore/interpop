@@ -32,10 +32,12 @@
   box-shadow: 0 0 0 3px var(--clr-primary-100);
 }
 
-.input-field--error .input-control {
+.input-field--error .input-control,
+.input-control[aria-invalid='true'] {
   border-color: var(--clr-error);
 }
-.input-field--error .input-control:focus {
+.input-field--error .input-control:focus,
+.input-control[aria-invalid='true']:focus {
   box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.1);
 }
 

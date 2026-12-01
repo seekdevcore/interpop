@@ -96,3 +96,25 @@ describe('AuthLayout — cabeçalho', () => {
     expect(await axe(container)).toHaveNoViolations();
   });
 });
+
+describe('AuthLayout — variante de etapas', () => {
+  it('sem variante: só a classe base', () => {
+    const { container } = renderLayout();
+    expect(container.firstElementChild).toHaveClass('auth-layout');
+    expect(container.firstElementChild).not.toHaveClass('auth-layout--steps');
+  });
+
+  it('variant="steps" marca a moldura para o topo fixo do cadastro', () => {
+    const { container } = render(
+      <MemoryRouter>
+        <AuthLayout heading="Criar conta" subheading="x" variant="steps">
+          <p>formulário</p>
+        </AuthLayout>
+      </MemoryRouter>,
+    );
+    expect(container.firstElementChild).toHaveClass(
+      'auth-layout',
+      'auth-layout--steps',
+    );
+  });
+});
