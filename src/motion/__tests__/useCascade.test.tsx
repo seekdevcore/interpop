@@ -302,6 +302,32 @@ describe('useCascade — com o GSAP na memória ao montar', () => {
     expect(io.observed()).not.toContain(d);
   });
 
+  it('pedido de mostrar na hora (capa pousando no card) mostra só aquele item', async () => {
+    stubMotionMedia();
+    const { g, Lista } = await setup();
+    await g.loadGsap();
+    const { CASCADE_SHOW_EVENT } = await import('../useCascade');
+    clock = await gsapClock();
+    clock.pause();
+    render(<Lista />);
+    const [a, b, , d] = itens();
+    const pedir = (alvo: Element) =>
+      alvo.dispatchEvent(
+        new CustomEvent(CASCADE_SHOW_EVENT, { bubbles: true }),
+      );
+
+    // Esperando a vez, abaixo da tela.
+    pedir(screen.getByRole('link', { name: 'Item 3' }));
+    expect(limpo(d)).toBe(true);
+    expect(d.style.transition).toBe('');
+    expect(io.observed()).not.toContain(d);
+
+    // No meio da entrada.
+    pedir(screen.getByRole('link', { name: 'Item 0' }));
+    expect(limpo(a)).toBe(true);
+    expect(escondido(b)).toBe(true);
+  });
+
   it('antes de imprimir, tudo aparece', async () => {
     stubMotionMedia();
     const { g, Lista } = await setup();
