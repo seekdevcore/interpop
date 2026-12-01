@@ -234,7 +234,12 @@ class PasswordResetConfirmSerializer(serializers.Serializer):
         with transaction.atomic():
             user = self._token_obj.user
             user.set_password(self.validated_data['new_password'])
-            user.save(update_fields=['password', 'updated_at'])
+            # Redefinir a senha desliga o Google (ADR-048; revisão de segurança
+            # do PR #79, G-04). Quem retoma a conta pelo e-mail corta também
+            # um Google que outra pessoa tenha ligado a ela. Para voltar a
+            # entrar com o Google, liga de novo, com a senha nova.
+            user.google_sub = None
+            user.save(update_fields=['password', 'google_sub', 'updated_at'])
             self._token_obj.is_used = True
             self._token_obj.save(update_fields=['is_used'])
             # S7 — reset por email invalida TODAS as sessões. Cenário típico:
