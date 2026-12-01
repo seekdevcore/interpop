@@ -29,6 +29,7 @@ export function PasswordChecklist({
         return (
           <li
             key={rule.id}
+            data-rule={rule.id}
             className={`pw-checklist__item ${ok ? 'pw-checklist__item--ok' : 'pw-checklist__item--pending'}`}
             aria-label={`${rule.label}: ${ok ? 'cumprido' : 'pendente'}`}
           >
