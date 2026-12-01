@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
 import { PageLayout } from '../components/layout/PageLayout';
 import { ArrowLink } from '../components/ui/ArrowLink';
+import { ButtonLink } from '../components/ui/ButtonLink';
 import { NewsCard } from '../components/ui/NewsCard';
 import { NewsCarousel } from '../components/ui/NewsCarousel';
 import articleService, { type ApiArticle } from '../services/articleService';
@@ -141,11 +141,11 @@ export function Home() {
 
           <div className="home-load-more">
             {/* F12: button>a é HTML inválido. Como o destino é navegação,
-                usar <Link> estilizado com classes do Button — semântica
+                usar link (ButtonLink) com as classes do Button — semântica
                 correta (a11y screen-reader anuncia "link", não "button"). */}
-            <Link to="/noticias" className="btn btn--outline btn--lg">
+            <ButtonLink to="/noticias" variant="outline" size="lg" fill>
               Ver todas as notícias
-            </Link>
+            </ButtonLink>
           </div>
         </div>
       </section>

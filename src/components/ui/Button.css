@@ -97,3 +97,118 @@
 .btn--full {
   width: 100%;
 }
+
+/* ── Movimento (Fatia 6a, ADR-050) ──────────────────────────────────────
+   Só nos botões com `spring`, `fill`, `magnet` ou `feedback` (classe
+   btn--mo). O GSAP anima o transform (mola e ímã), então ele sai da
+   transição: as duas brigariam a cada quadro. Com movimento reduzido o JS
+   não toca no botão e ele fica como os outros. */
+.btn--mo {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  transition:
+    background var(--t-fast),
+    color var(--t-fast),
+    border-color var(--t-fast),
+    box-shadow var(--t-fast);
+}
+
+/* Carregando → ✓: o botão está desabilitado, mas não apagado (o giro e o
+   ✓ são o retorno). Sem transição: o GSAP anima a cor e a largura. */
+.btn--mo[data-feedback] {
+  opacity: 1;
+  cursor: progress;
+  transition: none;
+}
+
+/* O rótulo fica acima do preenchimento e não recebe o ponteiro (o alvo dos
+   eventos é sempre o botão). */
+.btn__label {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  pointer-events: none;
+}
+
+/* Preenchimento circular: o JS põe o centro no cursor e o diâmetro que
+   cobre o canto mais distante. */
+.btn__fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  border-radius: 50%;
+  background: var(--clr-primary);
+  pointer-events: none;
+  z-index: 0;
+}
+.btn--outline[data-filled],
+.btn--ghost[data-filled] {
+  color: var(--clr-white);
+}
+/* Com o preenchimento (mouse, movimento liberado), o fundo claro do hover
+   sairia por baixo do círculo. Sem ele, o hover de sempre. */
+@media (prefers-reduced-motion: no-preference) and (hover: hover) and (pointer: fine) {
+  .btn--outline.btn--fill-on:hover:not(:disabled, [aria-disabled='true']) {
+    background: transparent;
+  }
+}
+
+/* Giro e ✓, centralizados no botão e fora do leitor de tela. */
+.btn__spin {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  border-top-color: var(--clr-white);
+  opacity: 0;
+  visibility: hidden;
+  z-index: 1;
+}
+.btn--mo[data-feedback] .btn__spin {
+  animation: btn-spin 0.7s linear infinite;
+}
+.btn--outline .btn__spin,
+.btn--ghost .btn__spin {
+  border-color: color-mix(in srgb, currentColor 30%, transparent);
+  border-top-color: currentColor;
+}
+/* Botão branco (rodapé e Newsletter): giro azul-marinho. */
+.btn--inverse .btn__spin {
+  border-color: rgba(25, 20, 76, 0.22);
+  border-top-color: var(--clr-primary);
+}
+
+.btn__check {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 22px;
+  height: 22px;
+  opacity: 0;
+  visibility: hidden;
+  fill: none;
+  stroke: var(--clr-white);
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  z-index: 1;
+}
+/* O traço do ✓ mede ~19,8; o JS leva o deslocamento de 22 a 0. */
+.btn__check path {
+  stroke-dasharray: 22;
+  stroke-dashoffset: 22;
+}
+
+@keyframes btn-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

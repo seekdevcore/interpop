@@ -70,10 +70,12 @@ const NAV_COLUMNS: { heading: string; links: LinkSpec[] }[] = [
 
 export function Footer() {
   const [email, setEmail] = useState('');
+  // loading → done (✓ no botão) → success (a mensagem troca o formulário)
   const [status, setStatus] = useState<
-    'idle' | 'loading' | 'success' | 'error'
+    'idle' | 'loading' | 'done' | 'success' | 'error'
   >('idle');
   const [message, setMessage] = useState('');
+  const sending = status === 'loading' || status === 'done';
 
   const handleSubscribe = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -82,8 +84,7 @@ export function Footer() {
     try {
       const { data } = await newsletterService.subscribe(email.trim());
       setMessage(data.detail);
-      setStatus('success');
-      setEmail('');
+      setStatus('done');
     } catch {
       setMessage('Não foi possível realizar a inscrição. Tente novamente.');
       setStatus('error');
@@ -114,15 +115,27 @@ export function Footer() {
                 placeholder="seu@email.com"
                 aria-label="Endereço de e-mail para newsletter"
                 required
-                disabled={status === 'loading'}
+                disabled={sending}
               />
               <Button
                 type="submit"
                 variant="inverse"
                 size="md"
-                disabled={status === 'loading'}
+                spring
+                feedback={
+                  status === 'loading'
+                    ? 'busy'
+                    : status === 'done'
+                      ? 'done'
+                      : 'idle'
+                }
+                onFeedbackEnd={() => {
+                  setStatus('success');
+                  setEmail('');
+                }}
+                disabled={sending}
               >
-                {status === 'loading' ? 'Inscrevendo…' : 'Inscreva-se'}
+                {sending ? 'Inscrevendo…' : 'Inscreva-se'}
               </Button>
             </form>
           )}

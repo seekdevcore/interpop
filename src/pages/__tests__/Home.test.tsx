@@ -65,4 +65,20 @@ describe('Home — "Ver todas" de Últimas Notícias', () => {
     expect(cta).toHaveClass('btn', 'btn--outline');
     expect(cta).not.toHaveClass('arrow-link');
   });
+
+  it('o botão do fim da seção ganha o preenchimento circular (Fatia 6a)', async () => {
+    render(
+      <MemoryRouter>
+        <Home />
+      </MemoryRouter>,
+    );
+    await screen.findByText('Nenhum artigo disponível no momento.');
+
+    const cta = screen.getByRole('link', { name: 'Ver todas as notícias' });
+    expect(cta).toHaveClass('btn--mo', 'btn--lg');
+    expect(cta.querySelector('.btn__fill')).toHaveAttribute(
+      'aria-hidden',
+      'true',
+    );
+  });
 });
