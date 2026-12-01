@@ -4,9 +4,9 @@ import { ArrowLink } from '../components/ui/ArrowLink';
 import { ButtonLink } from '../components/ui/ButtonLink';
 import { NewsCard } from '../components/ui/NewsCard';
 import { NewsCarousel } from '../components/ui/NewsCarousel';
+import { HeroGlobe } from '../components/home/HeroGlobe';
 import articleService, { type ApiArticle } from '../services/articleService';
 import { useLineReveal } from '../motion/useLineReveal';
-import interpopLogo from '../assets/interpop-logo.svg';
 import './Home.css';
 
 /**
@@ -81,14 +81,7 @@ export function Home() {
                 influência política de forma indireta no sistema internacional.
               </p>
             </div>
-            <div className="home-hero__visual" aria-hidden="true">
-              <div className="home-hero__visual-pattern" />
-              <img
-                src={interpopLogo}
-                alt=""
-                className="home-hero__visual-mark"
-              />
-            </div>
+            <HeroGlobe />
           </div>
         </div>
       </section>

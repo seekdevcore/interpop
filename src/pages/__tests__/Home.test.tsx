@@ -13,6 +13,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import articleService from '@/services/articleService';
 import { loadSplitText } from '@/motion/splitText';
+import { stubCanvas2d } from '@/test/canvas';
 import {
   gsapClock,
   holdIdle,
@@ -31,10 +32,36 @@ vi.mock('@/components/layout/PageLayout', () => ({
   ),
 }));
 
+// O jsdom não desenha: o globo do hero (Fatia 7) recebe um canvas falso.
+let restoreCanvas = () => {};
 beforeEach(() => {
   vi.mocked(articleService.list).mockResolvedValue({
     data: { results: [] },
   } as never);
+  restoreCanvas = stubCanvas2d().restore;
+});
+afterEach(() => restoreCanvas());
+
+describe('Home — globo no painel do hero (Fatia 7)', () => {
+  it('o painel mostra o globo como imagem com nome, no lugar do logo', async () => {
+    render(
+      <MemoryRouter>
+        <Home />
+      </MemoryRouter>,
+    );
+    const globo = screen.getByRole('img', {
+      name: /^Globo terrestre pontilhado/,
+    });
+    const painel = globo.closest('.home-hero__visual');
+    expect(painel).toHaveClass('has-globe');
+    expect(painel).not.toHaveAttribute('aria-hidden');
+    expect(painel?.querySelector('canvas')).toHaveAttribute(
+      'aria-hidden',
+      'true',
+    );
+    expect(document.querySelector('.home-hero__visual-mark')).toBeNull();
+    await screen.findByText('Nenhum artigo disponível no momento.');
+  });
 });
 
 describe('Home — "Ver todas" de Últimas Notícias', () => {

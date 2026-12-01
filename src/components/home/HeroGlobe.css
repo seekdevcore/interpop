@@ -1,0 +1,93 @@
+/* ─── Globo do painel do hero (Fatia 7, ADR-051) ───
+   O painel guarda a altura desde o primeiro quadro (Home.css): no
+   desktop, a da coluna do texto; até 900 px, 300 px. Palco, canvas,
+   etiquetas e botão ficam fora do fluxo, então a troca do pôster pelo
+   movimento não mexe em nada da página (CLS). */
+
+.home-hero__visual.has-globe {
+  padding: 0;
+  background: #100d36;
+}
+
+.hero-globe {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  overflow: hidden;
+  /* o fundo da réplica: um halo atrás do globo */
+  background: radial-gradient(
+    circle at 50% 50%,
+    #2d2675 0,
+    #19144c 36%,
+    #100d36 74%
+  );
+  /* decorativo para o ponteiro: não rouba rolagem, toque nem clique */
+  pointer-events: none;
+  user-select: none;
+}
+
+.hero-globe__canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.hero-globe__labels {
+  position: absolute;
+  inset: 0;
+}
+
+.hero-globe__label {
+  position: absolute;
+  left: 0;
+  top: 0;
+  font-family: var(--font-display);
+  font-size: 0.7rem;
+  font-weight: 600;
+  line-height: 1;
+  color: #eceaff;
+  background: rgba(16, 13, 54, 0.78);
+  border: 1px solid var(--c, #b3adf0);
+  padding: 5px 9px;
+  border-radius: 999px;
+  white-space: nowrap;
+  opacity: 0;
+  will-change: transform, opacity;
+}
+
+/* Pausa (WCAG 2.2.2): 32 px de alvo (2.5.8 pede 24) e foco branco sobre o
+   fundo escuro (1.4.11). Também fora do fluxo. Fica no canto esquerdo: à
+   direita moram os botões flutuantes da página (VLibras e, na demo, o selo
+   "Modo demo"), que cobririam o botão e o foco no celular (2.4.11). */
+.hero-globe__pause {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: var(--radius-full);
+  border: 1px solid rgba(236, 234, 255, 0.55);
+  background: rgba(16, 13, 54, 0.78);
+  color: #eceaff;
+  cursor: pointer;
+  transition:
+    border-color var(--t-fast),
+    background var(--t-fast);
+}
+
+.hero-globe__pause:hover {
+  border-color: #eceaff;
+  background: rgba(45, 38, 117, 0.9);
+}
+
+.hero-globe__pause:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
+}
