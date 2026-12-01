@@ -24,6 +24,7 @@ import { Link } from 'react-router-dom';
 import type { SearchResultItem } from '../types';
 import { formatDateShort } from '@/utils/formatDate';
 import { HighlightedText } from './HighlightedText';
+import { useCardFlight } from '@/motion/coverFlight';
 
 interface ResultCardProps {
   item: SearchResultItem;
@@ -40,6 +41,11 @@ function placeholderLetter(item: SearchResultItem): string {
 
 export function ResultCard({ item, terms }: ResultCardProps) {
   const dateLabel = formatDateShort(item.published_at);
+  // A miniatura voa até a capa do artigo (Fatia 6c). Sem capa, sem voo.
+  const { attachBox, onClick } = useCardFlight(
+    item.slug,
+    Boolean(item.cover_url),
+  );
 
   return (
     <article
@@ -50,7 +56,7 @@ export function ResultCard({ item, terms }: ResultCardProps) {
       // literatura/cultura-digital). Default usa --clr-primary.
       data-variant={item.category?.slug ?? 'default'}
     >
-      <div className="result-card__thumb">
+      <div className="result-card__thumb" ref={attachBox}>
         {item.cover_url ? (
           <img
             src={item.cover_url}
@@ -76,7 +82,7 @@ export function ResultCard({ item, terms }: ResultCardProps) {
 
       <div className="result-card__body">
         <h3 className="result-card__title">
-          <Link to={`/noticia/${item.slug}`}>
+          <Link to={`/noticia/${item.slug}`} onClick={onClick}>
             <HighlightedText text={item.title} terms={terms} />
           </Link>
         </h3>

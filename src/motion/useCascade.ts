@@ -17,6 +17,8 @@
  *   teclado mostra o item na hora, e a impressão mostra tudo.
  * - Uma vez por montagem. Uma lista que troca de elemento (filtro, nova
  *   busca) aparece parada.
+ * - O evento `CASCADE_SHOW_EVENT`, disparado de dentro de um item, mostra
+ *   aquele item na hora, parado (a capa que voa pousa nele, Fatia 6c).
  */
 import { useCallback, useRef, useState } from 'react';
 import {
@@ -44,6 +46,12 @@ export interface CascadeOptions {
 }
 
 type Settings = Required<CascadeOptions>;
+
+/**
+ * Pedido de "mostre este item agora, parado" (Fatia 6c): a capa que volta
+ * do artigo pousa num card que ainda não entrou. Dispare com `bubbles`.
+ */
+export const CASCADE_SHOW_EVENT = 'cascade:show';
 
 const childrenOf = (el: HTMLElement) =>
   Array.from(el.children).filter(
@@ -119,11 +127,16 @@ function arm(
     gsap!.set(items, { opacity: 0, y, immediateRender: true });
   };
 
-  const clear = (items: HTMLElement[]) => {
+  /**
+   * `instant`: o navegador calcula o estilo limpo antes de a transição do
+   * CSS voltar, para o card não deslizar os px que faltavam.
+   */
+  const clear = (items: HTMLElement[], instant = false) => {
     if (!gsap) return;
     const mine = items.filter((item) => touched.has(item));
     if (mine.length === 0) return;
     gsap.set(mine, { clearProps: 'opacity,transform', immediateRender: true });
+    if (instant) void mine[0].offsetWidth;
     mine.forEach((item) => {
       item.style.transition = touched.get(item) ?? '';
       touched.delete(item);
@@ -131,13 +144,13 @@ function arm(
   };
 
   /** Mostra na hora, sem animar (foco do teclado, impressão, desmontagem). */
-  const showNow = (items: HTMLElement[]) => {
+  const showNow = (items: HTMLElement[], instant = false) => {
     items.forEach((item) => {
       waiting.delete(item);
       if (trigger === 'items') observer?.unobserve(item);
     });
     if (gsap && items.length) gsap.killTweensOf(items);
-    clear(items);
+    clear(items, instant);
   };
 
   const play = (items: HTMLElement[]) => {
@@ -237,8 +250,15 @@ function arm(
     if (hit.length) showNow(hit);
   };
   const onBeforePrint = () => showNow([...touched.keys()]);
+  const onShow = (event: Event) => {
+    const target = event.target as Node | null;
+    if (!target) return;
+    const hit = [...touched.keys()].filter((item) => item.contains(target));
+    if (hit.length) showNow(hit, true);
+  };
 
   container.addEventListener('focusin', onFocusIn);
+  container.addEventListener(CASCADE_SHOW_EVENT, onShow);
   window.addEventListener('beforeprint', onBeforePrint);
 
   const loaded = gsapIfLoaded();
@@ -255,6 +275,7 @@ function arm(
     unsubscribe?.();
     observer?.disconnect();
     container.removeEventListener('focusin', onFocusIn);
+    container.removeEventListener(CASCADE_SHOW_EVENT, onShow);
     window.removeEventListener('beforeprint', onBeforePrint);
     showNow([...touched.keys()]);
     waiting.clear();
