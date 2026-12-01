@@ -12,12 +12,16 @@ export type GsapApi = typeof Gsap;
 
 let loaded: GsapApi | null = null;
 let pending: Promise<GsapApi> | null = null;
+const listeners = new Set<(gsap: GsapApi) => void>();
 
 export function loadGsap(): Promise<GsapApi> {
   if (!pending) {
     pending = import('gsap').then(
       (m) => {
         loaded = m.gsap;
+        const waiting = [...listeners];
+        listeners.clear();
+        waiting.forEach((fn) => fn(m.gsap));
         return m.gsap;
       },
       (err: unknown) => {
@@ -42,17 +46,23 @@ export function withGsap(fn: (gsap: GsapApi) => void): void {
   loadGsap().then(fn, () => {});
 }
 
-let preloadScheduled = false;
-
-/** Agenda o download do GSAP para quando o navegador ficar ocioso. */
-export function preloadGsapWhenIdle(): void {
-  if (preloadScheduled || loaded || typeof window === 'undefined') return;
-  preloadScheduled = true;
-  const start = () => {
-    loadGsap().catch(() => {
-      preloadScheduled = false;
-    });
+/**
+ * Avisa quando o GSAP estiver na memória, sem pedir o download (Fatia 6b).
+ * Roda na hora se ele já chegou. Devolve a função que cancela o aviso.
+ */
+export function onGsapLoaded(fn: (gsap: GsapApi) => void): () => void {
+  if (loaded) {
+    fn(loaded);
+    return () => {};
+  }
+  listeners.add(fn);
+  return () => {
+    listeners.delete(fn);
   };
+}
+
+/** Roda `fn` quando o navegador ficar ocioso, depois da primeira pintura. */
+export function whenIdle(fn: () => void): void {
   const w = window as Window & {
     requestIdleCallback?: (
       cb: () => void,
@@ -60,8 +70,21 @@ export function preloadGsapWhenIdle(): void {
     ) => number;
   };
   if (typeof w.requestIdleCallback === 'function') {
-    w.requestIdleCallback(start, { timeout: 4000 });
+    w.requestIdleCallback(fn, { timeout: 4000 });
   } else {
-    window.setTimeout(start, 1500);
+    window.setTimeout(fn, 1500);
   }
+}
+
+let preloadScheduled = false;
+
+/** Agenda o download do GSAP para quando o navegador ficar ocioso. */
+export function preloadGsapWhenIdle(): void {
+  if (preloadScheduled || loaded || typeof window === 'undefined') return;
+  preloadScheduled = true;
+  whenIdle(() => {
+    loadGsap().catch(() => {
+      preloadScheduled = false;
+    });
+  });
 }

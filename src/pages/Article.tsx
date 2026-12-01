@@ -11,6 +11,7 @@ import { ArticleComments } from '../components/article/ArticleComments';
 import { useAuth } from '../contexts/AuthContext';
 import articleService, { type ApiArticle } from '../services/articleService';
 import { renderArticleBody } from '../utils/renderArticleBody';
+import { useLineReveal } from '../motion/useLineReveal';
 import '../styles/article-body.css';
 import './Article.css';
 
@@ -83,6 +84,15 @@ export function Article() {
       articleService.recordView(article.slug).catch(() => {});
     }
   }, [article]);
+
+  // Título subindo linha a linha (Fatia 6b), uma vez por artigo. Na carga
+  // fria da página fica parado (ver useLineReveal).
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  useLineReveal(titleRef, loadingArticle ? null : article?.title, {
+    duration: 0.8,
+    stagger: 0.08,
+    delay: 0.1,
+  });
 
   if (loadingArticle) {
     return (
@@ -164,7 +174,9 @@ export function Article() {
             {article.category && (
               <Badge variant="subtle">{article.category.name}</Badge>
             )}
-            <h1 className="article-title">{article.title}</h1>
+            <h1 key={article.title} ref={titleRef} className="article-title">
+              {article.title}
+            </h1>
             <p className="article-excerpt">{article.excerpt}</p>
 
             <div className="article-byline">

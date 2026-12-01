@@ -4,6 +4,7 @@ import { PageLayout } from '../components/layout/PageLayout';
 import { NewsCard } from '../components/ui/NewsCard';
 import { Button } from '../components/ui/Button';
 import { categoryVariant } from '../utils/categoryVariant';
+import { useCascade } from '../motion/useCascade';
 import articleService, {
   type ApiArticle,
   type ApiCategory,
@@ -36,6 +37,9 @@ export function News() {
   const [activeCategory, setActiveCategory] = useState(urlCategory);
   const [search, setSearch] = useState(urlSearch);
   const [searchInput, setSearchInput] = useState(urlSearch);
+  // Cards em cascata na primeira lista (Fatia 6b). Filtro e busca trocam a
+  // grade por outra (key abaixo), que aparece parada.
+  const gridRef = useCascade<HTMLDivElement>();
 
   // Keep state in sync with URL changes coming from the navbar/footer.
   useEffect(() => {
@@ -216,7 +220,7 @@ export function News() {
               ))}
             </div>
           ) : articles.length > 0 ? (
-            <div className="home-grid">
+            <div key="grade" ref={gridRef} className="home-grid">
               {articles.map((article) => (
                 <NewsCard key={article.id} article={article} titleAs="h2" />
               ))}
