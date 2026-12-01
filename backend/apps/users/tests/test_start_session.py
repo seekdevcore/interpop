@@ -8,8 +8,10 @@ app autenticador passa a valer para os quatro de uma vez, e o Google não
 vira um atalho que pula a segunda etapa.
 
 Dois testes garantem isso:
-- uma varredura do código: fora de `apps/users/services.py` (e dos testes),
-  ninguém chama nem importa `issue_tokens_for_user`;
+- uma varredura de todo o `backend/` (revisão de segurança do PR #79, G-13):
+  fora de `apps/users/services.py` e das exceções listadas abaixo, com o
+  motivo de cada uma, ninguém usa `issue_tokens_for_user`, `for_user`
+  (`RefreshToken.for_user`), `_set_auth_cookies` nem `set_cookie`;
 - um espião: as quatro rotas chamam `start_session`, com o `remember` certo.
 """
 from __future__ import annotations
@@ -29,45 +31,107 @@ from rest_framework.test import APIClient
 
 from apps.users import services
 
-APPS_DIR = Path(__file__).resolve().parents[2]
-SERVICES = APPS_DIR / 'users' / 'services.py'
-FORBIDDEN = 'issue_tokens_for_user'
+BACKEND_DIR = Path(__file__).resolve().parents[3]
+
+# Nomes que emitem token de sessão ou gravam cookie. `for_user` pega
+# `RefreshToken.for_user` e `AccessToken.for_user`; `set_cookie` e
+# `set_signed_cookie` pegam qualquer cookie gravado à mão numa resposta.
+FORBIDDEN = frozenset({
+    'issue_tokens_for_user',
+    'for_user',
+    '_set_auth_cookies',
+    'set_cookie',
+    'set_signed_cookie',
+})
+
+# Quem pode usar esses nomes, e por quê. Caminhos relativos a `backend/`.
+# Para pôr mais alguém aqui, o motivo tem de dizer por que essa porta não
+# precisa passar por `start_session` (e pela segunda etapa do ADR-049).
+EXCEPTIONS = {
+    'apps/users/services.py': (
+        'é a porta: start_session e as funções que ela usa '
+        '(e rotate_refresh_token; ver a nota da Fatia A no ADR-049)'
+    ),
+    'conftest.py': 'fixtures de teste; não roda em produção',
+}
+EXCEPTION_DIRS = {
+    'tests': 'testes exercitam a porta e montam tokens; não rodam em produção',
+}
+
+# Pastas que não são código do projeto.
+NOT_PROJECT_CODE = {'.venv', 'node_modules', '__pycache__', 'media', 'staticfiles'}
 
 
 def _references(tree: ast.AST) -> list[int]:
     lines = []
     for node in ast.walk(tree):
-        if isinstance(node, ast.Name) and node.id == FORBIDDEN:
+        if isinstance(node, ast.Name) and node.id in FORBIDDEN:
             lines.append(node.lineno)
-        elif isinstance(node, ast.Attribute) and node.attr == FORBIDDEN:
+        elif isinstance(node, ast.Attribute) and node.attr in FORBIDDEN:
             lines.append(node.lineno)
         elif isinstance(node, ast.ImportFrom):
-            if any(alias.name == FORBIDDEN for alias in node.names):
+            if any(alias.name in FORBIDDEN for alias in node.names):
                 lines.append(node.lineno)
-    return lines
+    return sorted(set(lines))
 
 
-def test_ninguem_fora_de_services_emite_tokens_direto():
+def _project_files():
+    for path in sorted(BACKEND_DIR.rglob('*.py')):
+        parts = path.relative_to(BACKEND_DIR).parts
+        if any(p in NOT_PROJECT_CODE or p.startswith('.') for p in parts[:-1]):
+            continue
+        yield path
+
+
+def _is_exception(rel: Path) -> bool:
+    return rel.as_posix() in EXCEPTIONS or any(p in EXCEPTION_DIRS for p in rel.parts[:-1])
+
+
+def test_ninguem_fora_de_services_emite_tokens_ou_cookies_de_sessao():
     offenders = []
-    for path in sorted(APPS_DIR.rglob('*.py')):
-        if path == SERVICES or 'tests' in path.parts or 'migrations' in path.parts:
+    for path in _project_files():
+        rel = path.relative_to(BACKEND_DIR)
+        if _is_exception(rel):
             continue
         lines = _references(ast.parse(path.read_text(), filename=str(path)))
-        offenders += [f'{path.relative_to(APPS_DIR)}:{n}' for n in lines]
+        offenders += [f'{rel.as_posix()}:{n}' for n in lines]
     assert offenders == [], (
-        'Abrir sessão é com services.start_session (ADR-049, Fatia A), '
-        f'não com {FORBIDDEN}: {offenders}'
+        'Abrir sessão é com services.start_session (ADR-049, Fatia A), não '
+        f'emitindo token ou gravando cookie à mão: {offenders}'
     )
 
 
-def test_a_varredura_enxerga_uma_chamada_direta():
+def test_a_varredura_cobre_o_backend_inteiro():
+    """Pega `config/`, `manage.py` e scripts da raiz, não só `apps/`; e as
+    exceções existem de verdade (uma exceção velha não esconde nada)."""
+    scanned = {p.relative_to(BACKEND_DIR).as_posix() for p in _project_files()}
+    assert 'config/urls.py' in scanned
+    assert 'manage.py' in scanned
+    assert 'apps/users/views.py' in scanned
+    assert not any(s.startswith('.venv/') for s in scanned)
+    for rel in EXCEPTIONS:
+        assert (BACKEND_DIR / rel).is_file(), rel
+    services = BACKEND_DIR / 'apps' / 'users' / 'services.py'
+    assert _references(ast.parse(services.read_text())), (
+        'services.py deveria usar os nomes vigiados; se não usa, a varredura '
+        'perdeu o alvo'
+    )
+
+
+def test_a_varredura_enxerga_cada_jeito_de_abrir_sessao():
     """Garante que o teste acima não passa por não achar nada."""
     code = (
-        'from apps.users.services import issue_tokens_for_user\n'
-        'import apps.users.services as s\n'
-        's.issue_tokens_for_user(u, r)\n'
+        'from apps.users.services import issue_tokens_for_user\n'   # 1
+        'import apps.users.services as s\n'                         # 2
+        's.issue_tokens_for_user(u, r)\n'                           # 3
+        'refresh = RefreshToken.for_user(u)\n'                      # 4
+        'resp.set_cookie("refresh_token", str(refresh))\n'          # 5
+        'from apps.users.services import _set_auth_cookies\n'       # 6
+        's._set_auth_cookies(resp, a, r)\n'                         # 7
+        'resp.set_signed_cookie("x", "y")\n'                        # 8
+        'ok = start_session(request, u, remember=True)\n'           # 9
     )
-    assert _references(ast.parse(code)) == [1, 3]
+    assert _references(ast.parse(code)) == [1, 3, 4, 5, 6, 7, 8]
 
 
 # ── Espião nas quatro rotas ──────────────────────────────────────────────────

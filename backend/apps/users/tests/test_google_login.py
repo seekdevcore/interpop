@@ -18,8 +18,10 @@ from __future__ import annotations
 import base64
 import json
 import re
+import threading
 import time
 from datetime import timedelta
+from types import SimpleNamespace
 from unittest import mock
 
 import pytest
@@ -33,6 +35,7 @@ from freezegun import freeze_time
 from google.auth import crypt
 from google.auth import jwt as google_jwt
 from google.auth.exceptions import TransportError
+from google.oauth2 import id_token as google_id_token
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import RefreshToken
 
@@ -59,6 +62,10 @@ READER_EMAIL = 'leitor@interpop.test'
 READER_PASSWORD = 'SenhaForte!2026'
 
 _DROP = object()
+
+# A função de verdade, guardada antes de o `_ambiente` trocá-la pelo dublê:
+# os testes do cache de certificados precisam dela.
+_REAL_FETCH_CERTS = google_id_token._fetch_certs
 
 
 # ── Chaves e tokens de teste ─────────────────────────────────────────────────
@@ -280,6 +287,246 @@ def test_falha_de_rede_ao_buscar_certificados_da_resposta_neutra(keys, _ambiente
     resp = _google(APIClient(), make_credential(keys))
     assert resp.status_code == 400
     assert resp.json() == NEUTRAL
+
+
+# ── Filtro antes da rede (revisão de segurança, G-03) ────────────────────────
+# Qualquer coisa sem a forma de um JWT do Google é recusada antes de buscar os
+# certificados. Sem o filtro, cada lixo fazia uma ida à rede de até 8 s, com o
+# worker parado, e o limite de tentativas é contornável com X-Forwarded-For.
+
+def _seg(raw: bytes) -> str:
+    return base64.urlsafe_b64encode(raw).rstrip(b'=').decode()
+
+
+_RS256 = {'alg': 'RS256', 'kid': KID, 'typ': 'JWT'}
+_BODY = _b64({'sub': SUB, 'aud': CLIENT_ID})
+_SIG = _seg(b'assinatura-qualquer')
+_NOT_UTF8 = _seg(bytes([0xFF, 0xFE, 0xFD]))
+_DEEP = _seg(b'[' * 2500)
+
+
+def _with_header(header) -> str:
+    return f'{_b64(header)}.{_BODY}.{_SIG}'
+
+
+NOT_A_GOOGLE_JWT = {
+    'uma parte': 'isto-nao-e-um-jwt',
+    'duas partes': f'{_b64(_RS256)}.{_BODY}',
+    'quatro partes': f'{_b64(_RS256)}.{_BODY}.{_SIG}.{_SIG}',
+    'assinatura vazia': f'{_b64(_RS256)}.{_BODY}.',
+    'corpo vazio': f'{_b64(_RS256)}..{_SIG}',
+    'cabeçalho vazio': f'.{_BODY}.{_SIG}',
+    'caractere fora do base64url': f'{_b64(_RS256)}.{_BODY}.{_SIG}+/',
+    'padding no meio': f'{_b64(_RS256)}==.{_BODY}.{_SIG}',
+    'espaço': f' {_b64(_RS256)}.{_BODY}.{_SIG}',
+    'cabeçalho não é base64': f'@@@@.{_BODY}.{_SIG}',
+    'cabeçalho não é JSON': f'{_seg(b"nao-e-json")}.{_BODY}.{_SIG}',
+    'cabeçalho não é UTF-8': f'{_NOT_UTF8}.{_BODY}.{_SIG}',
+    'cabeçalho é lista': _with_header(['RS256', KID]),
+    'cabeçalho aninhado fundo': f'{_DEEP}.{_BODY}.{_SIG}',
+    'alg none': _with_header({'alg': 'none', 'kid': KID}),
+    'alg HS256': _with_header({'alg': 'HS256', 'kid': KID}),
+    'alg ES256': _with_header({'alg': 'ES256', 'kid': KID}),
+    'alg em minúsculas': _with_header({'alg': 'rs256', 'kid': KID}),
+    'sem alg': _with_header({'kid': KID}),
+    'sem kid': _with_header({'alg': 'RS256'}),
+    'kid número': _with_header({'alg': 'RS256', 'kid': 123}),
+    'kid vazio': _with_header({'alg': 'RS256', 'kid': ''}),
+    'kid lista': _with_header({'alg': 'RS256', 'kid': [KID]}),
+}
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize('caso', list(NOT_A_GOOGLE_JWT))
+def test_token_sem_forma_de_jwt_do_google_nao_vai_a_rede(caso, _ambiente):
+    resp = _google(APIClient(), NOT_A_GOOGLE_JWT[caso])
+    assert resp.status_code == 400
+    assert resp.json() == NEUTRAL
+    _assert_no_session(resp)
+    _ambiente.assert_not_called()
+
+
+def test_token_com_forma_de_jwt_do_google_passa_pelo_filtro(keys, _ambiente):
+    """O filtro não recusa o token de verdade (senão o teste acima passaria
+    por recusar tudo)."""
+    identity = google_signin.verify_credential(make_credential(keys))
+    assert identity.sub == SUB
+    _ambiente.assert_called_once()
+
+
+# ── Certificados do Google: cache por processo (revisão de segurança, G-03) ──
+
+class _Clock:
+    def __init__(self):
+        self.now = 1_000.0
+
+    def __call__(self) -> float:
+        return self.now
+
+
+class _FakeGoogle:
+    """Transporte falso no lugar do urllib3: conta as idas à rede e devolve
+    os certificados com o `Cache-Control` que o Google manda."""
+
+    def __init__(self, public_pem: str):
+        self.public_pem = public_pem
+        self.calls = 0
+        self.urls: list[str] = []
+        self.cache_control: str | None = 'public, max-age=300, must-revalidate, no-transform'
+        self.status = 200
+        self.data: bytes | None = None
+        self.error: Exception | None = None
+        self.delay = 0.0
+        self._lock = threading.Lock()
+
+    def __call__(self, url, method='GET', body=None, headers=None, timeout=None, **kwargs):
+        with self._lock:
+            self.calls += 1
+            self.urls.append(url)
+        if self.delay:
+            time.sleep(self.delay)
+        if self.error is not None:
+            raise self.error
+        response_headers = {}
+        if self.cache_control is not None:
+            response_headers['Cache-Control'] = self.cache_control
+        data = self.data
+        if data is None:
+            data = json.dumps({KID: self.public_pem}).encode()
+        return SimpleNamespace(status=self.status, headers=response_headers, data=data)
+
+
+@pytest.fixture
+def certs(keys, monkeypatch, _ambiente):
+    """Põe a função de verdade de volta no lugar do dublê e o cache na frente
+    de um transporte falso, com o relógio na mão do teste."""
+    clock = _Clock()
+    fake = _FakeGoogle(keys['public'])
+    monkeypatch.setattr(
+        google_signin, '_REQUEST', google_signin._CertsCache(fake, clock=clock),
+    )
+    with mock.patch('google.oauth2.id_token._fetch_certs', _REAL_FETCH_CERTS):
+        yield SimpleNamespace(google=fake, clock=clock)
+
+
+def test_varios_lixos_seguidos_nao_vao_a_rede(certs):
+    for credential in NOT_A_GOOGLE_JWT.values():
+        with pytest.raises(google_signin.GoogleTokenError):
+            google_signin.verify_credential(credential)
+    assert certs.google.calls == 0
+
+
+def test_varios_tokens_validos_seguidos_buscam_os_certificados_uma_vez(keys, certs):
+    for i in range(5):
+        identity = google_signin.verify_credential(make_credential(keys, sub=f'{SUB}{i}'))
+        assert identity.sub == f'{SUB}{i}'
+    assert certs.google.calls == 1
+    assert certs.google.urls == ['https://www.googleapis.com/oauth2/v1/certs']
+
+
+def test_depois_do_max_age_busca_os_certificados_de_novo(keys, certs):
+    google_signin.verify_credential(make_credential(keys))
+    certs.clock.now += 299
+    google_signin.verify_credential(make_credential(keys))
+    assert certs.google.calls == 1
+    certs.clock.now += 2
+    google_signin.verify_credential(make_credential(keys))
+    assert certs.google.calls == 2
+
+
+@pytest.mark.parametrize('cache_control, ttl', [
+    (None, 'CERTS_DEFAULT_TTL_SECONDS'),
+    ('no-cache', 'CERTS_DEFAULT_TTL_SECONDS'),
+    ('public, max-age=abc', 'CERTS_DEFAULT_TTL_SECONDS'),
+    ('public, max-age=0', 'CERTS_MIN_TTL_SECONDS'),
+    ('public, max-age=999999999', 'CERTS_MAX_TTL_SECONDS'),
+    ('public, max-age=21300, must-revalidate', 21300),
+])
+def test_validade_do_cache_vem_do_max_age_com_piso_e_teto(keys, certs, cache_control, ttl):
+    if isinstance(ttl, str):
+        ttl = getattr(google_signin, ttl)
+    certs.google.cache_control = cache_control
+    google_signin.verify_credential(make_credential(keys))
+    certs.clock.now += ttl - 1
+    google_signin.verify_credential(make_credential(keys))
+    assert certs.google.calls == 1
+    certs.clock.now += 2
+    google_signin.verify_credential(make_credential(keys))
+    assert certs.google.calls == 2
+
+
+def test_piso_e_teto_do_cache():
+    assert google_signin.CERTS_MIN_TTL_SECONDS == 60
+    assert google_signin.CERTS_MAX_TTL_SECONDS == 24 * 3600
+    assert google_signin.CERTS_FAILURE_TTL_SECONDS == 5
+
+
+_FAILURES = {
+    'sem rede': {'error': TransportError('sem rede')},
+    'erro 500': {'status': 500},
+    'corpo que não é JSON': {'data': b'<html>erro</html>'},
+    'JSON que não é objeto': {'data': b'["a"]'},
+    'objeto vazio': {'data': b'{}'},
+}
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize('caso', list(_FAILURES))
+def test_falha_ao_buscar_certificados_da_resposta_neutra_e_segura_a_rede(keys, certs, caso):
+    for attr, value in _FAILURES[caso].items():
+        setattr(certs.google, attr, value)
+    resp = _google(APIClient(), make_credential(keys))
+    assert resp.status_code == 400
+    assert resp.json() == NEUTRAL
+    _assert_no_session(resp)
+    assert certs.google.calls == 1
+
+    # Por alguns segundos a falha fica guardada: nada de nova ida à rede.
+    certs.clock.now += google_signin.CERTS_FAILURE_TTL_SECONDS - 1
+    with pytest.raises(google_signin.GoogleTokenError):
+        google_signin.verify_credential(make_credential(keys))
+    assert certs.google.calls == 1
+
+    # Passado o prazo, tenta de novo; o Google voltou, então entra.
+    certs.google.error, certs.google.status, certs.google.data = None, 200, None
+    certs.clock.now += 2
+    assert google_signin.verify_credential(make_credential(keys)).sub == SUB
+    assert certs.google.calls == 2
+
+
+def test_buscas_ao_mesmo_tempo_vao_a_rede_uma_vez(keys, certs):
+    """O cache é seguro entre threads: quem chega durante a busca espera por
+    ela em vez de abrir outra."""
+    certs.google.delay = 0.05
+    credential = make_credential(keys)
+    barrier = threading.Barrier(8)
+    errors: list[BaseException] = []
+
+    def worker():
+        barrier.wait()
+        try:
+            google_signin.verify_credential(credential)
+        except BaseException as exc:  # noqa: BLE001
+            errors.append(exc)
+
+    threads = [threading.Thread(target=worker) for _ in range(8)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join(timeout=10)
+    assert errors == []
+    assert certs.google.calls == 1
+
+
+def test_so_a_url_dos_certificados_vai_para_o_cache(certs):
+    transport = google_signin._REQUEST
+    transport('https://exemplo.test/outra-coisa', method='GET')
+    transport('https://exemplo.test/outra-coisa', method='GET')
+    assert certs.google.calls == 2
+
+
+def test_transporte_de_producao_usa_o_cache():
+    assert isinstance(google_signin._REQUEST, google_signin._CertsCache)
 
 
 def test_verificacao_usa_o_client_id_como_audience(settings, keys):
@@ -580,7 +827,10 @@ def test_ligacao_bloqueada_pelo_axes_nao_liga_nem_com_a_senha_certa(
     for _ in range(2):
         _link(client, token, password='SenhaErrada!2026')
     resp = _link(client, token)
-    assert resp.status_code != 200
+    # Revisão de segurança, G-10: com a conta bloqueada, a senha certa não
+    # pode ouvir "Senha incorreta." (que mente e convida a tentar de novo).
+    assert resp.status_code == 429
+    assert resp.json() == {'detail': 'Muitas tentativas. Tente de novo mais tarde.'}
     _assert_no_session(resp)
     reader_user.refresh_from_db()
     assert reader_user.google_sub is None
@@ -710,6 +960,56 @@ def test_conta_desativada_na_ligacao_parece_senha_errada(keys, reader_user):
     assert resp.json() == {'detail': 'Senha incorreta.'}
     reader_user.refresh_from_db()
     assert reader_user.google_sub is None
+
+
+# ── Redefinir a senha desliga o Google (revisão de segurança, G-04) ─────────
+
+RESET_CONFIRM_URL = '/api/v1/auth/password-reset/confirm/'
+
+
+@pytest.mark.django_db
+def test_redefinir_a_senha_desliga_o_google(keys, linked_reader):
+    """Quem redefine a senha pelo e-mail retoma a conta. Se o Google ligado
+    fosse de outra pessoa (quem tomou a conta e ligou o próprio Google),
+    ele continuaria entrando depois do reset. Por isso o reset desliga o
+    Google: para voltar a entrar com ele, é preciso ligar de novo, com a
+    senha nova."""
+    from apps.users.models import PasswordResetToken
+
+    credential = make_credential(keys, email=READER_EMAIL)
+    assert _google(APIClient(), credential).status_code == 200
+
+    reset = PasswordResetToken.objects.create(user=linked_reader)
+    resp = APIClient().post(
+        RESET_CONFIRM_URL,
+        data={'token': str(reset.token), 'new_password': 'OutraSenhaForte!2027'},
+        format='json',
+    )
+    assert resp.status_code == 200, resp.content
+    linked_reader.refresh_from_db()
+    assert linked_reader.google_sub is None
+    assert linked_reader.check_password('OutraSenhaForte!2027')
+
+    again = _google(APIClient(), credential)
+    assert again.status_code == 409
+    assert again.json()['code'] == 'link_required'
+    _assert_no_session(again)
+
+
+@pytest.mark.django_db
+def test_redefinir_a_senha_sem_google_nao_muda_nada_alem_da_senha(reader_user):
+    from apps.users.models import PasswordResetToken
+
+    reset = PasswordResetToken.objects.create(user=reader_user)
+    resp = APIClient().post(
+        RESET_CONFIRM_URL,
+        data={'token': str(reset.token), 'new_password': 'OutraSenhaForte!2027'},
+        format='json',
+    )
+    assert resp.status_code == 200, resp.content
+    reader_user.refresh_from_db()
+    assert reader_user.google_sub is None
+    assert reader_user.check_password('OutraSenhaForte!2027')
 
 
 @pytest.mark.django_db

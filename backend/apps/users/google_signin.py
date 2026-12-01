@@ -5,9 +5,12 @@ O botão oficial do Google (Google Identity Services) devolve ao navegador
 um ID token (JWT RS256 assinado pelo Google). O navegador o manda para
 `POST /api/v1/auth/google/`, e este módulo:
 
-1. confere o token com `google-auth` (assinatura pelos certificados públicos
-   do Google, `aud` = nosso Client ID, `iss` do Google, `exp`/`iat`) e exige
-   `email_verified` verdadeiro;
+1. recusa, sem ir à rede, o que não tem a forma de um JWT do Google (três
+   partes base64url, cabeçalho JSON com `alg` RS256 e `kid`); depois confere
+   o token com `google-auth` (assinatura pelos certificados públicos do
+   Google, guardados em cache pelo `max-age` da resposta; `aud` = nosso
+   Client ID, `iss` do Google, `exp`/`iat`) e exige `email_verified`
+   verdadeiro;
 2. acha a conta pelo `sub` (Google já ligado) ou pelo e-mail, sem diferenciar
    maiúsculas;
 3. cria a conta de leitor quando não há nenhuma, ou emite o `link_token`
@@ -23,9 +26,14 @@ e-mail.
 """
 from __future__ import annotations
 
+import base64
+import binascii
+import json
 import logging
 import re
 import secrets
+import threading
+import time
 from dataclasses import dataclass
 
 import urllib3
@@ -57,22 +65,153 @@ LINK_REQUIRED_CODE = 'link_required'
 BANNED_DETAIL = 'Conta suspensa.'
 WRONG_PASSWORD_DETAIL = 'Senha incorreta.'
 MISSING_PASSWORD_DETAIL = 'Digite a sua senha.'
+# Ligação com a conta bloqueada pelo django-axes (429). Não diz por quanto
+# tempo nem confirma que a senha estava certa.
+LOCKED_OUT_DETAIL = 'Muitas tentativas. Tente de novo mais tarde.'
 
 # ── Verificação do ID token ──────────────────────────────────────────────────
 
 # Um token do GIS tem ~1 a 2 KB. Acima disto nem tenta decodificar.
 MAX_CREDENTIAL_LENGTH = 4096
 
-# O certificado do Google é buscado a cada verificação. Sem tempo-limite, o
-# urllib3 esperaria indefinidamente e prenderia um worker do gunicorn.
+# Sem tempo-limite, o urllib3 esperaria indefinidamente e prenderia um
+# worker do gunicorn.
 _HTTP = urllib3.PoolManager(
     timeout=urllib3.Timeout(connect=3.0, read=5.0),
     retries=False,
 )
-_REQUEST = google_urllib3.Request(_HTTP)
 
 # Folga para relógio fora de hora entre o servidor e o Google.
 CLOCK_SKEW_SECONDS = 10
+
+# ── Cache dos certificados do Google (revisão de segurança do PR #79, G-03) ──
+# A `google-auth` busca os certificados a CADA verificação, antes de olhar o
+# token. Sem cache, cada POST (até lixo) prendia um worker por até 8 s, e o
+# limite de tentativas se contorna trocando o X-Forwarded-For. O Google manda
+# `Cache-Control: max-age` (umas 6 horas) e publica a chave nova antes de
+# usá-la, então guardar pelo `max-age` é o que ele mesmo recomenda.
+CERTS_URL = id_token._GOOGLE_OAUTH2_CERTS_URL
+CERTS_DEFAULT_TTL_SECONDS = 300  # resposta sem `max-age` legível
+CERTS_MIN_TTL_SECONDS = 60  # `max-age=0` não pode virar uma busca por token
+CERTS_MAX_TTL_SECONDS = 24 * 3600
+CERTS_FAILURE_TTL_SECONDS = 5  # falha guardada: no máximo uma busca a cada 5 s
+_MAX_AGE_RE = re.compile(r'(?:^|,)\s*max-age\s*=\s*(\d+)\s*(?:,|$)', re.IGNORECASE)
+
+
+class _CachedResponse:
+    """O que `google.oauth2.id_token._fetch_certs` lê de uma resposta."""
+
+    def __init__(self, data: bytes):
+        self.status = 200
+        self.headers: dict[str, str] = {}
+        self.data = data
+
+
+def _certs_ttl(headers) -> int:
+    value = None
+    if headers is not None:
+        try:
+            value = headers.get('Cache-Control') or headers.get('cache-control')
+        except AttributeError:
+            value = None
+    match = _MAX_AGE_RE.search(value) if isinstance(value, str) else None
+    if match is None:
+        return CERTS_DEFAULT_TTL_SECONDS
+    return max(CERTS_MIN_TTL_SECONDS, min(int(match.group(1)), CERTS_MAX_TTL_SECONDS))
+
+
+def _certs_payload_ok(data) -> bool:
+    if not isinstance(data, bytes | bytearray):
+        return False
+    try:
+        parsed = json.loads(data)
+    except (ValueError, RecursionError):
+        return False
+    return isinstance(parsed, dict) and bool(parsed)
+
+
+class _CertsCache:
+    """Transporte da `google-auth` com cache, por processo, só para a URL dos
+    certificados do Google. Qualquer outra URL passa direto.
+
+    - Resposta 200 com um objeto JSON não vazio: guardada pelo `max-age`
+      (entre `CERTS_MIN_TTL_SECONDS` e `CERTS_MAX_TTL_SECONDS`).
+    - Falha de rede, status diferente de 200 ou corpo inválido: a falha fica
+      guardada por `CERTS_FAILURE_TTL_SECONDS` e vira `TransportError`, que
+      `verify_credential` transforma na resposta neutra.
+    - Seguro entre threads: uma busca por vez; quem chega durante a busca
+      espera por ela e usa o resultado, em vez de abrir outra.
+    """
+
+    def __init__(self, inner, *, clock=time.monotonic):
+        self._inner = inner
+        self._clock = clock
+        self._lock = threading.Lock()
+        self._data: bytes | None = None
+        self._expires_at = 0.0
+        self._failed_until = 0.0
+
+    def _cached(self, now: float):
+        if self._data is not None and now < self._expires_at:
+            return _CachedResponse(self._data)
+        if now < self._failed_until:
+            raise google_exceptions.TransportError('certificados do Google indisponíveis (em cache)')
+        return None
+
+    def __call__(self, url, method='GET', body=None, headers=None, timeout=None, **kwargs):
+        if url != CERTS_URL or method != 'GET':
+            return self._inner(
+                url, method=method, body=body, headers=headers, timeout=timeout, **kwargs,
+            )
+        hit = self._cached(self._clock())
+        if hit is not None:
+            return hit
+        with self._lock:
+            # Outra thread pode ter buscado enquanto esta esperava o lock.
+            hit = self._cached(self._clock())
+            if hit is not None:
+                return hit
+            try:
+                response = self._inner(
+                    url, method=method, body=body, headers=headers, timeout=timeout, **kwargs,
+                )
+            except google_exceptions.TransportError:
+                self._failed_until = self._clock() + CERTS_FAILURE_TTL_SECONDS
+                raise
+            data = getattr(response, 'data', None)
+            if getattr(response, 'status', None) != 200 or not _certs_payload_ok(data):
+                self._failed_until = self._clock() + CERTS_FAILURE_TTL_SECONDS
+                raise google_exceptions.TransportError('certificados do Google: resposta inválida')
+            self._data = bytes(data)
+            self._expires_at = self._clock() + _certs_ttl(getattr(response, 'headers', None))
+            self._failed_until = 0.0
+            return _CachedResponse(self._data)
+
+
+_REQUEST = _CertsCache(google_urllib3.Request(_HTTP))
+
+# ── Filtro antes da rede (revisão de segurança do PR #79, G-03) ──────────────
+# O ID token do Google é um JWT RS256 com `kid`. O que não tem essa forma é
+# recusado aqui, sem buscar certificado nenhum. A verificação de verdade
+# continua toda com a `google-auth`; isto só barra o lixo antes.
+_B64URL_SEGMENT = re.compile(r'[A-Za-z0-9_-]+')
+
+
+def _looks_like_google_jwt(credential: str) -> bool:
+    parts = credential.split('.')
+    if len(parts) != 3 or not all(_B64URL_SEGMENT.fullmatch(p) for p in parts):
+        return False
+    segment = parts[0]
+    try:
+        raw = base64.urlsafe_b64decode(segment + '=' * (-len(segment) % 4))
+        header = json.loads(raw)
+    except (ValueError, binascii.Error, RecursionError):
+        # ValueError inclui UnicodeDecodeError e JSONDecodeError.
+        return False
+    if not isinstance(header, dict):
+        return False
+    kid = header.get('kid')
+    return header.get('alg') == 'RS256' and isinstance(kid, str) and bool(kid)
 
 
 class GoogleTokenError(Exception):
@@ -110,6 +249,8 @@ def verify_credential(credential: str) -> GoogleIdentity:
         or len(credential) > MAX_CREDENTIAL_LENGTH
     ):
         raise GoogleTokenError('credential ausente ou de tamanho inválido')
+    if not _looks_like_google_jwt(credential):
+        raise GoogleTokenError('não tem a forma de um JWT RS256 do Google')
 
     try:
         claims = id_token.verify_oauth2_token(
