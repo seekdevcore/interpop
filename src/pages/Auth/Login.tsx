@@ -53,7 +53,13 @@ export function Login() {
   // Aviso deixado por outra tela (ex.: /perfil depois de trocar a senha).
   const notice = (location.state as { notice?: string } | null)?.notice;
 
-  const [form, setForm] = useState({ email: '', password: '' });
+  // `remember`: "Lembrar de mim", desmarcado por padrão (plano D2). Fica
+  // como estava quando a segunda etapa volta para a senha.
+  const [form, setForm] = useState({
+    email: '',
+    password: '',
+    remember: false,
+  });
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   // idle → busy (entrando) → done (✓ no botão) → início. Com desafio de
@@ -72,7 +78,7 @@ export function Login() {
   });
 
   const set =
-    (field: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) =>
+    (field: 'email' | 'password') => (e: React.ChangeEvent<HTMLInputElement>) =>
       setForm((f) => ({ ...f, [field]: e.target.value }));
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -80,7 +86,7 @@ export function Login() {
     setError('');
     setPhase('busy');
     try {
-      const challenge = await login(form.email, form.password);
+      const challenge = await login(form.email, form.password, form.remember);
       if (!challenge) {
         setPhase('done');
         return;
@@ -157,6 +163,9 @@ export function Login() {
 
   return (
     <AuthLayout {...HEADINGS.senha}>
+      {/* Fatia 3b: o botão "Entrar com Google" e o divisor "ou entre com seu
+          e-mail" entram aqui, antes do formulário, e só quando houver
+          VITE_GOOGLE_CLIENT_ID (ADR-048). Até lá, nada ocupa este lugar. */}
       <form onSubmit={handleSubmit} className="auth-form" noValidate>
         {notice && !error && (
           <p className="auth-notice" role="status">
@@ -201,7 +210,19 @@ export function Login() {
           </button>
         </div>
 
-        <div className="auth-form__row auth-form__row--end">
+        <div className="auth-form__row auth-form__row--remember">
+          <label className="auth-checkbox" htmlFor="login-remember">
+            <input
+              id="login-remember"
+              name="remember"
+              type="checkbox"
+              checked={form.remember}
+              onChange={(e) =>
+                setForm((f) => ({ ...f, remember: e.target.checked }))
+              }
+            />
+            <span>Lembrar de mim</span>
+          </label>
           <Link to="/recuperar-senha" className="auth-link">
             Esqueceu a senha?
           </Link>

@@ -76,6 +76,10 @@ class UserAdminSerializer(UserPublicSerializer):
 class LoginSerializer(serializers.Serializer):
     email    = serializers.EmailField()
     password = serializers.CharField(write_only=True)
+    # "Lembrar de mim": ausente vale como desmarcado (sessão do navegador).
+    # Valor que não é booleano dá 400 aqui, antes do `authenticate`, então
+    # não conta tentativa no django-axes.
+    remember = serializers.BooleanField(default=False)
 
     def validate(self, data):
         request = self.context.get('request')

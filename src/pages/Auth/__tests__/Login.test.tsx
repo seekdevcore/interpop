@@ -107,3 +107,135 @@ describe('Login — com movimento', () => {
     ).toBeInTheDocument();
   });
 });
+
+/*
+ * Fatia 3 (réplica animada): ordem do formulário e "Lembrar de mim".
+ *
+ * E-mail, senha, uma linha com "Lembrar de mim" à esquerda e "Esqueceu a
+ * senha?" à direita, e o Entrar. A caixa é um checkbox de verdade, com
+ * rótulo, desmarcada por padrão, e o valor vai no corpo do login. O botão
+ * do Google e o divisor "ou entre com seu e-mail" são da Fatia 3b: hoje
+ * nada aparece no lugar deles.
+ */
+describe('Login — ordem e "Lembrar de mim"', () => {
+  beforeEach(() => {
+    login.mockReset();
+    login.mockResolvedValue(null);
+  });
+
+  function renderForm() {
+    const user = userEvent.setup();
+    const utils = render(
+      <MemoryRouter initialEntries={['/login']}>
+        <Login />
+      </MemoryRouter>,
+    );
+    return { user, ...utils };
+  }
+
+  const remember = () =>
+    screen.getByRole('checkbox', { name: 'Lembrar de mim' });
+
+  it('"Lembrar de mim" é um checkbox com rótulo, desmarcado por padrão', () => {
+    renderForm();
+    const box = remember();
+    expect(box).toBeInstanceOf(HTMLInputElement);
+    expect(box).toHaveAttribute('type', 'checkbox');
+    expect(box).toHaveAttribute('name', 'remember');
+    expect(box).not.toBeChecked();
+    // O rótulo inteiro marca a caixa (alvo maior que o quadradinho).
+    expect(box.closest('label')).toHaveTextContent('Lembrar de mim');
+  });
+
+  it('a linha tem "Lembrar de mim" e depois "Esqueceu a senha?"', () => {
+    renderForm();
+    const box = remember();
+    const forgot = screen.getByRole('link', { name: 'Esqueceu a senha?' });
+    const row = box.closest('.auth-form__row');
+    expect(row).not.toBeNull();
+    expect(row).toContainElement(forgot);
+    expect(
+      box.compareDocumentPosition(forgot) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it('Tab: e-mail → senha → mostrar → lembrar → esqueceu → Entrar', async () => {
+    const { user } = renderForm();
+    const expected = [
+      screen.getByLabelText('E-mail'),
+      screen.getByLabelText('Senha'),
+      screen.getByRole('button', { name: 'Mostrar senha' }),
+      remember(),
+      screen.getByRole('link', { name: 'Esqueceu a senha?' }),
+      screen.getByRole('button', { name: 'Entrar' }),
+    ];
+    for (const el of expected) {
+      await user.tab();
+      expect(el).toHaveFocus();
+    }
+  });
+
+  it('e-mail e senha mantêm o autocomplete', () => {
+    renderForm();
+    expect(screen.getByLabelText('E-mail')).toHaveAttribute(
+      'autocomplete',
+      'email',
+    );
+    expect(screen.getByLabelText('Senha')).toHaveAttribute(
+      'autocomplete',
+      'current-password',
+    );
+  });
+
+  it('desmarcado, manda remember=false', async () => {
+    const { user } = renderForm();
+    await user.type(screen.getByLabelText('E-mail'), 'ana@exemplo.com');
+    await user.type(screen.getByLabelText('Senha'), 'Interpop#2026');
+    await user.click(screen.getByRole('button', { name: 'Entrar' }));
+    await waitFor(() =>
+      expect(login).toHaveBeenCalledWith(
+        'ana@exemplo.com',
+        'Interpop#2026',
+        false,
+      ),
+    );
+  });
+
+  it('marcado (clicando no texto), manda remember=true', async () => {
+    const { user } = renderForm();
+    await user.type(screen.getByLabelText('E-mail'), 'ana@exemplo.com');
+    await user.type(screen.getByLabelText('Senha'), 'Interpop#2026');
+    await user.click(screen.getByText('Lembrar de mim'));
+    expect(remember()).toBeChecked();
+    await user.click(screen.getByRole('button', { name: 'Entrar' }));
+    await waitFor(() =>
+      expect(login).toHaveBeenCalledWith(
+        'ana@exemplo.com',
+        'Interpop#2026',
+        true,
+      ),
+    );
+  });
+
+  it('a barra de espaço marca a caixa (teclado)', async () => {
+    const { user } = renderForm();
+    remember().focus();
+    await user.keyboard(' ');
+    expect(remember()).toBeChecked();
+  });
+
+  it('sem Google e sem divisor por enquanto (Fatia 3b), sem espaço vazio', () => {
+    const { container } = renderForm();
+    expect(
+      screen.queryByRole('button', { name: /google/i }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(/ou entre com seu e-mail/i),
+    ).not.toBeInTheDocument();
+    expect(container.querySelector('.auth-divider')).toBeNull();
+    // O formulário é o primeiro elemento dentro da moldura.
+    expect(container.firstElementChild?.firstElementChild?.tagName).toBe(
+      'FORM',
+    );
+  });
+});
