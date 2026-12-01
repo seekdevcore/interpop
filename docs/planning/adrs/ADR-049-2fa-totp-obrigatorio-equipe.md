@@ -198,7 +198,7 @@ Com as duas respostas, o status muda para "Aceita" e a implementação começa p
 
 **O que a Fatia 3b já deixou pronto para a Fatia C (01/12):**
 
-- **A porta única existe:** `services.start_session(request, user, *, remember, status_code=200)`. Login por senha, cadastro, `POST /auth/google/` e `POST /auth/google/link/` chamam só ela, e um teste (`apps/users/tests/test_start_session.py`) falha se outra view chamar `issue_tokens_for_user`. A Fatia A troca o corpo dessa função (ou a renomeia para `start_session_or_challenge`) e as quatro portas passam pelo desafio de uma vez.
+- **A porta única existe:** `services.start_session(request, user, *, remember, status_code=200)`. Login por senha, cadastro, `POST /auth/google/` e `POST /auth/google/link/` chamam só ela, e um teste (`apps/users/tests/test_start_session.py`) varre o backend inteiro e falha se algum arquivo fora de `services.py`, de `conftest.py` e das pastas `tests/` emitir token (`issue_tokens_for_user`, `for_user(`) ou gravar cookie (`_set_auth_cookies`, `set_cookie(`, `set_signed_cookie(`). A Fatia A troca o corpo dessa função (ou a renomeia para `start_session_or_challenge`) e as quatro portas passam pelo desafio de uma vez.
 - **O `remember` já chega à porta:** o Google passa `True` (o botão não tem a caixa), a ligação passa o valor guardado no `link_token`. A Fatia A só precisa guardá-lo no `mfa_token`, como no item 11 do contrato.
 - **O front já trata o desafio vindo do Google:** `mfa_required` e `mfa_setup_required` em `/auth/google/` ou `/auth/google/link/` abrem a mesma etapa do login por senha (vitest `LoginGoogle.test.tsx` e Playwright com o mock do demo, a 1366 e 320 px).
 
@@ -207,6 +207,20 @@ Com as duas respostas, o status muda para "Aceita" e a implementação começa p
 1. Testes pytest: equipe com 2FA entrando pelo Google recebe `mfa_required` e nenhum cookie; o mesmo na ligação; equipe sem 2FA recebe `mfa_setup_required`; leitor criado pelo Google entra direto; o `remember=True` do Google sai no `mfa_token`.
 2. **Ordem da ligação:** hoje `/auth/google/link/` grava o `google_sub` depois da senha e antes de abrir a sessão. Com 2FA, a conta fica ligada antes do segundo fator. Isso não abre sessão (toda entrada pelo Google passa pelo desafio), e quem tem a senha já consegue chegar ao mesmo desafio pelo login por senha. Recomendação: manter. A alternativa, levar o `sub` no `mfa_token` e ligar só depois do código, custa mais e não fecha nenhum caminho novo. Decidir na Fatia A.
 3. **Conta sem senha:** quem foi criado pelo Google não tem senha utilizável. Se essa conta for promovida a editor, `setup/` pela sessão, `recovery/regenerate/` e `disable/` pedem `current_password` e ela não tem como responder. O cadastro forçado no login usa o `mfa_token` e funciona. Para o resto, escolher na Fatia A: exigir que a pessoa crie uma senha por "Esqueceu a senha?" antes, ou aceitar uma nova entrada pelo Google no lugar da senha.
+
+**Para a Fatia A, da revisão de segurança do PR #79 (G-13, 01/12):** a porta única cobre quem abre sessão, mas há duas entradas que não passam por ela.
+
+1. **A renovação.** `services.rotate_refresh_token` (`POST /auth/refresh/`) emite um par novo de tokens fora de `start_session`. Ela lê o `user_id` do refresh, carrega a conta e emite, sem conferir `is_banned` nem `is_active`. Consequências:
+   - uma conta banida ou desativada continua renovando a sessão que já tinha, até o refresh vencer;
+   - quando a Fatia A entrar, as sessões da equipe abertas antes do 2FA continuam se renovando por até 30 dias (o "Lembrar de mim" e o Google dão 30 dias), sem nunca passar pelo segundo fator.
+2. **O login do `/django-admin/`.** É outra porta, com a sessão do Django e não com o JWT. O `OTPAdminSite` (item da Fatia A) fecha essa.
+
+**Saídas para o item 1, a escolher na Fatia A:**
+
+- invalidar no lançamento os refresh tokens da equipe (pôr na blacklist todos os `OutstandingToken` de quem é dev, admin ou editor). Toda a equipe entra de novo, já com o 2FA;
+- ou exigir no refresh uma claim de 2FA (por exemplo `mfa: true`, gravada por `start_session_or_challenge` depois do código): um refresh de conta da equipe sem a claim é recusado.
+
+Nos dois casos, a renovação passa a conferir `is_banned` e `is_active` antes de emitir, e ganha teste.
 
 ## Consequências
 

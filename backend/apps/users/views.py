@@ -212,6 +212,14 @@ class GoogleLinkView(_GoogleBaseView):
         authenticated = authenticate(
             request=request, email=user.email, password=password,
         )
+        if authenticated is None and getattr(request, 'axes_locked_out', False):
+            # Conta bloqueada pelo django-axes: o `authenticate` devolve None
+            # até com a senha certa. "Senha incorreta." mentiria e convidaria
+            # a tentar de novo (revisão de segurança do PR #79, G-10).
+            return Response(
+                {'detail': google_signin.LOCKED_OUT_DETAIL},
+                status=status.HTTP_429_TOO_MANY_REQUESTS,
+            )
         if authenticated is None or authenticated.pk != user.pk:
             return _bad_request(google_signin.WRONG_PASSWORD_DETAIL)
         if authenticated.is_banned:

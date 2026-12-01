@@ -343,7 +343,11 @@ function PrivacyBody() {
           botão. O Google confirma quem você é e nos envia os dados da tabela
           acima. O script do botão é carregado apenas nas páginas Entrar e Criar
           conta, direto do Google, que trata esse acesso pela própria política
-          de privacidade;
+          de privacidade. É uma transferência internacional: o Google trata
+          esses dados em servidores fora do Brasil, como nos EUA. Ela acontece
+          porque é necessária para o login que você pediu (Art. 33, IX,
+          combinado com o Art. 7º, V, da LGPD). Se você não quiser, entre com
+          e-mail e senha;
         </li>
         <li>
           <strong>Provedor de hospedagem</strong> — armazena os dados em
@@ -436,6 +440,14 @@ function PrivacyBody() {
         </li>
         <li>
           <strong>Revogação do consentimento</strong> a qualquer momento;
+        </li>
+        <li>
+          <strong>Desligar o Google</strong> da sua conta, se você entra com
+          ele. Enquanto não houver essa opção no seu perfil, peça à redação pelo
+          e-mail <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a> (veja a
+          seção 9). Redefinir a senha pelo "Esqueceu a senha?" também desliga o
+          Google: depois disso você entra com e-mail e a senha nova, e pode
+          ligar o Google de novo quando quiser;
         </li>
         <li>
           <strong>Petição perante a ANPD</strong> (Autoridade Nacional de

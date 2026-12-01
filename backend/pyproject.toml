@@ -12,7 +12,7 @@ dependencies = [
     "django-filter==24.3",
     "djangorestframework==3.17.1",
     "djangorestframework-simplejwt==5.5.1",
-    "google-auth==2.63.1",
+    "google-auth[urllib3]==2.63.1",
     "gunicorn==23.0.0",
     "pillow==12.2.0",
     "psycopg2-binary==2.9.12",
@@ -20,7 +20,7 @@ dependencies = [
     "python-json-logger>=4.1.0",
     "python-slugify==8.0.4",
     "sentry-sdk>=2.60.0",
-    "urllib3==2.7.0",
+    "urllib3==2.8.0",
     "whitenoise==6.12.0",
 ]
 

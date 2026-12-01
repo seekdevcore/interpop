@@ -89,6 +89,36 @@ def test_before_send_keeps_real_events_with_scrub():
     assert out['request']['data']['email']    == '[Filtered]'
 
 
+def test_before_send_filters_google_link_and_2fa_tokens():
+    """Revisão de segurança do PR #79, G-07: o id token do Google
+    (`credential`), o `link_token` da ligação e o `mfa_token` da segunda
+    etapa (ADR-049) dão acesso à conta enquanto valem. Não vão ao Sentry."""
+    event = {
+        'request': {
+            'url':  'https://interpop.cc/api/v1/auth/google/link/',
+            'data': {
+                'credential': 'eyJhbGciOiJSUzI1NiJ9.corpo.assinatura',
+                'link_token': 'eyJzdWIiOiIxIn0:1tXyZ:assinatura',
+                'mfa_token':  'mfa-desafio-123',
+                'remember':   True,
+            },
+        },
+        'extra': {'Credential': 'x', 'nested': {'LINK_TOKEN': 'y', 'Mfa_Token': 'z'}},
+    }
+    out  = _before_send(event, {})
+    data = out['request']['data']
+    assert data['credential'] == '[Filtered]'
+    assert data['link_token'] == '[Filtered]'
+    assert data['mfa_token']  == '[Filtered]'
+    assert data['remember'] is True
+    assert out['extra']['Credential'] == '[Filtered]'
+    assert out['extra']['nested']['LINK_TOKEN'] == '[Filtered]'
+    assert out['extra']['nested']['Mfa_Token'] == '[Filtered]'
+    flat = repr(out)
+    for secret in ('eyJhbGci', 'eyJzdWIi', 'mfa-desafio-123'):
+        assert secret not in flat
+
+
 # ── init_sentry: idempotência sem DSN ────────────────────────────────────────
 
 def test_init_sentry_noop_without_dsn(monkeypatch):
