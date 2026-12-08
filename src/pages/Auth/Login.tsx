@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { GoogleLinkForm } from '@/components/auth/GoogleLinkForm';
+import { GoogleSignIn } from '@/components/auth/GoogleSignIn';
 import { AuthLayout } from '@/components/layout/AuthLayout';
 import { MfaActivation } from '@/components/mfa/MfaActivation';
 import { MfaLoginCode } from '@/components/mfa/MfaLoginCode';
@@ -7,7 +9,13 @@ import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { useAuth } from '@/contexts/AuthContext';
 import type { FeedbackPhase } from '@/motion/feedback';
-import type { ApiUser } from '@/services/authService';
+import {
+  authService,
+  isGoogleLinkRequired,
+  isMfaChallenge,
+  type ApiUser,
+  type MfaChallenge,
+} from '@/services/authService';
 import { extractApiError } from '@/utils/extractApiError';
 import './Auth.css';
 
@@ -18,11 +26,54 @@ import './Auth.css';
  * (código do app ou de recuperação) ou `mfa_setup_required` (cargo que
  * exige 2FA e ainda não ativou: o cadastro acontece aqui, com o
  * `mfa_token`). Sem isso o login entra direto, como antes do 2FA.
+ *
+ * Entrar com Google (ADR-048, Fatia 3b) usa as mesmas etapas: o desafio de
+ * 2FA vindo do Google cai no mesmo código ou cadastro. A etapa `ligar` pede
+ * a senha da conta que já tem o e-mail do Google, uma vez só.
  */
 type Stage =
   | { kind: 'senha' }
   | { kind: 'codigo'; token: string }
-  | { kind: 'cadastro'; token: string };
+  | { kind: 'cadastro'; token: string }
+  | { kind: 'ligar'; email: string; linkToken: string };
+
+/** O que Criar conta manda para cá quando o Google precisa de uma etapa. */
+interface LoginLocationState {
+  notice?: unknown;
+  googleLink?: { email?: unknown; link_token?: unknown };
+  mfaChallenge?: unknown;
+}
+
+const GOOGLE_OFF =
+  'Entrar com o Google não está disponível agora. Entre com seu e-mail.';
+const GOOGLE_FAILED = 'Não foi possível entrar com o Google. Tente de novo.';
+
+function stageOf(challenge: MfaChallenge): Stage {
+  return 'mfa_setup_required' in challenge
+    ? { kind: 'cadastro', token: challenge.mfa_token }
+    : { kind: 'codigo', token: challenge.mfa_token };
+}
+
+/** Etapa inicial: a tela de Criar conta pode mandar a ligação ou o 2FA. */
+function initialStage(state: LoginLocationState | null): Stage {
+  const link = state?.googleLink;
+  if (
+    link &&
+    typeof link.email === 'string' &&
+    typeof link.link_token === 'string'
+  ) {
+    return { kind: 'ligar', email: link.email, linkToken: link.link_token };
+  }
+  const challenge = state?.mfaChallenge;
+  if (
+    challenge &&
+    typeof challenge === 'object' &&
+    isMfaChallenge(challenge as MfaChallenge)
+  ) {
+    return stageOf(challenge as MfaChallenge);
+  }
+  return { kind: 'senha' };
+}
 
 const HEADINGS = {
   senha: {
@@ -44,14 +95,23 @@ const HEADINGS = {
     subheading:
       'O seu cargo exige, além da senha, um código do app autenticador. Leva um minuto.',
   },
+  ligar: {
+    heading: 'Digite sua senha para ligar ao Google',
+  },
 };
+
+function linkSubheading(email: string) {
+  return `Já existe uma conta Interpop com ${email}. Digite a senha dela uma vez; depois, é só continuar com o Google.`;
+}
 
 export function Login() {
   const navigate = useNavigate();
   const location = useLocation();
   const { login, completeLogin, refreshUser } = useAuth();
+  const locationState = location.state as LoginLocationState | null;
   // Aviso deixado por outra tela (ex.: /perfil depois de trocar a senha).
-  const notice = (location.state as { notice?: string } | null)?.notice;
+  const notice =
+    typeof locationState?.notice === 'string' ? locationState.notice : '';
 
   // `remember`: "Lembrar de mim", desmarcado por padrão (plano D2). Fica
   // como estava quando a segunda etapa volta para a senha.
@@ -66,8 +126,21 @@ export function Login() {
   // 2FA, volta a idle e a tela troca para a segunda etapa.
   const [phase, setPhase] = useState<FeedbackPhase>('idle');
   const loading = phase !== 'idle';
-  const [stage, setStage] = useState<Stage>({ kind: 'senha' });
+  const [stage, setStage] = useState<Stage>(() => initialStage(locationState));
   const [recovery, setRecovery] = useState(false);
+  // Uma credencial do Google por vez: o botão pode responder de novo
+  // enquanto a primeira ainda está no servidor.
+  const googleBusy = useRef(false);
+
+  // A ligação e o 2FA vindos de Criar conta valem uma vez: o state sai do
+  // histórico para o voltar do navegador não reabrir a etapa.
+  useEffect(() => {
+    if (locationState?.googleLink || locationState?.mfaChallenge) {
+      navigate(location.pathname, { replace: true, state: null });
+    }
+    // Só na montagem.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Ao voltar da segunda etapa o campo da senha só existe depois do render.
   const focusPassword = useRef(false);
@@ -92,19 +165,48 @@ export function Login() {
         return;
       }
       setPhase('idle');
-      // A senha já cumpriu o papel; o token do desafio vale 5 minutos.
-      setForm((f) => ({ ...f, password: '' }));
-      setRecovery(false);
-      setStage(
-        'mfa_setup_required' in challenge
-          ? { kind: 'cadastro', token: challenge.mfa_token }
-          : { kind: 'codigo', token: challenge.mfa_token },
-      );
+      openChallenge(challenge);
     } catch (err: unknown) {
       setError(extractApiError(err, 'Erro inesperado.'));
       setPhase('idle');
     }
   };
+
+  /** Segunda etapa, venha da senha, do Google ou da ligação. */
+  function openChallenge(challenge: MfaChallenge) {
+    // A senha já cumpriu o papel; o token do desafio vale 5 minutos.
+    setForm((f) => ({ ...f, password: '' }));
+    setRecovery(false);
+    setStage(stageOf(challenge));
+  }
+
+  async function handleGoogle(credential: string) {
+    if (googleBusy.current) return;
+    googleBusy.current = true;
+    setError('');
+    try {
+      const { data } = await authService.googleLogin(credential);
+      if (isGoogleLinkRequired(data)) {
+        setStage({
+          kind: 'ligar',
+          email: data.email,
+          linkToken: data.link_token,
+        });
+      } else if (isMfaChallenge(data)) {
+        openChallenge(data);
+      } else {
+        finish(data);
+      }
+    } catch (err: unknown) {
+      const status = (err as { response?: { status?: number } })?.response
+        ?.status;
+      setError(
+        status === 404 ? GOOGLE_OFF : extractApiError(err, GOOGLE_FAILED),
+      );
+    } finally {
+      googleBusy.current = false;
+    }
+  }
 
   /** Recomeça pela senha, com o e-mail preenchido (e um aviso, se houver). */
   function backToPassword(message = '') {
@@ -118,6 +220,26 @@ export function Login() {
   function finish(user: ApiUser) {
     completeLogin(user);
     navigate('/');
+  }
+
+  if (stage.kind === 'ligar') {
+    return (
+      <AuthLayout
+        heading={HEADINGS.ligar.heading}
+        subheading={linkSubheading(stage.email)}
+      >
+        <GoogleLinkForm
+          email={stage.email}
+          linkToken={stage.linkToken}
+          onSuccess={(data) => {
+            if (isMfaChallenge(data)) openChallenge(data);
+            else finish(data);
+          }}
+          onExpired={(message) => backToPassword(message)}
+          onCancel={() => backToPassword()}
+        />
+      </AuthLayout>
+    );
   }
 
   if (stage.kind === 'codigo') {
@@ -163,9 +285,8 @@ export function Login() {
 
   return (
     <AuthLayout {...HEADINGS.senha}>
-      {/* Fatia 3b: o botão "Entrar com Google" e o divisor "ou entre com seu
-          e-mail" entram aqui, antes do formulário, e só quando houver
-          VITE_GOOGLE_CLIENT_ID (ADR-048). Até lá, nada ocupa este lugar. */}
+      {/* Fatia 3b (ADR-048): sem VITE_GOOGLE_CLIENT_ID, nada aparece aqui. */}
+      <GoogleSignIn onCredential={handleGoogle} />
       <form onSubmit={handleSubmit} className="auth-form" noValidate>
         {notice && !error && (
           <p className="auth-notice" role="status">

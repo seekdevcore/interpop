@@ -1,0 +1,77 @@
+/* "Continuar com o Google" (Fatia 3b, ADR-048): botão, aviso, divisor. */
+
+.google-signin {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  margin-bottom: var(--sp-5);
+}
+
+/* Altura do botão "large" do Google (40 px) com folga para o anel de foco
+   dele. Fixa desde o primeiro quadro: o script chega depois sem empurrar o
+   formulário. O botão do Google tem no máximo 400 px; o espaço segue a
+   largura da coluna e nunca passa dela (sem rolagem lateral em 320 px). */
+.google-signin__slot {
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+}
+
+.google-signin__button {
+  display: flex;
+  justify-content: center;
+  max-width: 100%;
+}
+
+.google-signin__fallback {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--clr-muted);
+  text-align: center;
+}
+
+/* O aviso dos Termos: os links ficam sublinhados, porque dentro de um texto
+   a cor sozinha não basta para mostrar que são links (WCAG 1.4.1). */
+.auth-legal {
+  margin: 0;
+  font-size: var(--text-xs);
+  line-height: 1.5;
+  color: var(--clr-muted);
+  text-align: center;
+}
+
+/* Cada linha é um bloco: a quebra fica entre as duas, com a fonte de reserva
+   ou com a Inter. Sem isso, a 375 e 390 px a chegada da Inter levava "e a"
+   para a linha de baixo e o texto mexia (até 0,041 de CLS, meta 0,05).
+   As duas cabem em 272 px, a coluna a 320 px (cerca de 245 px cada). */
+.auth-legal__line {
+  display: inline-block;
+}
+
+.auth-legal .auth-link {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* Divisor "ou entre com seu e-mail": linha, texto, linha. */
+.auth-divider {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  margin: var(--sp-2) 0 0;
+  font-size: var(--text-sm);
+  color: var(--clr-muted);
+}
+
+.auth-divider::before,
+.auth-divider::after {
+  content: '';
+  flex: 1;
+  border-top: 1px solid var(--clr-border);
+}
+
+.auth-divider span {
+  flex: none;
+}
