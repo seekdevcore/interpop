@@ -64,7 +64,7 @@ Dois fatos do sistema atual pesam na decisão:
 
 ## Implementação (Fatia 3b, 01/12/2026)
 
-Branch `feat/entrar-com-google`, report `docs/tests/reports/2026-12-01_07-22-35.md`. O PR fica aberto, sem merge, até o teste com o Client ID real e a decisão do G-14 (ver "Decisão pendente" abaixo). A revisão de segurança independente foi feita em 01/12, e as correções estão em "Correções da revisão de segurança".
+Branch `feat/entrar-com-google`, report `docs/tests/reports/2026-12-01_07-22-35.md`, PR #79. A revisão de segurança independente foi feita em 01/12, e as correções estão em "Correções da revisão de segurança". Em 08/12 Gabriel testou com o Client ID real no ambiente local (`http://localhost:5173`): a entrada pelo Google funcionou e criou uma conta de leitor com o `google_sub` gravado. O G-14 foi decidido no mesmo dia (ver "Decisão do G-14" abaixo), e o PR entrou na `develop`.
 
 **O que a Decisão não fixava e ficou assim:**
 
@@ -108,16 +108,24 @@ Quem redefine a senha por "Esqueceu a senha?" perde a ligação com o Google. O 
 
 A redefinição de senha não grava auditoria hoje, então o desligamento também não grava. Se ela passar a ser auditada, a linha deve dizer que o Google foi desligado.
 
-## Decisão pendente (Gabriel), antes do merge
+## Decisão do G-14 (Gabriel, 08/12/2026)
 
 **G-14 da revisão de segurança: a equipe entra pelo Google antes de existir o 2FA.** Pelo item 3 da Decisão, dev, admin e editor podem usar o Google. O segundo fator (ADR-049) ainda não existe. Então, para uma conta da equipe, o Google é mais uma porta com um fator só, e a força dele é a da conta Google da pessoa, que o Interpop não controla. A sessão aberta assim vale 30 dias.
 
-Opções:
+As opções eram:
 
-- **(a)** Bloquear a ligação e a entrada pelo Google para contas da equipe até a Fatia A do ADR-049. É uma linha em `google_signin` (recusar quando o `role` não é `user`) mais um teste. Recomendação do coordenador.
+- **(a)** Bloquear a ligação e a entrada pelo Google para contas da equipe até a Fatia A do ADR-049. É uma linha em `google_signin` (recusar quando o `role` não é `user`) mais um teste. Era a recomendação do coordenador.
 - **(b)** Aceitar o risco por escrito, aqui neste ADR, com nome e data.
 
-Nenhuma das duas foi implementada. O PR #79 não entra antes dessa decisão.
+**Escolhida: (b), com prazo.** Gabriel Marques aceitou o risco em 08/12/2026 **enquanto o site não estiver em produção**. Sem produção, não há conta real da equipe exposta: o backend roda só no ambiente local, e o demo (Render) não mostra o botão.
+
+**A aceitação vence no deploy de produção.** Antes de ligar `GOOGLE_OAUTH_CLIENT_ID` no servidor, uma destas três coisas precisa estar feita:
+
+1. a Fatia A do ADR-049 (2FA da equipe) está na `develop`, e o Google passa por ela;
+2. a opção (a) foi implementada;
+3. Gabriel renova a aceitação aqui, com nova data e o motivo.
+
+Esse portão está na lista de bloqueadores de produção (`docs/planning/2026-12-01-endurecimento-pre-producao.md`, "Fora deste plano, mas ligado").
 
 ## Pré-requisito fora do código
 
