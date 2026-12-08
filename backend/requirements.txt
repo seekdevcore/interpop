@@ -20,7 +20,9 @@ celery==5.6.3
 certifi==2026.5.20
     # via sentry-sdk
 cffi==2.0.0
-    # via argon2-cffi-bindings
+    # via
+    #   argon2-cffi-bindings
+    #   cryptography
 click==8.4.1
     # via
     #   celery
@@ -37,6 +39,8 @@ colorama==0.4.6 ; sys_platform == 'win32'
     # via click
 cron-descriptor==1.4.5
     # via django-celery-beat
+cryptography==50.0.2
+    # via google-auth
 django==5.1.4
     # via
     #   django-axes
@@ -63,12 +67,15 @@ djangorestframework==3.17.1
     #   interpop-backend
 djangorestframework-simplejwt==5.5.1
     # via interpop-backend
+google-auth==2.63.1
+    # via interpop-backend
 gunicorn==23.0.0
     # via interpop-backend
 kombu==5.6.2
     # via celery
 packaging==26.2
     # via
+    #   google-auth
     #   gunicorn
     #   kombu
 pillow==12.2.0
@@ -77,6 +84,10 @@ prompt-toolkit==3.0.52
     # via click-repl
 psycopg2-binary==2.9.12
     # via interpop-backend
+pyasn1==0.6.5
+    # via pyasn1-modules
+pyasn1-modules==0.4.2
+    # via google-auth
 pycparser==3.0 ; implementation_name != 'PyPy'
     # via cffi
 pyjwt==2.13.0
@@ -109,8 +120,11 @@ tzdata==2026.2
     #   tzlocal
 tzlocal==5.3.1
     # via celery
-urllib3==2.7.0
-    # via sentry-sdk
+urllib3==2.8.0
+    # via
+    #   google-auth
+    #   interpop-backend
+    #   sentry-sdk
 vine==5.1.0
     # via
     #   amqp

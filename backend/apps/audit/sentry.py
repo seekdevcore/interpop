@@ -25,6 +25,10 @@ _PII_KEYS = frozenset({
     'authorization', 'cookie', 'set-cookie',
     'email', 'cpf', 'phone',
     'sendgrid_api_key', 'secret_key', 'jwt_signing_key',
+    # Entrar com Google e segunda etapa (revisão de segurança do PR #79,
+    # G-07): o id token do Google, o link_token da ligação e o mfa_token
+    # do ADR-049 dão acesso à conta enquanto valem.
+    'credential', 'link_token', 'mfa_token',
 })
 
 

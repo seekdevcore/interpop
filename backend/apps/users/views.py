@@ -1,10 +1,18 @@
+import logging
+
+from django.conf import settings
+from django.contrib.auth import authenticate
+from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db.models import Count, Q
 from rest_framework import generics, status
+from rest_framework.exceptions import NotFound
+from rest_framework.parsers import JSONParser
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
+from . import google_signin
 from .models import User
 from .permissions import IsPublisherOrReadOnly
 from .serializers import (
@@ -19,10 +27,12 @@ from .serializers import (
 )
 from .services import (
     blacklist_all_user_tokens,
-    issue_tokens_for_user,
     logout_user,
     rotate_refresh_token,
+    start_session,
 )
+
+logger = logging.getLogger(__name__)
 
 
 # ── Auth endpoints ────────────────────────────────────────────────────────────
@@ -36,14 +46,9 @@ class LoginView(APIView):
         serializer = LoginSerializer(data=request.data, context={'request': request})
         serializer.is_valid(raise_exception=True)
         user = serializer.validated_data['user']
-        response = Response(
-            UserMeSerializer(user, context={'request': request}).data,
-            status=status.HTTP_200_OK,
+        return start_session(
+            request, user, remember=serializer.validated_data['remember'],
         )
-        issue_tokens_for_user(
-            user, response, remember=serializer.validated_data['remember'],
-        )
-        return response
 
 
 class LogoutView(APIView):
@@ -65,12 +70,167 @@ class RegisterView(generics.CreateAPIView):
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         user = serializer.save()
-        response = Response(
-            UserMeSerializer(user, context={'request': request}).data,
-            status=status.HTTP_201_CREATED,
+        # O cadastro não tem a caixa "Lembrar de mim": sessão de 30 dias.
+        return start_session(
+            request, user, remember=True, status_code=status.HTTP_201_CREATED,
         )
-        issue_tokens_for_user(user, response)
-        return response
+
+
+# ── Entrar com Google (ADR-048, réplica animada Fatia 3b) ────────────────────
+
+def _bad_request(detail: str, **extra) -> Response:
+    # 400, nunca 401: o interceptador do front trata 401 como sessão vencida
+    # e tentaria renovar o token antes de mostrar a mensagem.
+    return Response({**extra, 'detail': detail}, status=status.HTTP_400_BAD_REQUEST)
+
+
+class _GoogleBaseView(APIView):
+    """Base das duas rotas do Google.
+
+    - Só aceitam JSON (`JSONParser`). Um site de terceiros consegue mandar
+      um <form> para cá sem preflight, mas não um corpo JSON: isso fecha o
+      "login CSRF" (o atacante logar o leitor na conta DELE). Formulário e
+      multipart levam 415.
+    - Usam o mesmo limite de tentativas do login por senha (escopo `auth`).
+    - Sem `GOOGLE_OAUTH_CLIENT_ID` no ambiente, a rota responde 404 antes de
+      ler o corpo, gastar o limite ou falar com o Google.
+    """
+
+    permission_classes = [AllowAny]
+    throttle_classes   = [ScopedRateThrottle]
+    throttle_scope     = 'auth'
+    parser_classes     = [JSONParser]
+
+    def initial(self, request, *args, **kwargs):
+        if not settings.GOOGLE_OAUTH_CLIENT_ID:
+            raise NotFound()
+        super().initial(request, *args, **kwargs)
+
+
+class GoogleLoginView(_GoogleBaseView):
+    """POST /auth/google/ {credential}: os três casos do ADR-048.
+
+    - `sub` já ligado a uma conta: entra (200).
+    - Nenhuma conta com o e-mail: cria a de leitor, sem senha, e entra (201).
+    - Conta com o e-mail e sem Google: 409 `link_required` com o
+      `link_token`; o front pede a senha e chama /auth/google/link/.
+
+    Sempre `remember=True` (30 dias): o botão do Google não tem a caixa
+    "Lembrar de mim" (ADR-048, nota da Fatia 3b).
+    """
+
+    def post(self, request):
+        data = request.data
+        credential = data.get('credential') if isinstance(data, dict) else None
+        try:
+            identity = google_signin.verify_credential(credential)
+        except google_signin.GoogleTokenError as exc:
+            logger.info('google: credential recusada (%s)', exc)
+            return _bad_request(google_signin.NEUTRAL_DETAIL)
+
+        try:
+            user = google_signin.find_account(identity.sub, identity.email)
+        except google_signin.AmbiguousAccount:
+            logger.warning('google: duas contas com o mesmo e-mail em caixa diferente')
+            return _bad_request(google_signin.NEUTRAL_DETAIL)
+
+        if user is None:
+            user = google_signin.create_google_account(identity)
+            if user is None:
+                return _bad_request(google_signin.NEUTRAL_DETAIL)
+            google_signin.record_audit(
+                request, user, google_signin.SIGNUP_ACTION, status.HTTP_201_CREATED,
+            )
+            return start_session(
+                request, user, remember=True, status_code=status.HTTP_201_CREATED,
+            )
+
+        # Mesmas regras do login por senha: desativada parece falha comum,
+        # suspensa diz que está suspensa.
+        if not user.is_active:
+            return _bad_request(google_signin.NEUTRAL_DETAIL)
+        if user.is_banned:
+            return _bad_request(google_signin.BANNED_DETAIL)
+
+        if user.google_sub == identity.sub:
+            return start_session(request, user, remember=True)
+        if user.google_sub:
+            # O e-mail é de uma conta ligada a OUTRA conta Google.
+            return _bad_request(google_signin.NEUTRAL_DETAIL)
+
+        return Response(
+            {
+                'code': google_signin.LINK_REQUIRED_CODE,
+                'email': user.email,
+                'link_token': google_signin.make_link_token(
+                    user, identity, remember=True,
+                ),
+            },
+            status=status.HTTP_409_CONFLICT,
+        )
+
+
+class GoogleLinkView(_GoogleBaseView):
+    """POST /auth/google/link/ {link_token, password}: liga e entra.
+
+    O cadastro não confirma o e-mail. Sem a senha, quem criasse uma conta
+    Google com o e-mail de outra pessoa entraria na conta dela. A senha
+    passa pelo `authenticate`, então conta no django-axes como no login.
+    """
+
+    def post(self, request):
+        data = request.data
+        if not isinstance(data, dict):
+            return _bad_request(google_signin.LINK_NEUTRAL_DETAIL)
+        password = data.get('password')
+        if not isinstance(password, str) or not password:
+            return _bad_request(google_signin.MISSING_PASSWORD_DETAIL)
+        try:
+            payload = google_signin.read_link_token(data.get('link_token'))
+        except google_signin.LinkTokenError:
+            return _bad_request(
+                google_signin.LINK_EXPIRED_DETAIL, code=google_signin.LINK_EXPIRED_CODE,
+            )
+
+        # Tudo pode ter mudado nos 10 minutos desde o 409.
+        try:
+            user = User.objects.filter(pk=payload['uid']).first()
+        except (ValueError, DjangoValidationError):
+            user = None
+        if (
+            user is None
+            or user.email.lower() != payload['email']
+            or user.google_sub is not None
+            or google_signin.sub_taken(payload['sub'])
+        ):
+            return _bad_request(google_signin.LINK_NEUTRAL_DETAIL)
+
+        # `email=` e não `username=`: o django-axes lê o usuário da chave
+        # USERNAME_FIELD (`email`) das credenciais do sinal de falha. Com
+        # `username=`, a falha fica gravada sem usuário e só o bloqueio por IP
+        # funciona (é o que acontece hoje no LoginSerializer; ver o PR).
+        authenticated = authenticate(
+            request=request, email=user.email, password=password,
+        )
+        if authenticated is None and getattr(request, 'axes_locked_out', False):
+            # Conta bloqueada pelo django-axes: o `authenticate` devolve None
+            # até com a senha certa. "Senha incorreta." mentiria e convidaria
+            # a tentar de novo (revisão de segurança do PR #79, G-10).
+            return Response(
+                {'detail': google_signin.LOCKED_OUT_DETAIL},
+                status=status.HTTP_429_TOO_MANY_REQUESTS,
+            )
+        if authenticated is None or authenticated.pk != user.pk:
+            return _bad_request(google_signin.WRONG_PASSWORD_DETAIL)
+        if authenticated.is_banned:
+            return _bad_request(google_signin.BANNED_DETAIL)
+
+        if not google_signin.link_google_sub(authenticated, payload['sub']):
+            return _bad_request(google_signin.LINK_NEUTRAL_DETAIL)
+        google_signin.record_audit(
+            request, authenticated, google_signin.LINK_ACTION, status.HTTP_200_OK,
+        )
+        return start_session(request, authenticated, remember=payload['remember'])
 
 
 class TokenRefreshView(APIView):

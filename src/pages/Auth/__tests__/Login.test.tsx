@@ -114,8 +114,9 @@ describe('Login — com movimento', () => {
  * E-mail, senha, uma linha com "Lembrar de mim" à esquerda e "Esqueceu a
  * senha?" à direita, e o Entrar. A caixa é um checkbox de verdade, com
  * rótulo, desmarcada por padrão, e o valor vai no corpo do login. O botão
- * do Google e o divisor "ou entre com seu e-mail" são da Fatia 3b: hoje
- * nada aparece no lugar deles.
+ * do Google e o divisor "ou entre com seu e-mail" (Fatia 3b) só existem
+ * com VITE_GOOGLE_CLIENT_ID; sem a variável, nada aparece no lugar deles.
+ * Os testes com o Google ficam em LoginGoogle.test.tsx.
  */
 describe('Login — ordem e "Lembrar de mim"', () => {
   beforeEach(() => {
@@ -224,7 +225,9 @@ describe('Login — ordem e "Lembrar de mim"', () => {
     expect(remember()).toBeChecked();
   });
 
-  it('sem Google e sem divisor por enquanto (Fatia 3b), sem espaço vazio', () => {
+  it('sem VITE_GOOGLE_CLIENT_ID: sem Google, sem divisor e sem espaço vazio', () => {
+    // O .env.local de quem roda os testes pode ter a variável.
+    vi.stubEnv('VITE_GOOGLE_CLIENT_ID', '');
     const { container } = renderForm();
     expect(
       screen.queryByRole('button', { name: /google/i }),
@@ -237,5 +240,11 @@ describe('Login — ordem e "Lembrar de mim"', () => {
     expect(container.firstElementChild?.firstElementChild?.tagName).toBe(
       'FORM',
     );
+    expect(
+      document.querySelector(
+        'script[src="https://accounts.google.com/gsi/client"]',
+      ),
+    ).toBeNull();
+    vi.unstubAllEnvs();
   });
 });

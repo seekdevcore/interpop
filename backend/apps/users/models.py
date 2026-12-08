@@ -25,6 +25,16 @@ class User(AbstractBaseUser, PermissionsMixin):
     bio        = models.TextField(blank=True)
     avatar     = models.ImageField(upload_to='avatars/%Y/%m/', null=True, blank=True)
 
+    # Entrar com Google (ADR-048): o `sub` do ID token, o identificador fixo
+    # da conta Google. O e-mail continua sendo a identidade; isto só diz
+    # qual conta Google é mais uma porta para esta conta. NULL quando não há
+    # Google ligado (nunca ''), para o índice único aceitar várias contas sem
+    # Google no SQLite e no PostgreSQL. `editable=False`: não aparece em
+    # formulário nenhum; ligar e desligar é só pelo fluxo do Google.
+    google_sub = models.CharField(
+        max_length=255, unique=True, null=True, blank=True, editable=False,
+    )
+
     is_active  = models.BooleanField(default=True)
     is_staff   = models.BooleanField(default=False)
     is_banned  = models.BooleanField(default=False, db_index=True)
