@@ -22,6 +22,10 @@ export default defineConfig({
     environment: 'jsdom',
     globals: false,
     setupFiles: ['./src/test/setup.ts'],
+    // Entrar com Google (Fatia 3b) fica desligado nos testes mesmo que o
+    // .env.local de quem roda tenha a variável. Quem testa o Google liga com
+    // vi.stubEnv('VITE_GOOGLE_CLIENT_ID', ...).
+    env: { VITE_GOOGLE_CLIENT_ID: '' },
     include: ['src/**/*.{test,spec}.{ts,tsx}'],
     coverage: {
       provider: 'v8',

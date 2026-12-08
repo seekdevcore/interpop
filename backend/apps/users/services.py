@@ -10,6 +10,8 @@ from django.contrib.auth import get_user_model
 from rest_framework.response import Response
 from rest_framework_simplejwt.tokens import RefreshToken
 
+from .serializers import UserMeSerializer
+
 logger = logging.getLogger(__name__)
 
 
@@ -101,6 +103,28 @@ def issue_tokens_for_user(user, response: Response, *, remember: bool = True) ->
     """
     refresh = _new_refresh(user, remember)
     _set_auth_cookies(response, refresh, remember=remember)
+
+
+def start_session(
+    request, user, *, remember: bool, status_code: int = 200,
+) -> Response:
+    """A porta única para abrir sessão: senha, cadastro, Google e ligação.
+
+    Devolve a resposta com os dados do usuário (`/auth/me/`) e os cookies
+    de sessão. Nenhuma view chama `issue_tokens_for_user` direto (um teste
+    varre o código). Assim, quando a Fatia A do ADR-049 trocar esta função
+    por `start_session_or_challenge` (que devolve o desafio do app
+    autenticador em vez dos cookies), as quatro entradas passam pela
+    segunda etapa de uma vez, e o Google não vira um atalho que a pula.
+
+    `remember` é obrigatório e nomeado: quem chama diz o que quer.
+    """
+    response = Response(
+        UserMeSerializer(user, context={'request': request}).data,
+        status=status_code,
+    )
+    issue_tokens_for_user(user, response, remember=remember)
+    return response
 
 
 def rotate_refresh_token(request, response: Response) -> bool:

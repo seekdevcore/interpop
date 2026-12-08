@@ -212,6 +212,13 @@ AXES_RESET_ON_SUCCESS = True
 AXES_LOCKOUT_PARAMETERS = ['ip_address', 'username']
 AXES_ENABLE_ADMIN = True
 
+# ── Entrar com Google (ADR-048) ──────────────────────────────────────────────────
+# Client ID OAuth do tipo "Aplicativo da Web" (público: o navegador também o
+# vê, em VITE_GOOGLE_CLIENT_ID). É o `audience` exigido do ID token. Vazio =
+# Google desligado: /auth/google/ e /auth/google/link/ respondem 404. Não há
+# client secret: o fluxo do botão (GIS) não precisa dele.
+GOOGLE_OAUTH_CLIENT_ID = config('GOOGLE_OAUTH_CLIENT_ID', default='')
+
 # ── CORS ─────────────────────────────────────────────────────────────────────────
 
 CORS_ALLOW_CREDENTIALS = True

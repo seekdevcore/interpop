@@ -35,6 +35,8 @@ export interface DemoUser {
   mfa_pending_secret?: string | null;
   /** Códigos de recuperação ainda não usados. */
   mfa_recovery_codes?: string[];
+  /** Conta Google ligada (ADR-048). Ausente = nunca ligou. */
+  google_sub?: string | null;
 }
 
 export interface DemoArticle {

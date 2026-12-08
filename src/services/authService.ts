@@ -48,6 +48,31 @@ export function isMfaChallenge(data: LoginResponse): data is MfaChallenge {
   );
 }
 
+/**
+ * Entrar com Google (ADR-048): já existe conta com esse e-mail e ela ainda
+ * não está ligada ao Google. A tela pede a senha uma vez e manda o
+ * `link_token` (assinado, 10 min) para `/auth/google/link/`.
+ */
+export interface GoogleLinkRequired {
+  code: 'link_required';
+  email: string;
+  link_token: string;
+}
+
+export type GoogleLoginResponse = LoginResponse | GoogleLinkRequired;
+
+export function isGoogleLinkRequired(
+  data: unknown,
+): data is GoogleLinkRequired {
+  if (typeof data !== 'object' || data === null) return false;
+  const d = data as Record<string, unknown>;
+  return (
+    d.code === 'link_required' &&
+    typeof d.email === 'string' &&
+    typeof d.link_token === 'string'
+  );
+}
+
 export interface LoginPayload {
   email: string;
   password: string;
@@ -73,6 +98,30 @@ export const authService = {
   /** Devolve o usuário (sessão aberta) ou um desafio de 2FA (sem sessão). */
   login: (payload: LoginPayload) =>
     api.post<LoginResponse>('/api/v1/auth/login/', payload),
+
+  /**
+   * Entrar com Google: manda o ID token do botão. Respostas: usuário (200
+   * já ligado, 201 conta nova), desafio de 2FA, ou 409 `link_required`,
+   * que aqui é resposta esperada e não erro. Fora de uma sessão, então sem
+   * a renovação do interceptador.
+   */
+  googleLogin: (credential: string) =>
+    api.post<GoogleLoginResponse>(
+      '/api/v1/auth/google/',
+      { credential },
+      {
+        skipAuthRefresh: true,
+        validateStatus: (s) => (s >= 200 && s < 300) || s === 409,
+      },
+    ),
+
+  /** Liga a conta existente ao Google com a senha dela, e entra. */
+  googleLink: (link_token: string, password: string) =>
+    api.post<LoginResponse>(
+      '/api/v1/auth/google/link/',
+      { link_token, password },
+      { skipAuthRefresh: true },
+    ),
 
   logout: () => api.post('/api/v1/auth/logout/'),
 
