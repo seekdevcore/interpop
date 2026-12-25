@@ -90,7 +90,7 @@ apps/<app>/
 ### Serializers DRF
 
 - **Padrão de naming — `<Recurso><Papel>Serializer`**:
-  - `UserPublicSerializer` (read genérico) vs `UserAdminSerializer` (estende com email + stats) — [users/serializers.py:33, 47](../../../backend/apps/users/serializers.py).
+  - `UserPublicSerializer` (read genérico) vs `UserStaffSerializer` (soma contagens; o que o editor vê) vs `UserAdminSerializer` (soma e-mail e datas de acesso; admin e dev) — [users/serializers.py:33, 47](../../../backend/apps/users/serializers.py).
   - `ArticleListSerializer` (sem `body`) vs `ArticleDetailSerializer` (estende com `body, cover_caption, updated_at`) vs `ArticleWriteSerializer` (campos de input + `category_id`) — [articles/serializers.py:12, 27, 33](../../../backend/apps/articles/serializers.py).
   - Auth-flow: `LoginSerializer`, `RegisterSerializer`, `ChangePasswordSerializer`, `UpdateProfileSerializer`, `PasswordResetRequestSerializer`, `PasswordResetConfirmSerializer` — todos em [users/serializers.py](../../../backend/apps/users/serializers.py).
 - **Read/Write split**: view decide com `get_serializer_class()` baseado em `self.request.method`. Ex.: [`ArticleListView.get_serializer_class`](../../../backend/apps/articles/views.py) devolve `ArticleWriteSerializer` em POST, `ArticleListSerializer` em GET.
