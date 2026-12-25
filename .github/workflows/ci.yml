@@ -28,6 +28,8 @@ jobs:
     timeout-minutes: 10
     env:
       DJANGO_SETTINGS_MODULE: config.settings.development
+      # Só para os testes. O backend/.env não fica no git, e base.py exige a chave.
+      SECRET_KEY: ci-insecure-only-nunca-usar-fora-dos-testes-0123456789
     defaults:
       run:
         working-directory: backend
