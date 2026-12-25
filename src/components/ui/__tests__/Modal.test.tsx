@@ -1,13 +1,19 @@
 /**
- * Testes de unicidade de id do título do Modal.
+ * Testes do Modal: id do título, botão Fechar, foco e fechamento.
+ *
+ * Regressão (U22): o efeito de foco dependia de onClose. Com onClose inline,
+ * cada tecla num campo do modal renderizava o pai, o efeito rodava de novo e
+ * o foco ia para o botão "Fechar": "abc" virava "a", e o espaço fechava.
  *
  * Regressão: o Modal usava id="modal-title" hardcoded. Dois modais montados
  * ao mesmo tempo (ex.: Register tem "Termos" + "Privacidade") colidiam — id
  * duplicado no DOM e aria-labelledby ambíguo, quebrando leitores de tela.
  * Agora cada instância gera um id via useId().
  */
-import { describe, it, expect } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { useState } from 'react';
+import { describe, it, expect, vi } from 'vitest';
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { Modal } from '../Modal';
 
 describe('Modal — id único de título', () => {
@@ -51,5 +57,113 @@ describe('Modal — botão Fechar', () => {
     const svg = close.querySelector('svg');
     expect(svg).not.toBeNull();
     expect(svg).toHaveAttribute('aria-hidden', 'true');
+  });
+});
+
+/** Formulário controlado, com onClose inline: cada tecla renderiza o pai. */
+function ReasonForm({ onClosed }: { onClosed?: (reason: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const [reason, setReason] = useState('');
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)}>
+        Abrir
+      </button>
+      <Modal
+        open={open}
+        onClose={() => {
+          onClosed?.(reason);
+          setOpen(false);
+        }}
+        title="Banir"
+        footer={<button type="button">Confirmar</button>}
+      >
+        <label htmlFor="reason">Motivo</label>
+        <textarea
+          id="reason"
+          value={reason}
+          onChange={(e) => setReason(e.target.value)}
+        />
+      </Modal>
+    </>
+  );
+}
+
+async function openForm(onClosed?: (reason: string) => void) {
+  const user = userEvent.setup();
+  render(<ReasonForm onClosed={onClosed} />);
+  const trigger = screen.getByRole('button', { name: 'Abrir' });
+  await user.click(trigger);
+  const close = screen.getByRole('button', { name: 'Fechar' });
+  await waitFor(() => expect(close).toHaveFocus());
+  return { user, trigger, close, field: screen.getByLabelText('Motivo') };
+}
+
+describe('Modal — foco ao digitar (U22)', () => {
+  it('mantém o foco no campo e aceita o texto inteiro, com espaços', async () => {
+    const { user, field } = await openForm();
+
+    await user.click(field);
+    await user.keyboard('abc de fg');
+
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(field).toHaveValue('abc de fg');
+    expect(field).toHaveFocus();
+  });
+
+  it('Esc depois de digitar chama o onClose mais recente', async () => {
+    const onClosed = vi.fn();
+    const { user, field } = await openForm(onClosed);
+
+    await user.click(field);
+    await user.keyboard('abc');
+    await user.keyboard('{Escape}');
+
+    expect(onClosed).toHaveBeenCalledExactlyOnceWith('abc');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('devolve o foco a quem abriu, mesmo depois de digitar', async () => {
+    const { user, trigger, field } = await openForm();
+
+    await user.click(field);
+    await user.keyboard('abc');
+    await user.keyboard('{Escape}');
+
+    expect(trigger).toHaveFocus();
+  });
+});
+
+describe('Modal — teclado e fechamento', () => {
+  it('Tab e Shift+Tab ficam presos dentro do modal', async () => {
+    const { user, close, field } = await openForm();
+    const confirm = screen.getByRole('button', { name: 'Confirmar' });
+
+    await user.tab({ shift: true });
+    expect(confirm).toHaveFocus();
+    await user.tab();
+    expect(close).toHaveFocus();
+    await user.tab();
+    expect(field).toHaveFocus();
+  });
+
+  it('clique fora fecha e devolve o foco; clique dentro não fecha', async () => {
+    const { user, trigger } = await openForm();
+
+    await user.click(screen.getByRole('heading', { name: 'Banir' }));
+    const backdrop = screen.getByRole('dialog');
+    expect(backdrop).toBeInTheDocument();
+
+    await user.click(backdrop);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(trigger).toHaveFocus();
+  });
+
+  it('trava a rolagem da página só enquanto está aberto', async () => {
+    const { user } = await openForm();
+    expect(document.body.style.overflow).toBe('hidden');
+
+    await user.keyboard('{Escape}');
+    expect(document.body.style.overflow).toBe('');
   });
 });
