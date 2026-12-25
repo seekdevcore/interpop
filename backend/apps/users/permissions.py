@@ -32,6 +32,17 @@ class IsPublisherOrReadOnly(BasePermission):
         return bool(user and user.is_authenticated and user.can_publish)
 
 
+class IsPublisher(BasePermission):
+    """Só editor, admin e dev, inclusive para ler.
+
+    Para dados que não são públicos, como a lista de usuários. Não troque por
+    IsPublisherOrReadOnly: aquela libera todo GET, até sem login (U11).
+    """
+    def has_permission(self, request, view):
+        user = request.user
+        return bool(user and user.is_authenticated and user.can_publish)
+
+
 class IsOwnerOrAdmin(BasePermission):
     """Object-level: owner or admin may modify."""
     def has_object_permission(self, request, view, obj):

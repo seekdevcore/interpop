@@ -30,6 +30,7 @@ import {
   errorBag,
   fieldErrors,
   fileUrl,
+  isAdmin,
   isStaff,
   json,
   matchesSearch,
@@ -41,7 +42,7 @@ import {
   uuidField,
   type ErrorBag,
 } from '@/mocks/demo/http';
-import { adminUser, meUser } from '@/mocks/demo/serializers';
+import { adminUser, meUser, staffUser } from '@/mocks/demo/serializers';
 import { loginChallenge, openSession } from './mfa';
 
 const USERNAME_RE = /^[A-Za-z0-9_.-]+$/;
@@ -415,8 +416,9 @@ export const authHandlers = [
   }),
 
   route('get', '/auth/users/', ({ request }) => {
-    const auth = authenticate({ allow: isStaff, allowBanned: true });
+    const auth = authenticate({ allow: isStaff });
     if (auth.error) return auth.error;
+    const admin = isAdmin(auth.user);
     const p = new URL(request.url).searchParams;
     const role = p.get('role');
     const flags = (['is_active', 'is_banned'] as const).filter(
@@ -427,7 +429,8 @@ export const authHandlers = [
       .filter((u) => flags.every((k) => u[k] === bool(p.get(k))))
       .filter((u) =>
         matchesSearch(request, [
-          u.email,
+          // editor não busca por e-mail (U11)
+          ...(admin ? [u.email] : []),
           u.username,
           u.first_name,
           u.last_name,
@@ -438,15 +441,19 @@ export const authHandlers = [
     if (page.error) return page.error;
     return json({
       ...page.body,
-      results: page.body.results.map((u) => adminUser(demoDb, u)),
+      results: page.body.results.map((u) =>
+        admin ? adminUser(demoDb, u) : staffUser(demoDb, u),
+      ),
     });
   }),
 
   route<{ id: string }>('get', '/auth/users/:id/', ({ params }) => {
-    const auth = authenticate({ allow: isStaff, allowBanned: true });
+    const auth = authenticate({ allow: isStaff });
     if (auth.error) return auth.error;
     const user = demoDb.findUser(params.id);
     if (!user) return detail(MSG.notFound('User'), 404);
-    return json(adminUser(demoDb, user));
+    return json(
+      isAdmin(auth.user) ? adminUser(demoDb, user) : staffUser(demoDb, user),
+    );
   }),
 ];
