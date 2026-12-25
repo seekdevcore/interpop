@@ -65,19 +65,26 @@ const publicUserOrNull = (db: DemoDb, id: string | null) => {
   return u ? publicUser(u) : null;
 };
 
-/** UserAdminSerializer: + e-mail e contagens (publicados / não apagados). */
-export function adminUser(db: DemoDb, u: DemoUser) {
+/** UserStaffSerializer (editor): + contagens (publicados / não apagados). */
+export function staffUser(db: DemoDb, u: DemoUser) {
   const { articles, comments } = db.state;
   return {
     ...publicUser(u),
-    email: u.email,
-    last_login: u.last_login,
-    updated_at: u.updated_at,
     article_count: articles.filter(
       (a) => a.author_id === u.id && a.status === 'published',
     ).length,
     comment_count: comments.filter((c) => c.author_id === u.id && !c.is_deleted)
       .length,
+  };
+}
+
+/** UserAdminSerializer (admin e dev): + e-mail e datas de acesso. */
+export function adminUser(db: DemoDb, u: DemoUser) {
+  return {
+    ...staffUser(db, u),
+    email: u.email,
+    last_login: u.last_login,
+    updated_at: u.updated_at,
   };
 }
 

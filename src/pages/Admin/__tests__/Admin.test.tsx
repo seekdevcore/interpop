@@ -179,3 +179,55 @@ describe('Admin — aba Usuários', () => {
     expectDecorativeSvg(warning, 'aviso de banimento');
   });
 });
+
+// U11: a API não manda e-mail para o editor, que reconhece a pessoa pelo @.
+describe('Admin — aba Usuários vista pelo editor', () => {
+  beforeEach(() => {
+    mockAuth('editor');
+    const results = USERS.map((user) => ({ ...user, email: undefined }));
+    vi.mocked(moderationService.listUsers).mockReturnValue(
+      Promise.resolve({ data: { results } }) as never,
+    );
+  });
+
+  it('mostra o @ no lugar do e-mail, na tabela e no modal', async () => {
+    renderAdmin();
+    const table = await screen.findByRole('table');
+    expect(within(table).getByText('@lia')).toBeInTheDocument();
+
+    const row = within(table).getByText('Lia Prado').closest('tr')!;
+    fireEvent.click(
+      within(row).getByRole('button', { name: 'Solicitar banimento' }),
+    );
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByText('@lia')).toBeInTheDocument();
+  });
+
+  it('busca por nome ou @, sem prometer e-mail', async () => {
+    renderAdmin();
+    const table = await screen.findByRole('table');
+    const input = screen.getByRole('searchbox', { name: 'Buscar usuário' });
+    expect(input).toHaveAttribute('placeholder', 'Buscar por nome ou @...');
+
+    fireEvent.change(input, { target: { value: '@lia' } });
+    expect(within(table).getByText('Lia Prado')).toBeInTheDocument();
+    expect(within(table).queryByText('Caio Melo')).not.toBeInTheDocument();
+  });
+});
+
+describe('Admin — aba Usuários vista pelo admin', () => {
+  it('continua mostrando e buscando por e-mail', async () => {
+    mockAuth('admin');
+    renderAdmin();
+    const table = await screen.findByRole('table');
+    const input = screen.getByRole('searchbox', { name: 'Buscar usuário' });
+    expect(input).toHaveAttribute(
+      'placeholder',
+      'Buscar por nome ou e-mail...',
+    );
+
+    fireEvent.change(input, { target: { value: 'lia@example.com' } });
+    expect(within(table).getByText('lia@example.com')).toBeInTheDocument();
+    expect(within(table).queryByText('Caio Melo')).not.toBeInTheDocument();
+  });
+});

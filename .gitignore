@@ -12,6 +12,14 @@ dist
 dist-ssr
 *.local
 
+# Variáveis de ambiente: os arquivos reais nunca entram no git, em nenhuma pasta.
+# Só os modelos (.env.example) e o .env.demo (build de demonstração, sem segredo)
+# ficam versionados.
+.env
+.env.*
+!.env.example
+!.env.demo
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

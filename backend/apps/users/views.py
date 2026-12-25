@@ -14,7 +14,7 @@ from rest_framework.views import APIView
 
 from . import google_signin
 from .models import User
-from .permissions import IsPublisherOrReadOnly
+from .permissions import IsNotBanned, IsPublisher
 from .serializers import (
     ChangePasswordSerializer,
     LoginSerializer,
@@ -24,6 +24,7 @@ from .serializers import (
     UpdateProfileSerializer,
     UserAdminSerializer,
     UserMeSerializer,
+    UserStaffSerializer,
 )
 from .services import (
     blacklist_all_user_tokens,
@@ -327,20 +328,31 @@ def _user_admin_qs():
     ).order_by('-date_joined')
 
 
-class UserListView(generics.ListAPIView):
-    """Listagem de usuários — admin E editor podem ler.
-    Editor precisa pra escolher alvo de BanRequest. Métodos de escrita
-    continuam só admin (não tem write neste endpoint hoje, mas o readonly
-    cobre semantics futuras)."""
-    permission_classes = [IsPublisherOrReadOnly]
-    serializer_class   = UserAdminSerializer
+class _UserReadMixin:
+    """Leitura de usuários no Painel (U11): só editor, admin e dev.
+
+    O editor precisa da lista para pedir um banimento, mas não recebe e-mail
+    nem datas de acesso. A ordenação acompanha: sem `ordering_fields`, o DRF
+    só aceita campos do serializer devolvido aqui.
+    """
+    permission_classes = [IsPublisher, IsNotBanned]
     queryset           = _user_admin_qs()
-    search_fields      = ['email', 'username', 'first_name', 'last_name']
-    filterset_fields   = ['role', 'is_active', 'is_banned']
+
+    def get_serializer_class(self):
+        if self.request.user.is_admin:
+            return UserAdminSerializer
+        return UserStaffSerializer
 
 
-class UserDetailView(generics.RetrieveAPIView):
-    permission_classes = [IsPublisherOrReadOnly]
-    serializer_class   = UserAdminSerializer
-    queryset           = _user_admin_qs()
-    lookup_field       = 'pk'
+class UserListView(_UserReadMixin, generics.ListAPIView):
+    filterset_fields = ['role', 'is_active', 'is_banned']
+
+    @property
+    def search_fields(self):
+        """Editor não busca por e-mail: a presença na lista o revelaria."""
+        fields = ['username', 'first_name', 'last_name']
+        return ['email', *fields] if self.request.user.is_admin else fields
+
+
+class UserDetailView(_UserReadMixin, generics.RetrieveAPIView):
+    lookup_field = 'pk'
