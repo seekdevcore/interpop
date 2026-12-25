@@ -59,6 +59,9 @@ interface UnbanModalState {
   ban: ApiBan | null;
 }
 
+/** Linha abaixo do nome: o editor não recebe e-mail da API (U11), vê o @. */
+const userHandle = (user: ModerationUser) => user.email ?? `@${user.username}`;
+
 export function Admin() {
   // `isAdmin` vem do AuthContext e já trata dev como admin++ (dono/criador).
   // NÃO recomputar localmente — antes recomputava só `role === 'admin'` e o
@@ -207,7 +210,7 @@ export function Admin() {
   const activeUsers = users.filter((u) => !bannedIds.has(u.id) && !u.is_banned);
 
   const filteredUsers = activeUsers.filter((u) =>
-    `${u.full_name} ${u.email ?? ''}`
+    `${u.full_name} @${u.username} ${u.email ?? ''}`
       .toLowerCase()
       .includes(search.toLowerCase()),
   );
@@ -476,7 +479,11 @@ export function Admin() {
             </svg>
             <input
               type="search"
-              placeholder="Buscar por nome ou e-mail..."
+              placeholder={
+                isAdmin
+                  ? 'Buscar por nome ou e-mail...'
+                  : 'Buscar por nome ou @...'
+              }
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               aria-label="Buscar usuário"
@@ -523,7 +530,7 @@ export function Admin() {
                                 {user.full_name}
                               </p>
                               <p className="admin__user-cell-email">
-                                {user.email}
+                                {userHandle(user)}
                               </p>
                             </div>
                           </div>
@@ -1063,7 +1070,9 @@ export function Admin() {
               <p className="admin__user-cell-name">
                 {banModal.user?.full_name}
               </p>
-              <p className="admin__user-cell-email">{banModal.user?.email}</p>
+              <p className="admin__user-cell-email">
+                {banModal.user && userHandle(banModal.user)}
+              </p>
             </div>
           </div>
 

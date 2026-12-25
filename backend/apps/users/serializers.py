@@ -58,16 +58,26 @@ class UserMeSerializer(UserPublicSerializer):
         read_only_fields = ['email']
 
 
-# ── Admin view of a user (includes email + stats) ────────────────────────────
+# ── Usuários no Painel ───────────────────────────────────────────────────────
 
-class UserAdminSerializer(UserPublicSerializer):
+class UserStaffSerializer(UserPublicSerializer):
+    """O que o editor vê no Painel: público + contagens, sem e-mail nem datas
+    de acesso. Basta para escolher quem banir (U11)."""
     article_count = serializers.IntegerField(read_only=True, default=0)
     comment_count = serializers.IntegerField(read_only=True, default=0)
 
     class Meta(UserPublicSerializer.Meta):
         fields = UserPublicSerializer.Meta.fields + [
-            'email', 'last_login', 'updated_at',
             'article_count', 'comment_count',
+        ]
+
+
+class UserAdminSerializer(UserStaffSerializer):
+    """O que admin e dev veem: soma e-mail e datas de acesso."""
+
+    class Meta(UserStaffSerializer.Meta):
+        fields = UserStaffSerializer.Meta.fields + [
+            'email', 'last_login', 'updated_at',
         ]
 
 

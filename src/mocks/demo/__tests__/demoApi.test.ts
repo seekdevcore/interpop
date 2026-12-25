@@ -490,12 +490,25 @@ describe('comentários', () => {
 });
 
 describe('moderação', () => {
-  it('lista de usuários exige editor+; traz e-mail e contagens', async () => {
+  // U11: só a equipe lê; o editor não recebe e-mail nem busca por ele.
+  it('lista de usuários: leitor não entra, editor vê sem e-mail', async () => {
     await loginAs(READER);
     expect((await failure(moderationService.listUsers())).status).toBe(403);
     await loginAs(EDITOR);
     const { data } = await moderationService.listUsers();
-    expect(data.results[0]).toHaveProperty('email');
+    expect(data.results[0]).toHaveProperty('article_count');
+    for (const user of data.results) {
+      expect(user).not.toHaveProperty('email');
+      expect(user).not.toHaveProperty('last_login');
+    }
+    const byEmail = await moderationService.listUsers({ search: READER });
+    expect(byEmail.data.results).toHaveLength(0);
+  });
+
+  it('lista de usuários: admin recebe e-mail e busca por ele', async () => {
+    await loginAs(ADMIN);
+    const { data } = await moderationService.listUsers({ search: READER });
+    expect(data.results.map((u) => u.email)).toEqual([READER]);
     expect(data.results[0]).toHaveProperty('article_count');
   });
 
