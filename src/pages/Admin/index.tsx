@@ -1,13 +1,6 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
-import {
-  Ban,
-  Plus,
-  Shield,
-  TriangleAlert,
-  UserCheck,
-  Users,
-} from 'lucide-react';
+import { Ban, Plus, Shield, TriangleAlert, Users } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { Avatar } from '@/components/ui/Avatar';
 import { Button } from '@/components/ui/Button';
@@ -26,10 +19,12 @@ import { MetricsDashboard } from './MetricsDashboard';
 import { AdminHeader } from './AdminHeader';
 import { AdminPosts } from './AdminPosts';
 import { AdminSidebar } from './AdminSidebar';
-import { BansSection, type BansView } from './BansSection';
+import { BansSection } from './BansSection';
 import { PeopleSection } from './PeopleSection';
 import { RolesPermissions } from './RolesPermissions';
 import { TabList, TabPanel } from './Tabs';
+import { UserStats } from './UserStats';
+import { useUserSummary } from './useUserSummary';
 import { ADMIN_PATHS, resolveSection, type AdminSection } from './sections';
 import { useAdminMenu } from './useAdminMenu';
 import { userHandle } from './userHandle';
@@ -108,18 +103,17 @@ function AdminPanel({ section }: { section: AdminSection }) {
   const isMetrics = section === 'metricas';
   const isUsers = !isMetrics && section !== 'publicacoes';
 
-  const [search, setSearch] = useState('');
+  // Sobe depois de cada ação: a lista à vista, os cartões e o número de
+  // pedidos carregam de novo.
+  const [version, setVersion] = useState(0);
+  const refresh = () => setVersion((v) => v + 1);
 
-  const [users, setUsers] = useState<ModerationUser[]>([]);
-  const [bans, setBans] = useState<ApiBan[]>([]);
-  const [banRequests, setBanRequests] = useState<ApiBanRequest[]>([]);
-  // Total de pedidos pendentes (`count` da API): a lista traz só uma página.
-  const [pendingCount, setPendingCount] = useState(0);
-  const [loadingUsers, setLoadingUsers] = useState(true);
-  const [loadingBans, setLoadingBans] = useState(true);
-  const [loadingBanReqs, setLoadingBanReqs] = useState(true);
-
-  const [bansView, setBansView] = useState<BansView>('ativos');
+  // Total de pedidos pendentes (`count` da API), em qualquer seção.
+  const [pendingCount, setPendingCount] = useState<number>();
+  const userSummary = useUserSummary(
+    section === 'pessoas' || section === 'banimentos',
+    version,
+  );
 
   // ── Métricas ──
   const [metricsPeriod, setMetricsPeriod] = useState<MetricsPeriod>('week');
@@ -142,44 +136,9 @@ function AdminPanel({ section }: { section: AdminSection }) {
 
   // ── Data fetching ────────────────────────────────────────────────────────
   //
-  // Pattern: setState dentro de useEffect dispara cascading renders
-  // (eslint-plugin-react-hooks v7 / React Compiler). Por isso:
-  //
-  //   1. O fetch inicial (montagem) NÃO chama setLoadingX(true) — o useState
-  //      já é inicializado em `true`. Apenas o `.finally` flipa para `false`.
-  //   2. Os fetchers reusáveis (fetchUsers, fetchBans, fetchBanRequests) são
-  //      chamados de event handlers / callbacks de mutação, nunca de effects.
-  //   3. A flag `cancelled` evita setState após desmontagem.
-
-  const fetchUsers = useCallback(() => {
-    setLoadingUsers(true);
-    moderationService
-      .listUsers()
-      .then((r) => setUsers(r.data.results))
-      .catch(() => setApiError('Erro ao carregar usuários.'))
-      .finally(() => setLoadingUsers(false));
-  }, []);
-
-  const fetchBans = useCallback(() => {
-    setLoadingBans(true);
-    moderationService
-      .listBans()
-      .then((r) => setBans(r.data.results))
-      .catch(() => setApiError('Erro ao carregar banimentos.'))
-      .finally(() => setLoadingBans(false));
-  }, []);
-
-  const fetchBanRequests = useCallback(() => {
-    setLoadingBanReqs(true);
-    moderationService
-      .listBanRequests({ status: 'pending' })
-      .then((r) => {
-        setBanRequests(r.data.results);
-        setPendingCount(r.data.count);
-      })
-      .catch(() => setApiError('Erro ao carregar solicitações de banimento.'))
-      .finally(() => setLoadingBanReqs(false));
-  }, []);
+  // Cada lista carrega na própria seção (usePagedList). Os effects só chamam
+  // setState nas respostas, nunca no corpo (React Compiler), e a flag
+  // `cancelled` ignora resposta que chegou tarde.
 
   // Métricas carrega ao abrir a seção e a cada troca de período.
   useEffect(() => {
@@ -205,86 +164,25 @@ function AdminPanel({ section }: { section: AdminSection }) {
     };
   }, [isMetrics, metricsPeriod]);
 
-  // Mount-only initial fetch. Não chama fetchUsers/fetchBans para evitar o
-  // setLoadingX(true) síncrono dentro do effect — o estado inicial já é true.
+  // Os pedidos são da aba Banimentos, que o editor não tem.
   useEffect(() => {
+    if (!isAdmin) return;
     let cancelled = false;
 
     moderationService
-      .listUsers()
+      .listBanRequests({ status: 'pending' })
       .then((r) => {
-        if (!cancelled) setUsers(r.data.results);
+        if (!cancelled) setPendingCount(r.data.count);
       })
       .catch(() => {
-        if (!cancelled) setApiError('Erro ao carregar usuários.');
-      })
-      .finally(() => {
-        if (!cancelled) setLoadingUsers(false);
+        if (!cancelled)
+          setApiError('Erro ao carregar o número de solicitações pendentes.');
       });
-
-    // Banidos e pedidos são da aba Banimentos, que o editor não tem.
-    if (isAdmin) {
-      moderationService
-        .listBans()
-        .then((r) => {
-          if (!cancelled) setBans(r.data.results);
-        })
-        .catch(() => {
-          if (!cancelled) setApiError('Erro ao carregar banimentos.');
-        })
-        .finally(() => {
-          if (!cancelled) setLoadingBans(false);
-        });
-
-      moderationService
-        .listBanRequests({ status: 'pending' })
-        .then((r) => {
-          if (cancelled) return;
-          setBanRequests(r.data.results);
-          setPendingCount(r.data.count);
-        })
-        .catch(() => {
-          if (!cancelled) setApiError('Erro ao carregar solicitações.');
-        })
-        .finally(() => {
-          if (!cancelled) setLoadingBanReqs(false);
-        });
-    }
 
     return () => {
       cancelled = true;
     };
-  }, [isAdmin]);
-
-  // ── Derived state ────────────────────────────────────────────────────────
-
-  const bannedIds = new Set(bans.map((b) => b.user.id));
-  const activeUsers = users.filter((u) => !bannedIds.has(u.id) && !u.is_banned);
-
-  const filteredUsers = activeUsers.filter((u) =>
-    `${u.full_name} @${u.username} ${u.email ?? ''}`
-      .toLowerCase()
-      .includes(search.toLowerCase()),
-  );
-
-  const filteredBans = bans.filter((b) =>
-    `${b.user.full_name} ${b.user.email ?? ''}`
-      .toLowerCase()
-      .includes(search.toLowerCase()),
-  );
-
-  const stats = [
-    { label: 'Total de usuários', value: users.length, Icon: Users },
-    { label: 'Usuários ativos', value: activeUsers.length, Icon: UserCheck },
-    { label: 'Banidos', value: bans.length, Icon: Ban, highlight: true },
-    // Dev + Admin contam juntos no card "Staff" (hierarquia interna), mas o selo
-    // na coluna CARGO diferencia (Dev vs Admin).
-    {
-      label: 'Staff (Dev + Admin)',
-      value: users.filter((u) => u.role === 'admin' || u.role === 'dev').length,
-      Icon: Shield,
-    },
-  ];
+  }, [isAdmin, version]);
 
   // ── Actions ──────────────────────────────────────────────────────────────
 
@@ -300,7 +198,6 @@ function AdminPanel({ section }: { section: AdminSection }) {
           reason: banModal.reason.trim(),
           trigger_message: banModal.triggerMessage.trim(),
         });
-        fetchBans();
       } else {
         // Redator: só consegue solicitar (admin aprova depois)
         await moderationService.createBanRequest({
@@ -310,7 +207,7 @@ function AdminPanel({ section }: { section: AdminSection }) {
         });
       }
       setBanModal({ open: false, user: null, reason: '', triggerMessage: '' });
-      fetchUsers();
+      refresh();
     } catch (err: unknown) {
       // extractApiError surfa detail global OU primeiro field-error
       // (user_id pra ban direto, target_id pra solicitação, etc.).
@@ -333,11 +230,7 @@ function AdminPanel({ section }: { section: AdminSection }) {
     setApiError('');
     try {
       await moderationService.decideBanRequest(req.id, { action });
-      fetchBanRequests();
-      if (action === 'approve') {
-        fetchUsers();
-        fetchBans();
-      }
+      refresh();
     } catch {
       setApiError('Erro ao decidir solicitação.');
     } finally {
@@ -351,8 +244,7 @@ function AdminPanel({ section }: { section: AdminSection }) {
     try {
       await moderationService.unban(unbanModal.ban.id);
       setUnbanModal({ open: false, ban: null });
-      fetchUsers();
-      fetchBans();
+      refresh();
     } catch {
       setApiError('Erro ao desbanir usuário.');
     } finally {
@@ -367,70 +259,16 @@ function AdminPanel({ section }: { section: AdminSection }) {
 
   // ── Render ───────────────────────────────────────────────────────────────
 
-  // Cartões e busca: iguais em Pessoas e Banimentos.
-  const overview = (
-    <>
-      <div className="admin__stats">
-        {stats.map((s) => (
-          <div
-            key={s.label}
-            className={`admin__stat-card ${s.highlight ? 'admin__stat-card--danger' : ''}`}
-          >
-            <span className="admin__stat-icon">
-              <s.Icon size={20} />
-            </span>
-            {/* dl/dt/dd: par rótulo→valor é semanticamente uma definição,
-                    e o WAVE não marca dt/dd como "possible heading" (que era o
-                    alerta nos números grandes). column-reverse mantém o valor no topo. */}
-            <dl className="admin__stat-text">
-              <dt className="admin__stat-label">{s.label}</dt>
-              <dd className="admin__stat-value">{s.value}</dd>
-            </dl>
-          </div>
-        ))}
-      </div>
-      <div className="admin__search">
-        <svg
-          viewBox="0 0 20 20"
-          fill="none"
-          aria-hidden="true"
-          width="16"
-          height="16"
-        >
-          <circle
-            cx="8.5"
-            cy="8.5"
-            r="5.5"
-            stroke="currentColor"
-            strokeWidth="1.8"
-          />
-          <path
-            d="M13 13l3 3"
-            stroke="currentColor"
-            strokeWidth="1.8"
-            strokeLinecap="round"
-          />
-        </svg>
-        <input
-          type="search"
-          placeholder={
-            isAdmin ? 'Buscar por nome ou e-mail...' : 'Buscar por nome ou @...'
-          }
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          aria-label="Buscar usuário"
-        />
-      </div>
-    </>
-  );
+  // Os mesmos cartões em Pessoas e Banimentos.
+  const stats = <UserStats {...userSummary} isAdmin={isAdmin} />;
 
   const people = (
     <>
-      {overview}
+      {stats}
       <PeopleSection
-        users={filteredUsers}
-        loading={loadingUsers}
         isAdmin={isAdmin}
+        currentUserId={currentUser?.id}
+        version={version}
         onBan={(user) =>
           setBanModal({ open: true, user, reason: '', triggerMessage: '' })
         }
@@ -445,7 +283,7 @@ function AdminPanel({ section }: { section: AdminSection }) {
         section={section}
         isAdmin={isAdmin}
         currentUser={currentUser}
-        pendingCount={pendingCount}
+        pendingCount={pendingCount ?? 0}
         open={menu.open}
         onClose={menu.closeMenu}
         closeButtonRef={menu.closeButtonRef}
@@ -508,16 +346,12 @@ function AdminPanel({ section }: { section: AdminSection }) {
               tab="banimentos"
               active={section === 'banimentos'}
             >
-              {overview}
+              {stats}
               <BansSection
-                view={bansView}
-                onViewChange={setBansView}
-                bans={filteredBans}
-                loadingBans={loadingBans}
-                onUnban={(ban) => setUnbanModal({ open: true, ban })}
-                requests={banRequests}
+                bannedCount={userSummary.summary?.banned}
                 pendingCount={pendingCount}
-                loadingRequests={loadingBanReqs}
+                version={version}
+                onUnban={(ban) => setUnbanModal({ open: true, ban })}
                 onDecide={decideBanRequest}
                 submitting={submitting}
               />
@@ -873,7 +707,7 @@ function AdminPanel({ section }: { section: AdminSection }) {
                 {unbanModal.ban?.user.full_name}
               </p>
               <p className="admin__user-cell-email">
-                {unbanModal.ban?.user.email}
+                {unbanModal.ban && userHandle(unbanModal.ban.user)}
               </p>
             </div>
           </div>

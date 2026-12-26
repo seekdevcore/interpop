@@ -114,7 +114,7 @@ export interface DemoState {
 
 /** Suba quando o formato ou o conteúdo do seed mudar: o dado salvo no
  *  navegador do designer com versão diferente é descartado e re-semeado. */
-export const DATA_VERSION = 1;
+export const DATA_VERSION = 2;
 
 const COVERS = import.meta.glob<string>('./covers/*.webp', {
   eager: true,
@@ -147,6 +147,13 @@ interface PersonSeed {
   joinedDaysAgo: number;
   banned?: boolean;
 }
+
+const reader = (
+  first: string,
+  last: string,
+  email: string,
+  joinedDaysAgo: number,
+): PersonSeed => ({ first, last, email, role: 'user', bio: '', joinedDaysAgo });
 
 const PEOPLE: PersonSeed[] = [
   {
@@ -222,6 +229,24 @@ const PEOPLE: PersonSeed[] = [
     bio: 'Fã de k-drama e de boas notas de rodapé.',
     joinedDaysAgo: 10,
   },
+  // Só para a lista do Painel passar de uma página (20). Sempre no fim: a
+  // posição vira o id.
+  reader('Helena', 'Barros', 'helena@example.com', 185),
+  reader('Tiago', 'Nunes', 'tiago@example.com', 172),
+  reader('Camila', 'Freitas', 'camila@example.com', 160),
+  reader('Rafael', 'Teixeira', 'rafael@example.com', 151),
+  reader('Beatriz', 'Moraes', 'beatriz@example.com', 143),
+  reader('Diego', 'Cardoso', 'diego@example.com', 134),
+  reader('Larissa', 'Pinto', 'larissa@example.com', 112),
+  reader('Bruno', 'Azevedo', 'bruno@example.com', 104),
+  reader('Sofia', 'Ribeiro', 'sofia@example.com', 97),
+  reader('Gustavo', 'Peixoto', 'gustavo@example.com', 88),
+  reader('Letícia', 'Campos', 'leticia@example.com', 79),
+  reader('André', 'Moreira', 'andre@example.com', 71),
+  reader('Natália', 'Farias', 'natalia@example.com', 52),
+  reader('Felipe', 'Guedes', 'felipe@example.com', 38),
+  reader('Yasmin', 'Correia', 'yasmin@example.com', 27),
+  reader('Otávio', 'Rezende', 'otavio@example.com', 19),
 ];
 
 /** As 4 contas que o painel demo oferece em "Entrar como". */

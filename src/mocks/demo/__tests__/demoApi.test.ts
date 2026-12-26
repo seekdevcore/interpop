@@ -512,6 +512,77 @@ describe('moderação', () => {
     expect(data.results[0]).toHaveProperty('article_count');
   });
 
+  it('resumo de usuários: leitor não entra, só admin e dev veem suspensas', async () => {
+    const { users } = demoDb.state;
+    const counts = {
+      total: users.length,
+      active: users.filter((u) => !u.is_banned).length,
+      staff: users.filter((u) => u.role === 'dev' || u.role === 'admin').length,
+    };
+    const banned = users.length - counts.active;
+    await loginAs(READER);
+    expect((await failure(moderationService.getUserSummary())).status).toBe(
+      403,
+    );
+    await loginAs(EDITOR);
+    expect((await moderationService.getUserSummary()).data).toEqual(counts);
+    for (const account of [ADMIN, DEV]) {
+      await loginAs(account);
+      expect((await moderationService.getUserSummary()).data).toEqual({
+        ...counts,
+        banned,
+      });
+    }
+  });
+
+  it('lista de usuários tem mais de uma página, sem repetir ninguém', async () => {
+    await loginAs(ADMIN);
+    const first = (await moderationService.listUsers()).data;
+    const second = (await moderationService.listUsers({ page: '2' })).data;
+    expect(first.count).toBe(demoDb.state.users.length);
+    expect(first.results).toHaveLength(20);
+    const ids = [...first.results, ...second.results].map((u) => u.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    const last = Math.ceil(first.count / 20);
+    const beyond = moderationService.listUsers({ page: String(last + 1) });
+    expect((await failure(beyond)).status).toBe(404);
+  });
+
+  it('ban_requested marca só o pedido em aberto de quem está vendo', async () => {
+    const requested = async () => {
+      const search = { search: 'pedro' };
+      return (await moderationService.listUsers(search)).data.results.map(
+        (u) => u.ban_requested,
+      );
+    };
+    await loginAs('bia@example.com');
+    expect(await requested()).toEqual([false]);
+    await loginAs(ADMIN);
+    expect(await requested()).toEqual([false]);
+    const { data } = await moderationService.listBanRequests();
+    await loginAs(EDITOR); // a Ana, que fez o pedido do seed
+    expect(await requested()).toEqual([true]);
+    await loginAs(ADMIN);
+    await moderationService.decideBanRequest(data.results[0].id, {
+      action: 'reject',
+    });
+    await loginAs(EDITOR);
+    expect(await requested()).toEqual([false]);
+  });
+
+  it('busca nos pedidos: pela pessoa; e-mail só para admin e dev', async () => {
+    const count = async (search: string) =>
+      (await moderationService.listBanRequests({ status: 'pending', search }))
+        .data.count;
+    await loginAs(ADMIN);
+    expect(await count('pedro')).toBe(1);
+    expect(await count('pedro@example.com')).toBe(1);
+    expect(await count('ana')).toBe(0); // quem pediu não conta
+    await loginAs(EDITOR);
+    expect(await count('alves')).toBe(1);
+    expect(await count('pedro@example.com')).toBe(0);
+  });
+
   it('admin lista bans ativos e bane leitor', async () => {
     await loginAs(ADMIN);
     const before = (await moderationService.listBans()).data.count;

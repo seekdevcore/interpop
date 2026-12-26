@@ -65,9 +65,12 @@ const publicUserOrNull = (db: DemoDb, id: string | null) => {
   return u ? publicUser(u) : null;
 };
 
-/** UserStaffSerializer (editor): + contagens (publicados / não apagados). */
-export function staffUser(db: DemoDb, u: DemoUser) {
-  const { articles, comments } = db.state;
+/**
+ * UserStaffSerializer (editor): + contagens (publicados / não apagados) e se
+ * quem está vendo já tem pedido de banimento em aberto para a pessoa.
+ */
+export function staffUser(db: DemoDb, u: DemoUser, viewer: DemoUser) {
+  const { articles, comments, banRequests } = db.state;
   return {
     ...publicUser(u),
     article_count: articles.filter(
@@ -75,13 +78,19 @@ export function staffUser(db: DemoDb, u: DemoUser) {
     ).length,
     comment_count: comments.filter((c) => c.author_id === u.id && !c.is_deleted)
       .length,
+    ban_requested: banRequests.some(
+      (r) =>
+        r.target_id === u.id &&
+        r.requested_by_id === viewer.id &&
+        r.status === 'pending',
+    ),
   };
 }
 
 /** UserAdminSerializer (admin e dev): + e-mail e datas de acesso. */
-export function adminUser(db: DemoDb, u: DemoUser) {
+export function adminUser(db: DemoDb, u: DemoUser, viewer: DemoUser) {
   return {
-    ...staffUser(db, u),
+    ...staffUser(db, u, viewer),
     email: u.email,
     last_login: u.last_login,
     updated_at: u.updated_at,

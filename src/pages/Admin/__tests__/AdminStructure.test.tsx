@@ -9,12 +9,20 @@ import moderationService from '@/services/moderationService';
 import metricsService from '@/services/metricsService';
 import articleService from '@/services/articleService';
 import { RolesPermissions } from '../RolesPermissions';
-import { USERS, makeUser, mockAuth, page, renderAdmin } from './helpers';
+import {
+  USERS,
+  makeUser,
+  mockAuth,
+  page,
+  renderAdmin,
+  summary,
+} from './helpers';
 
 vi.mock('@/contexts/AuthContext', () => ({ useAuth: vi.fn() }));
 vi.mock('@/services/moderationService', () => ({
   default: {
     listUsers: vi.fn(),
+    getUserSummary: vi.fn(),
     listBans: vi.fn(),
     listBanRequests: vi.fn(),
     decideBanRequest: vi.fn(),
@@ -56,6 +64,9 @@ const crumbs = () =>
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(moderationService.listUsers).mockReturnValue(page(USERS));
+  vi.mocked(moderationService.getUserSummary).mockReturnValue(
+    summary({ total: 4, active: 4, staff: 2, banned: 0 }),
+  );
   vi.mocked(moderationService.listBans).mockReturnValue(page([]));
   vi.mocked(moderationService.listBanRequests).mockReturnValue(page([]));
   vi.mocked(moderationService.decideBanRequest).mockResolvedValue({} as never);
@@ -84,7 +95,17 @@ describe('Painel — endereço por seção', () => {
     const selected = screen.queryAllByRole('tab', { selected: true });
     if (tab) expect(selected[0]).toHaveAccessibleName(tab);
     else expect(selected).toHaveLength(0);
-    await waitFor(() => expect(moderationService.listUsers).toHaveBeenCalled());
+    // Só a seção aberta carrega a sua lista.
+    await waitFor(() =>
+      expect(moderationService.listBanRequests).toHaveBeenCalled(),
+    );
+    const calls = (called: boolean) => (called ? 1 : 0);
+    expect(moderationService.listUsers).toHaveBeenCalledTimes(
+      calls(path === PEOPLE),
+    );
+    expect(moderationService.listBans).toHaveBeenCalledTimes(
+      calls(path === BANS),
+    );
   });
 
   it('/admin leva para Usuários, sem prender o Voltar', async () => {
@@ -259,9 +280,14 @@ describe('Painel — barra lateral e migalha', () => {
   it('decidir um pedido atualiza o número', async () => {
     const user = userEvent.setup();
     mockAuth('admin');
-    vi.mocked(moderationService.listBanRequests)
-      .mockReturnValueOnce(page([REQUEST], 1))
-      .mockReturnValue(page([], 0));
+    let pending = [REQUEST];
+    vi.mocked(moderationService.listBanRequests).mockImplementation(() =>
+      page(pending),
+    );
+    vi.mocked(moderationService.decideBanRequest).mockImplementation(() => {
+      pending = [];
+      return Promise.resolve({}) as never;
+    });
     renderAdmin(BANS);
     await sidebar().findByRole('link', {
       name: 'Usuários 1 pedido de banimento pendente',
@@ -270,7 +296,7 @@ describe('Painel — barra lateral e migalha', () => {
     await user.click(
       screen.getByRole('tab', { name: /Solicitações de banimento/ }),
     );
-    await user.click(screen.getByRole('button', { name: 'Rejeitar' }));
+    await user.click(await screen.findByRole('button', { name: 'Rejeitar' }));
     expect(
       await sidebar().findByRole('link', { name: 'Usuários' }),
     ).toBeInTheDocument();
@@ -381,7 +407,9 @@ describe('Painel — abas de Usuários', () => {
     const panel = document.getElementById(
       requests.getAttribute('aria-controls')!,
     )!;
-    expect(within(panel).getByText('Ofensas repetidas')).toBeInTheDocument();
+    expect(
+      await within(panel).findByText('Ofensas repetidas'),
+    ).toBeInTheDocument();
   });
 });
 
@@ -394,7 +422,9 @@ describe('Painel — Papéis e permissões', () => {
     for (const role of ['button', 'checkbox', 'switch', 'textbox', 'link'])
       expect(within(panel).queryByRole(role)).not.toBeInTheDocument();
     expect(screen.queryByRole('searchbox')).not.toBeInTheDocument();
-    await waitFor(() => expect(moderationService.listUsers).toHaveBeenCalled());
+    await waitFor(() =>
+      expect(moderationService.listBanRequests).toHaveBeenCalled(),
+    );
   });
 
   // [Dev, Admin, Editor, Leitor], conferido nas permissões do backend.
@@ -435,7 +465,9 @@ describe('Painel — gaveta do celular', () => {
     const user = userEvent.setup();
     mockAuth('admin');
     renderAdmin(path);
-    await waitFor(() => expect(moderationService.listUsers).toHaveBeenCalled());
+    await waitFor(() =>
+      expect(moderationService.listBanRequests).toHaveBeenCalled(),
+    );
     const button = screen.getByRole('button', { name: 'Abrir menu' });
     expect(button).toHaveAttribute('aria-expanded', 'false');
     const drawer = screen.getByRole('complementary');

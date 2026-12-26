@@ -338,10 +338,81 @@
   margin-top: 2px;
 }
 
-/* Search */
+/* O editor não recebe "Contas suspensas": três cartões. */
+.admin__stats--three {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+/* Busca e filtro das listas */
+.admin__list-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-3) var(--sp-4);
+}
+
 .admin__search {
   position: relative;
   max-width: 400px;
+}
+
+/* Só na linha de filtros: solta na coluna da página, viraria altura. */
+.admin__list-controls .admin__search {
+  flex: 1 1 240px;
+}
+
+.admin__filter {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  font-size: var(--text-sm);
+}
+
+.admin__filter label {
+  font-weight: 600;
+  color: var(--clr-muted);
+}
+
+.admin__filter select {
+  min-width: 128px;
+  padding: var(--sp-3) var(--sp-4);
+  border: 1.5px solid var(--clr-border);
+  border-radius: var(--radius-full);
+  font: inherit;
+  background: var(--clr-white);
+  color: var(--clr-text);
+  cursor: pointer;
+}
+
+.admin__filter select:focus-visible {
+  border-color: var(--clr-primary);
+  outline: 2px solid var(--clr-primary);
+  outline-offset: 2px;
+}
+
+/* Página anterior à vista enquanto a próxima carrega. */
+.admin__list {
+  transition: opacity var(--t-fast);
+}
+
+.admin__list[aria-busy='true'] {
+  opacity: 0.55;
+}
+
+.admin__list-error {
+  display: grid;
+  justify-items: center;
+  gap: var(--sp-4);
+}
+
+.admin__ban-requested {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  font-size: var(--text-xs); /* O do botão que ele substitui: cabe na coluna. */
+  font-weight: 600;
+  color: var(--clr-muted);
+  white-space: nowrap;
 }
 
 .admin__search svg {
@@ -392,6 +463,12 @@
   margin-top: var(--sp-1);
   font-size: var(--text-sm);
   color: var(--clr-muted);
+}
+
+/* Recebe o foco só por código, ao trocar de página. */
+.admin__section h2[tabindex='-1'] {
+  outline: none;
+  scroll-margin-top: var(--sp-6);
 }
 
 .admin__section h2 span {
@@ -1546,7 +1623,8 @@
   background: #fff5f5 !important;
 }
 .admin__unban-btn {
-  color: var(--clr-success) !important;
+  /* Tom do Auth.css: o --clr-success dá menos de 4,5:1 sobre --clr-bg. */
+  color: #047857 !important;
 }
 
 .admin__confirm-ban {

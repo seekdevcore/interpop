@@ -436,14 +436,34 @@ export const authHandlers = [
           u.last_name,
         ]),
       )
-      .sort((a, b) => b.date_joined.localeCompare(a.date_joined));
+      .sort(
+        (a, b) =>
+          b.date_joined.localeCompare(a.date_joined) ||
+          a.id.localeCompare(b.id),
+      );
     const page = paginate(request, items);
     if (page.error) return page.error;
     return json({
       ...page.body,
       results: page.body.results.map((u) =>
-        admin ? adminUser(demoDb, u) : staffUser(demoDb, u),
+        admin
+          ? adminUser(demoDb, u, auth.user)
+          : staffUser(demoDb, u, auth.user),
       ),
+    });
+  }),
+
+  // Antes de `/auth/users/:id/`, que também casaria com "summary".
+  route('get', '/auth/users/summary/', () => {
+    const auth = authenticate({ allow: isStaff });
+    if (auth.error) return auth.error;
+    const { users } = demoDb.state;
+    const banned = users.filter((u) => u.is_banned).length;
+    return json({
+      total: users.length,
+      active: users.length - banned,
+      staff: users.filter(isAdmin).length,
+      ...(isAdmin(auth.user) && { banned }),
     });
   }),
 
@@ -453,7 +473,9 @@ export const authHandlers = [
     const user = demoDb.findUser(params.id);
     if (!user) return detail(MSG.notFound('User'), 404);
     return json(
-      isAdmin(auth.user) ? adminUser(demoDb, user) : staffUser(demoDb, user),
+      isAdmin(auth.user)
+        ? adminUser(demoDb, user, auth.user)
+        : staffUser(demoDb, user, auth.user),
     );
   }),
 ];

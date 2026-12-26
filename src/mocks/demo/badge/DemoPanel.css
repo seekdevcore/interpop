@@ -21,6 +21,12 @@
   line-height: 1.4;
 }
 
+/* No fim do Painel, o botão flutuante cobria a "Próxima" da paginação:
+   sobra espaço para rolar a lista acima dele (44px + as margens). */
+#root .admin__main {
+  padding-bottom: calc(44px + 3 * var(--sp-4, 16px));
+}
+
 .demo-panel button {
   font: inherit;
   cursor: pointer;

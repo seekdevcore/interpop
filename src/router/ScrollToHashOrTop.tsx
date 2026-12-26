@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useLocation, useNavigationType } from 'react-router-dom';
 
 /**
  * Global scroll behaviour for client-side navigation.
@@ -15,6 +15,9 @@ import { useLocation } from 'react-router-dom';
  *
  * Strategy:
  *   - No hash → window.scrollTo({top:0}).
+ *   - Same page with `state: { keepScroll: true }` → leave the scroll alone
+ *     (search and pagination that only change the query string). Going back
+ *     from such an entry counts too.
  *   - With hash → find #id and scrollIntoView, but RE-RUN the scroll at
  *     several checkpoints after navigation (rAF, 80ms, 250ms, 600ms) so
  *     layout shifts from async data loading (article skeletons swapping
@@ -27,13 +30,22 @@ import { useLocation } from 'react-router-dom';
  * Mount this once, inside <BrowserRouter>. It renders nothing.
  */
 export function ScrollToHashOrTop() {
-  const { pathname, hash, key } = useLocation();
+  const { pathname, hash, key, state } = useLocation();
+  const keepScroll = Boolean(
+    (state as { keepScroll?: boolean } | null)?.keepScroll,
+  );
+  const isPop = useNavigationType() === 'POP';
   const prevPathnameRef = useRef<string>(pathname);
+  const prevKeepScrollRef = useRef(false);
 
   useEffect(() => {
     const prevPathname = prevPathnameRef.current;
     const samePage = prevPathname === pathname;
     prevPathnameRef.current = pathname;
+    const leftInPlace = isPop && prevKeepScrollRef.current;
+    prevKeepScrollRef.current = keepScroll;
+
+    if (samePage && !hash && (keepScroll || leftInPlace)) return;
 
     const prefersReduced =
       window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
@@ -73,7 +85,7 @@ export function ScrollToHashOrTop() {
     };
     // `key` changes on every navigation so re-clicking the same link
     // re-triggers the effect.
-  }, [pathname, hash, key]);
+  }, [pathname, hash, key, keepScroll, isPop]);
 
   return null;
 }

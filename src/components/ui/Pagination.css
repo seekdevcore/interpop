@@ -1,0 +1,28 @@
+.pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3) var(--sp-4);
+  font-size: var(--text-sm);
+  color: var(--clr-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.pagination__pages {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+}
+
+/* No celular os botões ocupam a linha toda, com a posição no meio. */
+@media (max-width: 520px) {
+  .pagination,
+  .pagination__pages {
+    justify-content: center;
+  }
+  .pagination__pages {
+    width: 100%;
+    justify-content: space-between;
+  }
+}
