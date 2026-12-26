@@ -7,11 +7,11 @@ interface AdminRouteProps {
 }
 
 /**
- * Gate para rotas do painel editorial (/admin, /criar-publicacao).
+ * Gate para rotas do painel editorial (/admin/*, /criar-publicacao).
  *
  * Permite acesso a quem pode publicar — admin OU editor. A UI dentro de
- * /admin adapta-se ao role: editor vê "Solicitar banimento", admin vê
- * "Banir" + aba de Solicitações com botões aprovar/rejeitar.
+ * /admin adapta-se ao role: editor vê só Pessoas ("Solicitar banimento") e
+ * Publicações; admin vê também Papéis, Banimentos e Métricas.
  *
  * Usuários comuns (role=user) são redirecionados para a home.
  */

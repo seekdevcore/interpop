@@ -95,8 +95,9 @@ export function AppRouter() {
             para /login se não logado). Sem AdminRoute porque qualquer usuário
             autenticado (incluindo leitor comum) pode editar seu próprio perfil. */}
           <Route path="/perfil" element={<Perfil />} />
+          {/* Um endereço por seção (fatia 10a): a Admin lê o resto do caminho. */}
           <Route
-            path="/admin"
+            path="/admin/*"
             element={
               <AdminRoute>
                 <Suspense fallback={<RouteLoader />}>
