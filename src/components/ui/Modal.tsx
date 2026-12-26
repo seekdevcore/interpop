@@ -29,6 +29,14 @@ export function Modal({
   // montados juntos colidiam (id duplicado + aria-labelledby ambíguo).
   const titleId = useId();
 
+  // O onClose mais recente vai por ref para o efeito de foco não rodar de novo
+  // quando o pai renderiza. Com onClose nas dependências, cada tecla digitada
+  // num campo do modal levava o foco para o botão "Fechar" (U22).
+  const onCloseRef = useRef(onClose);
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  });
+
   // Focus management + Esc + scroll lock (C5 / WCAG 2.4.3 do Improvement-system §11.4).
   // - Ao abrir: memoriza foco anterior + move foco pro primeiro focusable do modal.
   // - Tab/Shift+Tab fica preso dentro do modal (trap).
@@ -52,7 +60,7 @@ export function Modal({
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.stopPropagation();
-        onClose();
+        onCloseRef.current();
         return;
       }
       if (e.key !== 'Tab') return;
@@ -86,7 +94,7 @@ export function Modal({
       // Restaura foco no trigger (ou body se elemento sumiu).
       previouslyFocused.current?.focus?.();
     };
-  }, [open, onClose]);
+  }, [open]);
 
   if (!open) return null;
 

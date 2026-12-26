@@ -7,9 +7,17 @@
  *     também entram no painel. O cargo agora vem de currentUser.role.
  *   - Selos de cargo, cards de KPI e aviso do modal de banir usavam emoji.
  *     Agora são SVG do lucide-react com aria-hidden.
+ *   - U22: o modal de banir perdia o foco a cada tecla do motivo.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import type { ApiUser } from '@/services/authService';
 import { useAuth } from '@/contexts/AuthContext';
@@ -22,6 +30,8 @@ vi.mock('@/services/moderationService', () => ({
     listUsers: vi.fn(),
     listBans: vi.fn(),
     listBanRequests: vi.fn(),
+    ban: vi.fn(),
+    createBanRequest: vi.fn(),
   },
 }));
 vi.mock('@/services/metricsService', () => ({ default: { get: vi.fn() } }));
@@ -91,6 +101,8 @@ beforeEach(() => {
   vi.mocked(moderationService.listUsers).mockReturnValue(page(USERS));
   vi.mocked(moderationService.listBans).mockReturnValue(page([]));
   vi.mocked(moderationService.listBanRequests).mockReturnValue(page([]));
+  vi.mocked(moderationService.ban).mockResolvedValue({} as never);
+  vi.mocked(moderationService.createBanRequest).mockResolvedValue({} as never);
 });
 
 describe('Admin — rodapé da sidebar', () => {
@@ -229,5 +241,68 @@ describe('Admin — aba Usuários vista pelo admin', () => {
     fireEvent.change(input, { target: { value: 'lia@example.com' } });
     expect(within(table).getByText('lia@example.com')).toBeInTheDocument();
     expect(within(table).queryByText('Caio Melo')).not.toBeInTheDocument();
+  });
+});
+
+// U22: digitar "abc" deixava só "a", e o espaço fechava o modal.
+describe('Admin — motivo do banimento digitado por inteiro', () => {
+  const REASON = 'Ofensas repetidas a outros leitores';
+  const TRIGGER = 'Comentário de 25/12';
+
+  async function fillBanModal(role: Role, openLabel: string) {
+    const user = userEvent.setup();
+    mockAuth(role);
+    renderAdmin();
+    const table = await screen.findByRole('table');
+    const row = within(table).getByText('Lia Prado').closest('tr')!;
+    await user.click(within(row).getByRole('button', { name: openLabel }));
+
+    const dialog = screen.getByRole('dialog');
+    const reason = within(dialog).getByLabelText(/Motivo do banimento/);
+    await user.click(reason);
+    await user.keyboard(REASON);
+    expect(reason).toHaveValue(REASON);
+    expect(reason).toHaveFocus();
+
+    const trigger = within(dialog).getByLabelText(/Mensagem que originou/);
+    await user.click(trigger);
+    await user.keyboard(TRIGGER);
+    expect(trigger).toHaveValue(TRIGGER);
+    return { user, dialog };
+  }
+
+  it('admin: o banimento sai com o motivo e a mensagem completos', async () => {
+    const { user, dialog } = await fillBanModal('admin', 'Banir');
+    await user.click(
+      within(dialog).getByRole('button', { name: 'Confirmar banimento' }),
+    );
+
+    expect(moderationService.ban).toHaveBeenCalledExactlyOnceWith({
+      user_id: '13',
+      reason: REASON,
+      trigger_message: TRIGGER,
+    });
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+  });
+
+  it('editor: a solicitação sai com o motivo e a mensagem completos', async () => {
+    const { user, dialog } = await fillBanModal(
+      'editor',
+      'Solicitar banimento',
+    );
+    await user.click(
+      within(dialog).getByRole('button', { name: 'Enviar solicitação' }),
+    );
+
+    expect(moderationService.createBanRequest).toHaveBeenCalledExactlyOnceWith({
+      target_id: '13',
+      reason: REASON,
+      trigger_message: TRIGGER,
+    });
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
   });
 });
