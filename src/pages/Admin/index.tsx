@@ -1,10 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import {
   Ban,
-  ChartNoAxesColumn,
-  FileText,
-  LogOut,
   Plus,
   Shield,
   TriangleAlert,
@@ -12,12 +9,10 @@ import {
   Users,
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
-import { ArrowLink } from '@/components/ui/ArrowLink';
 import { Avatar } from '@/components/ui/Avatar';
 import { Button } from '@/components/ui/Button';
+import { ButtonLink } from '@/components/ui/ButtonLink';
 import { Modal } from '@/components/ui/Modal';
-import { RoleLabel } from '@/components/ui/RoleLabel';
-import { ROLE_META } from '@/components/ui/roleMeta';
 import moderationService, {
   type ApiBan,
   type ApiBanRequest,
@@ -26,18 +21,25 @@ import metricsService, {
   type AdminMetricsResponse,
   type MetricsPeriod,
 } from '@/services/metricsService';
+import { NotFound } from '@/pages/NotFound';
 import { MetricsDashboard } from './MetricsDashboard';
+import { AdminHeader } from './AdminHeader';
 import { AdminPosts } from './AdminPosts';
+import { AdminSidebar } from './AdminSidebar';
+import { BansSection, type BansView } from './BansSection';
+import { PeopleSection } from './PeopleSection';
+import { RolesPermissions } from './RolesPermissions';
+import { TabList, TabPanel } from './Tabs';
+import { ADMIN_PATHS, resolveSection, type AdminSection } from './sections';
+import { useAdminMenu } from './useAdminMenu';
+import { userHandle } from './userHandle';
 import { HeroKpi } from './_metrics/HeroKpi';
 import { SmallStat } from './_metrics/SmallStat';
 import { ArticleRanking } from './_metrics/ArticleRanking';
 import type { ApiUser as ModerationUser } from '@/services/authService';
 import { extractApiError } from '@/utils/extractApiError';
-import interpopLogo from '@/assets/interpop-logo.svg';
 import './Admin.css';
 
-type Tab = 'usuarios' | 'publicacoes' | 'banimentos' | 'metricas';
-type BanSubTab = 'ativos' | 'solicitacoes';
 type MetricsView = 'simples' | 'dashboard';
 
 const PERIOD_LABELS: { key: MetricsPeriod; label: string }[] = [
@@ -59,38 +61,71 @@ interface UnbanModalState {
   ban: ApiBan | null;
 }
 
-/** Linha abaixo do nome: o editor não recebe e-mail da API (U11), vê o @. */
-const userHandle = (user: ModerationUser) => user.email ?? `@${user.username}`;
+const USER_TABS = [
+  {
+    key: 'pessoas' as AdminSection,
+    label: 'Pessoas',
+    to: ADMIN_PATHS.pessoas,
+    Icon: Users,
+  },
+  {
+    key: 'permissoes' as AdminSection,
+    label: 'Papéis e permissões',
+    to: ADMIN_PATHS.permissoes,
+    Icon: Shield,
+  },
+  {
+    key: 'banimentos' as AdminSection,
+    label: 'Banimentos',
+    to: ADMIN_PATHS.banimentos,
+    Icon: Ban,
+  },
+];
 
+/** Lê a seção no endereço. O painel não remonta ao trocar de seção. */
 export function Admin() {
+  const { isAdmin } = useAuth();
+  const { pathname } = useLocation();
+  const resolved = resolveSection(pathname, isAdmin);
+
+  if (!resolved) return <NotFound />;
+  return (
+    <>
+      {resolved.redirectTo && <Navigate to={resolved.redirectTo} replace />}
+      <AdminPanel section={resolved.section} />
+    </>
+  );
+}
+
+function AdminPanel({ section }: { section: AdminSection }) {
   // `isAdmin` vem do AuthContext e já trata dev como admin++ (dono/criador).
   // NÃO recomputar localmente — antes recomputava só `role === 'admin'` e o
   // dev perdia tab Métricas, ações de ban etc.
   const { currentUser, isAdmin, logout } = useAuth();
   const navigate = useNavigate();
+  const menu = useAdminMenu(useLocation().key);
 
-  const [tab, setTab] = useState<Tab>('usuarios');
+  const isMetrics = section === 'metricas';
+  const isUsers = !isMetrics && section !== 'publicacoes';
+
   const [search, setSearch] = useState('');
 
   const [users, setUsers] = useState<ModerationUser[]>([]);
   const [bans, setBans] = useState<ApiBan[]>([]);
   const [banRequests, setBanRequests] = useState<ApiBanRequest[]>([]);
+  // Total de pedidos pendentes (`count` da API): a lista traz só uma página.
+  const [pendingCount, setPendingCount] = useState(0);
   const [loadingUsers, setLoadingUsers] = useState(true);
   const [loadingBans, setLoadingBans] = useState(true);
   const [loadingBanReqs, setLoadingBanReqs] = useState(true);
 
-  // ── Banimentos sub-tabs ──
-  // Editor não vê sub-tab "Usuários banidos" (admin-only endpoint), então
-  // inicia direto em 'solicitacoes' — única que ele consegue ver.
-  const [banTab, setBanTab] = useState<BanSubTab>(
-    isAdmin ? 'ativos' : 'solicitacoes',
-  );
+  const [bansView, setBansView] = useState<BansView>('ativos');
 
   // ── Métricas ──
   const [metricsPeriod, setMetricsPeriod] = useState<MetricsPeriod>('week');
   const [metricsView, setMetricsView] = useState<MetricsView>('simples');
   const [metrics, setMetrics] = useState<AdminMetricsResponse | null>(null);
-  const [loadingMetrics, setLoadingMetrics] = useState(false);
+  const [loadingMetrics, setLoadingMetrics] = useState(true);
 
   const [banModal, setBanModal] = useState<BanModalState>({
     open: false,
@@ -112,7 +147,7 @@ export function Admin() {
   //
   //   1. O fetch inicial (montagem) NÃO chama setLoadingX(true) — o useState
   //      já é inicializado em `true`. Apenas o `.finally` flipa para `false`.
-  //   2. Os fetchers reusáveis (fetchUsers, fetchBans, loadMetrics) são
+  //   2. Os fetchers reusáveis (fetchUsers, fetchBans, fetchBanRequests) são
   //      chamados de event handlers / callbacks de mutação, nunca de effects.
   //   3. A flag `cancelled` evita setState após desmontagem.
 
@@ -138,19 +173,37 @@ export function Admin() {
     setLoadingBanReqs(true);
     moderationService
       .listBanRequests({ status: 'pending' })
-      .then((r) => setBanRequests(r.data.results))
+      .then((r) => {
+        setBanRequests(r.data.results);
+        setPendingCount(r.data.count);
+      })
       .catch(() => setApiError('Erro ao carregar solicitações de banimento.'))
       .finally(() => setLoadingBanReqs(false));
   }, []);
 
-  const loadMetrics = useCallback((period: MetricsPeriod) => {
-    setLoadingMetrics(true);
+  // Métricas carrega ao abrir a seção e a cada troca de período.
+  useEffect(() => {
+    if (!isMetrics) return;
+    let cancelled = false;
+
     metricsService
-      .get(period)
-      .then((r) => setMetrics(r.data))
-      .catch(() => setApiError('Erro ao carregar métricas.'))
-      .finally(() => setLoadingMetrics(false));
-  }, []);
+      .get(metricsPeriod)
+      .then((r) => {
+        if (!cancelled) setMetrics(r.data);
+      })
+      .catch(() => {
+        if (!cancelled) setApiError('Erro ao carregar métricas.');
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingMetrics(false);
+      });
+
+    return () => {
+      cancelled = true;
+      // A próxima carga já começa como "carregando".
+      setLoadingMetrics(true);
+    };
+  }, [isMetrics, metricsPeriod]);
 
   // Mount-only initial fetch. Não chama fetchUsers/fetchBans para evitar o
   // setLoadingX(true) síncrono dentro do effect — o estado inicial já é true.
@@ -169,8 +222,7 @@ export function Admin() {
         if (!cancelled) setLoadingUsers(false);
       });
 
-    // Bans (lista de banidos atuais) é admin-only no backend (IsAdminUser).
-    // Editor não precisa ver — pula o fetch pra evitar 403 ruidoso no console.
+    // Banidos e pedidos são da aba Banimentos, que o editor não tem.
     if (isAdmin) {
       moderationService
         .listBans()
@@ -183,21 +235,21 @@ export function Admin() {
         .finally(() => {
           if (!cancelled) setLoadingBans(false);
         });
-    } else {
-      setLoadingBans(false);
-    }
 
-    moderationService
-      .listBanRequests({ status: 'pending' })
-      .then((r) => {
-        if (!cancelled) setBanRequests(r.data.results);
-      })
-      .catch(() => {
-        if (!cancelled) setApiError('Erro ao carregar solicitações.');
-      })
-      .finally(() => {
-        if (!cancelled) setLoadingBanReqs(false);
-      });
+      moderationService
+        .listBanRequests({ status: 'pending' })
+        .then((r) => {
+          if (cancelled) return;
+          setBanRequests(r.data.results);
+          setPendingCount(r.data.count);
+        })
+        .catch(() => {
+          if (!cancelled) setApiError('Erro ao carregar solicitações.');
+        })
+        .finally(() => {
+          if (!cancelled) setLoadingBanReqs(false);
+        });
+    }
 
     return () => {
       cancelled = true;
@@ -256,7 +308,6 @@ export function Admin() {
           reason: banModal.reason.trim(),
           trigger_message: banModal.triggerMessage.trim(),
         });
-        fetchBanRequests();
       }
       setBanModal({ open: false, user: null, reason: '', triggerMessage: '' });
       fetchUsers();
@@ -316,111 +367,115 @@ export function Admin() {
 
   // ── Render ───────────────────────────────────────────────────────────────
 
+  // Cartões e busca: iguais em Pessoas e Banimentos.
+  const overview = (
+    <>
+      <div className="admin__stats">
+        {stats.map((s) => (
+          <div
+            key={s.label}
+            className={`admin__stat-card ${s.highlight ? 'admin__stat-card--danger' : ''}`}
+          >
+            <span className="admin__stat-icon">
+              <s.Icon size={20} />
+            </span>
+            {/* dl/dt/dd: par rótulo→valor é semanticamente uma definição,
+                    e o WAVE não marca dt/dd como "possible heading" (que era o
+                    alerta nos números grandes). column-reverse mantém o valor no topo. */}
+            <dl className="admin__stat-text">
+              <dt className="admin__stat-label">{s.label}</dt>
+              <dd className="admin__stat-value">{s.value}</dd>
+            </dl>
+          </div>
+        ))}
+      </div>
+      <div className="admin__search">
+        <svg
+          viewBox="0 0 20 20"
+          fill="none"
+          aria-hidden="true"
+          width="16"
+          height="16"
+        >
+          <circle
+            cx="8.5"
+            cy="8.5"
+            r="5.5"
+            stroke="currentColor"
+            strokeWidth="1.8"
+          />
+          <path
+            d="M13 13l3 3"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+          />
+        </svg>
+        <input
+          type="search"
+          placeholder={
+            isAdmin ? 'Buscar por nome ou e-mail...' : 'Buscar por nome ou @...'
+          }
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          aria-label="Buscar usuário"
+        />
+      </div>
+    </>
+  );
+
+  const people = (
+    <>
+      {overview}
+      <PeopleSection
+        users={filteredUsers}
+        loading={loadingUsers}
+        isAdmin={isAdmin}
+        onBan={(user) =>
+          setBanModal({ open: true, user, reason: '', triggerMessage: '' })
+        }
+      />
+    </>
+  );
+
   return (
     <div className="admin">
-      {/* ── Sidebar ── */}
-      <aside className="admin__sidebar">
-        <div className="admin__brand">
-          <img src={interpopLogo} alt="Interpop" className="admin__brand-img" />
-          <span className="admin__brand-badge">Admin</span>
-        </div>
+      <AdminSidebar
+        id="admin-menu"
+        section={section}
+        isAdmin={isAdmin}
+        currentUser={currentUser}
+        pendingCount={pendingCount}
+        open={menu.open}
+        onClose={menu.closeMenu}
+        closeButtonRef={menu.closeButtonRef}
+        onLogout={handleLogout}
+      />
+      {menu.open && (
+        <div
+          className="admin__scrim"
+          onClick={menu.closeMenu}
+          aria-hidden="true"
+        />
+      )}
 
-        <nav className="admin__nav">
-          <button
-            className={`admin__nav-item ${tab === 'usuarios' ? 'admin__nav-item--active' : ''}`}
-            onClick={() => setTab('usuarios')}
-          >
-            <Users size={18} />
-            Usuários
-            <span className="admin__nav-badge">{activeUsers.length}</span>
-          </button>
-
-          <button
-            className={`admin__nav-item ${tab === 'publicacoes' ? 'admin__nav-item--active' : ''}`}
-            onClick={() => setTab('publicacoes')}
-          >
-            <FileText size={18} />
-            Publicações
-          </button>
-
-          <button
-            className={`admin__nav-item ${tab === 'banimentos' ? 'admin__nav-item--active' : ''}`}
-            onClick={() => setTab('banimentos')}
-          >
-            <Ban size={18} />
-            Banimentos
-            {bans.length > 0 && (
-              <span className="admin__nav-badge admin__nav-badge--danger">
-                {bans.length}
-              </span>
-            )}
-          </button>
-
-          {/* Métricas — admin only (endpoint backend IsAdminUser).
-              Editor não vê o link nem consegue carregar (skip fetch). */}
-          {isAdmin && (
-            <button
-              className={`admin__nav-item ${tab === 'metricas' ? 'admin__nav-item--active' : ''}`}
-              onClick={() => {
-                setTab('metricas');
-                loadMetrics(metricsPeriod);
-              }}
-            >
-              <ChartNoAxesColumn size={18} />
-              Métricas
-            </button>
-          )}
-        </nav>
-
-        <div className="admin__sidebar-footer">
-          <div className="admin__current-user">
-            <Avatar
-              src={currentUser?.avatar ?? null}
-              initial={currentUser?.avatar_initial ?? ''}
-              className="admin__avatar"
-            />
-            <div>
-              <p className="admin__user-name">{currentUser?.full_name}</p>
-              {/* Cargo real: dev e editor também entram no painel. */}
-              {currentUser && (
-                <p className="admin__user-role">
-                  {ROLE_META[currentUser.role].label}
-                </p>
-              )}
-            </div>
-          </div>
-          <div className="admin__footer-actions">
-            <ArrowLink to="/" direction="back" onDark>
-              Voltar ao site
-            </ArrowLink>
-            <button
-              className="admin__back-link admin__back-link--danger"
-              onClick={handleLogout}
-            >
-              <LogOut size={18} />
-              Sair
-            </button>
-          </div>
-        </div>
-      </aside>
-
-      {/* ── Main ── */}
-      <div className="admin__main">
-        {/* Header */}
-        <div className="admin__header">
-          <div>
-            <h1>Painel Administrativo</h1>
-            <p>Gerencie usuários, banimentos e publicações da plataforma.</p>
-          </div>
-          <Button
-            variant="primary"
-            size="lg"
-            onClick={() => navigate('/criar-publicacao')}
-          >
-            <Plus size={18} strokeWidth={2.5} />
-            Nova publicação
-          </Button>
-        </div>
+      {/* ── Main ── (`inert`: com a gaveta aberta, o teclado fica nela) */}
+      <main className="admin__main" inert={menu.open}>
+        <AdminHeader
+          section={section}
+          menuId="admin-menu"
+          menuOpen={menu.open}
+          onOpenMenu={menu.openMenu}
+          menuButtonRef={menu.openButtonRef}
+          action={
+            section === 'publicacoes' && (
+              <ButtonLink to="/criar-publicacao" size="lg">
+                <Plus size={18} strokeWidth={2.5} aria-hidden="true" />
+                Nova publicação
+              </ButtonLink>
+            )
+          }
+        />
 
         {apiError && (
           <p className="admin__api-error" role="alert">
@@ -428,389 +483,57 @@ export function Admin() {
           </p>
         )}
 
-        {/* Stats — escondido em Métricas (duplicaria KPIs) e em Publicações
-            (a aba tem seu próprio bloco de stats com semântica diferente). */}
-        {tab !== 'metricas' && tab !== 'publicacoes' && (
-          <div className="admin__stats">
-            {stats.map((s) => (
-              <div
-                key={s.label}
-                className={`admin__stat-card ${s.highlight ? 'admin__stat-card--danger' : ''}`}
-              >
-                <span className="admin__stat-icon">
-                  <s.Icon size={20} />
-                </span>
-                {/* dl/dt/dd: par rótulo→valor é semanticamente uma definição,
-                    e o WAVE não marca dt/dd como "possible heading" (que era o
-                    alerta nos números grandes). column-reverse mantém o valor no topo. */}
-                <dl className="admin__stat-text">
-                  <dt className="admin__stat-label">{s.label}</dt>
-                  <dd className="admin__stat-value">{s.value}</dd>
-                </dl>
-              </div>
-            ))}
-          </div>
-        )}
-
-        {/* Search — só nas abas de usuários/banimentos (Publicações e Métricas
-            têm seus próprios filtros, com semântica diferente). */}
-        {tab !== 'metricas' && tab !== 'publicacoes' && (
-          <div className="admin__search">
-            <svg
-              viewBox="0 0 20 20"
-              fill="none"
-              aria-hidden="true"
-              width="16"
-              height="16"
-            >
-              <circle
-                cx="8.5"
-                cy="8.5"
-                r="5.5"
-                stroke="currentColor"
-                strokeWidth="1.8"
-              />
-              <path
-                d="M13 13l3 3"
-                stroke="currentColor"
-                strokeWidth="1.8"
-                strokeLinecap="round"
-              />
-            </svg>
-            <input
-              type="search"
-              placeholder={
-                isAdmin
-                  ? 'Buscar por nome ou e-mail...'
-                  : 'Buscar por nome ou @...'
-              }
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              aria-label="Buscar usuário"
+        {/* ── Usuários ── o editor só tem Pessoas, então não há abas. */}
+        {isUsers && !isAdmin && people}
+        {isUsers && isAdmin && (
+          <>
+            <TabList
+              id="users"
+              label="Seções de usuários"
+              selected={section}
+              items={USER_TABS}
             />
-          </div>
+            <TabPanel id="users" tab="pessoas" active={section === 'pessoas'}>
+              {people}
+            </TabPanel>
+            <TabPanel
+              id="users"
+              tab="permissoes"
+              active={section === 'permissoes'}
+            >
+              <RolesPermissions />
+            </TabPanel>
+            <TabPanel
+              id="users"
+              tab="banimentos"
+              active={section === 'banimentos'}
+            >
+              {overview}
+              <BansSection
+                view={bansView}
+                onViewChange={setBansView}
+                bans={filteredBans}
+                loadingBans={loadingBans}
+                onUnban={(ban) => setUnbanModal({ open: true, ban })}
+                requests={banRequests}
+                pendingCount={pendingCount}
+                loadingRequests={loadingBanReqs}
+                onDecide={decideBanRequest}
+                submitting={submitting}
+              />
+            </TabPanel>
+          </>
         )}
 
-        {/* ── Tab: Usuários ── */}
-        {tab === 'usuarios' && (
-          <section className="admin__section" aria-labelledby="users-heading">
-            <h2 id="users-heading">
-              Usuários ativos
-              <span>{filteredUsers.length}</span>
-            </h2>
-
-            {loadingUsers ? (
-              <div className="admin__empty">Carregando…</div>
-            ) : filteredUsers.length === 0 ? (
-              <div className="admin__empty">Nenhum usuário encontrado.</div>
-            ) : (
-              <div className="admin__table-wrapper">
-                <table className="admin__table">
-                  <thead>
-                    <tr>
-                      <th>Usuário</th>
-                      <th>Cargo</th>
-                      <th>Membro desde</th>
-                      <th>Publicações</th>
-                      <th>Ações</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {filteredUsers.map((user) => (
-                      <tr key={user.id}>
-                        <td>
-                          <div className="admin__user-cell">
-                            <Avatar
-                              src={user.avatar}
-                              initial={user.avatar_initial}
-                              className="admin__avatar admin__avatar--sm"
-                            />
-                            <div>
-                              <p className="admin__user-cell-name">
-                                {user.full_name}
-                              </p>
-                              <p className="admin__user-cell-email">
-                                {userHandle(user)}
-                              </p>
-                            </div>
-                          </div>
-                        </td>
-                        <td>
-                          <span
-                            className={`admin__role-badge admin__role-badge--${user.role}`}
-                          >
-                            <RoleLabel role={user.role} />
-                          </span>
-                        </td>
-                        <td className="admin__cell-muted">
-                          {new Date(user.date_joined).toLocaleDateString(
-                            'pt-BR',
-                          )}
-                        </td>
-                        <td className="admin__cell-muted">—</td>
-                        <td>
-                          {/* Dev e Admin são imunes a ban (defense-in-depth no backend) */}
-                          {user.role !== 'admin' && user.role !== 'dev' && (
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              className="admin__ban-btn"
-                              onClick={() =>
-                                setBanModal({
-                                  open: true,
-                                  user,
-                                  reason: '',
-                                  triggerMessage: '',
-                                })
-                              }
-                            >
-                              {isAdmin ? 'Banir' : 'Solicitar banimento'}
-                            </Button>
-                          )}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </section>
-        )}
-
-        {/* ── Tab: Publicações ── */}
-        {tab === 'publicacoes' && (
+        {/* ── Publicações ── */}
+        {section === 'publicacoes' && (
           <AdminPosts currentUser={currentUser} isAdmin={isAdmin} />
         )}
 
-        {/* ── Tab: Banimentos ── */}
-        {tab === 'banimentos' && (
-          <section className="admin__section" aria-labelledby="bans-heading">
-            <h2 id="bans-heading" className="admin__section-title">
-              <span>Banimentos</span>
-            </h2>
-
-            {/* Sub-tabs — "Usuários banidos" só pra admin (endpoint /bans/
-                é IsAdminUser). Editor vê só Solicitações. */}
-            <div
-              className="admin__subtabs"
-              role="tablist"
-              aria-label="Visão de banimentos"
-            >
-              {isAdmin && (
-                <button
-                  role="tab"
-                  aria-selected={banTab === 'ativos'}
-                  className={`admin__subtab ${banTab === 'ativos' ? 'admin__subtab--active' : ''}`}
-                  onClick={() => setBanTab('ativos')}
-                >
-                  Usuários banidos
-                  <span className="admin__subtab-count">
-                    {filteredBans.length}
-                  </span>
-                </button>
-              )}
-              <button
-                role="tab"
-                aria-selected={banTab === 'solicitacoes'}
-                className={`admin__subtab ${banTab === 'solicitacoes' ? 'admin__subtab--active' : ''}`}
-                onClick={() => setBanTab('solicitacoes')}
-              >
-                Solicitações de banimento
-                <span className="admin__subtab-count">
-                  {banRequests.length}
-                </span>
-              </button>
-            </div>
-
-            {banTab === 'solicitacoes' &&
-              (loadingBanReqs ? (
-                <div className="admin__empty">Carregando…</div>
-              ) : banRequests.length === 0 ? (
-                <div className="admin__empty">
-                  <p style={{ fontWeight: 600, marginBottom: 'var(--sp-2)' }}>
-                    Nenhuma solicitação pendente
-                  </p>
-                  <p
-                    style={{
-                      fontSize: 'var(--text-sm)',
-                      color: 'var(--clr-muted)',
-                    }}
-                  >
-                    Editores podem solicitar banimentos de usuários — aparecem
-                    aqui para sua aprovação.
-                  </p>
-                </div>
-              ) : (
-                <div className="admin__bans-list">
-                  {banRequests.map((r) => (
-                    <div key={r.id} className="admin__ban-card">
-                      <div className="admin__ban-card-header">
-                        <div className="admin__user-cell">
-                          <Avatar
-                            src={r.target.avatar}
-                            initial={r.target.avatar_initial}
-                            className="admin__avatar admin__avatar--sm"
-                          />
-                          <div>
-                            <p className="admin__user-cell-name">
-                              {r.target.full_name}
-                            </p>
-                            <p className="admin__user-cell-email">
-                              {r.target.email}
-                            </p>
-                          </div>
-                        </div>
-                        <div className="admin__ban-card-meta">
-                          <p className="admin__cell-muted admin__cell-nowrap">
-                            Solicitada em{' '}
-                            {new Date(r.created_at).toLocaleString('pt-BR')}
-                          </p>
-                          <p className="admin__cell-muted">
-                            por{' '}
-                            <strong>{r.requested_by?.full_name ?? '—'}</strong>
-                          </p>
-                        </div>
-                        {isAdmin && (
-                          <div style={{ display: 'flex', gap: 'var(--sp-2)' }}>
-                            <Button
-                              variant="primary"
-                              size="sm"
-                              onClick={() => decideBanRequest(r, 'approve')}
-                              disabled={submitting}
-                            >
-                              Aprovar
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => decideBanRequest(r, 'reject')}
-                              disabled={submitting}
-                            >
-                              Rejeitar
-                            </Button>
-                          </div>
-                        )}
-                      </div>
-
-                      <div className="admin__ban-card-body">
-                        <p className="admin__ban-label">
-                          Motivo da solicitação
-                        </p>
-                        <p className="admin__reason">{r.reason}</p>
-
-                        {r.trigger_message && (
-                          <div className="admin__trigger-message" role="note">
-                            <p className="admin__trigger-message-label">
-                              <svg
-                                viewBox="0 0 16 16"
-                                fill="currentColor"
-                                width="14"
-                                height="14"
-                                aria-hidden="true"
-                              >
-                                <path d="M8 1a7 7 0 1 0 0 14A7 7 0 0 0 8 1zM7.5 4.5a.5.5 0 1 1 1 0v3a.5.5 0 0 1-1 0v-3zm.5 6a.75.75 0 1 1 0-1.5.75.75 0 0 1 0 1.5z" />
-                              </svg>
-                              Mensagem que originou
-                            </p>
-                            <blockquote className="admin__trigger-message-text">
-                              {r.trigger_message}
-                            </blockquote>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              ))}
-
-            {banTab === 'ativos' &&
-              (loadingBans ? (
-                <div className="admin__empty">Carregando…</div>
-              ) : filteredBans.length === 0 ? (
-                <div className="admin__empty">Nenhum banimento registrado.</div>
-              ) : (
-                <div className="admin__bans-list">
-                  {filteredBans.map((b) => (
-                    <div key={b.id} className="admin__ban-card">
-                      <div className="admin__ban-card-header">
-                        <div className="admin__user-cell">
-                          <Avatar
-                            src={b.user.avatar}
-                            initial={b.user.avatar_initial}
-                            className="admin__avatar admin__avatar--sm admin__avatar--banned"
-                          />
-                          <div>
-                            <p className="admin__user-cell-name">
-                              {b.user.full_name}
-                            </p>
-                            <p className="admin__user-cell-email">
-                              {b.user.email}
-                            </p>
-                          </div>
-                        </div>
-                        <div className="admin__ban-card-meta">
-                          <p className="admin__cell-muted admin__cell-nowrap">
-                            Banido em{' '}
-                            {new Date(b.created_at).toLocaleString('pt-BR')}
-                          </p>
-                          <p className="admin__cell-muted">
-                            por <strong>{b.banned_by.full_name}</strong>
-                          </p>
-                        </div>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="admin__unban-btn"
-                          onClick={() => setUnbanModal({ open: true, ban: b })}
-                        >
-                          Desbanir
-                        </Button>
-                      </div>
-
-                      <div className="admin__ban-card-body">
-                        <p className="admin__ban-label">Motivo do banimento</p>
-                        <p className="admin__reason">{b.reason}</p>
-
-                        {b.trigger_message && (
-                          <div className="admin__trigger-message" role="note">
-                            <p className="admin__trigger-message-label">
-                              <svg
-                                viewBox="0 0 16 16"
-                                fill="currentColor"
-                                width="14"
-                                height="14"
-                                aria-hidden="true"
-                              >
-                                <path d="M8 1a7 7 0 1 0 0 14A7 7 0 0 0 8 1zM7.5 4.5a.5.5 0 1 1 1 0v3a.5.5 0 0 1-1 0v-3zm.5 6a.75.75 0 1 1 0-1.5.75.75 0 0 1 0 1.5z" />
-                              </svg>
-                              Mensagem que originou o banimento
-                            </p>
-                            <blockquote className="admin__trigger-message-text">
-                              {b.trigger_message}
-                            </blockquote>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              ))}
-          </section>
-        )}
-
-        {/* ── Tab: Métricas ── */}
-        {tab === 'metricas' && (
-          <section className="metrics" aria-labelledby="metrics-heading">
+        {/* ── Métricas ── */}
+        {isMetrics && (
+          <section className="metrics" aria-labelledby="admin-heading">
             <div className="metrics__topbar">
-              <div>
-                <h2 id="metrics-heading" className="metrics__title">
-                  Métricas
-                </h2>
-                <p className="metrics__subtitle">
-                  Visão geral de leitores, engajamento e performance editorial.
-                </p>
-              </div>
-
               <div className="metrics__controls">
                 {/* View toggle — Simples (cards) vs Dashboard (charts) */}
                 <div
@@ -881,10 +604,7 @@ export function Admin() {
                       type="button"
                       className={`metrics__period-btn ${metricsPeriod === key ? 'metrics__period-btn--active' : ''}`}
                       aria-pressed={metricsPeriod === key}
-                      onClick={() => {
-                        setMetricsPeriod(key);
-                        loadMetrics(key);
-                      }}
+                      onClick={() => setMetricsPeriod(key)}
                     >
                       {label}
                     </button>
@@ -1014,7 +734,7 @@ export function Admin() {
             )}
           </section>
         )}
-      </div>
+      </main>
 
       {/* ── Modal: Banir ── */}
       <Modal

@@ -10,19 +10,10 @@
  *   - U22: o modal de banir perdia o foco a cada tecla do motivo.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import {
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-  within,
-} from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router-dom';
-import type { ApiUser } from '@/services/authService';
-import { useAuth } from '@/contexts/AuthContext';
 import moderationService from '@/services/moderationService';
-import { Admin } from '../index';
+import { USERS, mockAuth, page, renderAdmin, type Role } from './helpers';
 
 vi.mock('@/contexts/AuthContext', () => ({ useAuth: vi.fn() }));
 vi.mock('@/services/moderationService', () => ({
@@ -38,56 +29,6 @@ vi.mock('@/services/metricsService', () => ({ default: { get: vi.fn() } }));
 
 const GLYPH = /\p{Extended_Pictographic}|[←↪✕]/u;
 
-type Role = ApiUser['role'];
-
-function makeUser(id: string, role: Role, fullName: string): ApiUser {
-  const [first, last] = fullName.split(' ');
-  return {
-    id,
-    username: first.toLowerCase(),
-    full_name: fullName,
-    first_name: first,
-    last_name: last,
-    email: `${first.toLowerCase()}@example.com`,
-    role,
-    bio: '',
-    avatar: null,
-    avatar_initial: first[0],
-    date_joined: '2026-01-01T00:00:00Z',
-    is_banned: false,
-  };
-}
-
-const USERS = [
-  makeUser('10', 'dev', 'Diego Lima'),
-  makeUser('11', 'admin', 'Bruna Reis'),
-  makeUser('12', 'editor', 'Caio Melo'),
-  makeUser('13', 'user', 'Lia Prado'),
-];
-
-function mockAuth(role: Role) {
-  const isDev = role === 'dev';
-  const isAdmin = isDev || role === 'admin';
-  vi.mocked(useAuth).mockReturnValue({
-    currentUser: makeUser('1', role, 'Ana Souza'),
-    isDev,
-    isAdmin,
-    canPublish: isAdmin || role === 'editor',
-    isLoading: false,
-    login: vi.fn(),
-    logout: vi.fn().mockResolvedValue(undefined),
-    refreshUser: vi.fn(),
-  } as unknown as ReturnType<typeof useAuth>);
-}
-
-function renderAdmin() {
-  return render(
-    <MemoryRouter>
-      <Admin />
-    </MemoryRouter>,
-  );
-}
-
 function expectDecorativeSvg(el: Element | null, what: string) {
   const svg = el?.querySelector('svg');
   expect(svg, `${what} sem ícone SVG`).not.toBeNull();
@@ -96,8 +37,6 @@ function expectDecorativeSvg(el: Element | null, what: string) {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  const page = <T,>(results: T[]) =>
-    Promise.resolve({ data: { results } }) as never;
   vi.mocked(moderationService.listUsers).mockReturnValue(page(USERS));
   vi.mocked(moderationService.listBans).mockReturnValue(page([]));
   vi.mocked(moderationService.listBanRequests).mockReturnValue(page([]));
@@ -197,9 +136,7 @@ describe('Admin — aba Usuários vista pelo editor', () => {
   beforeEach(() => {
     mockAuth('editor');
     const results = USERS.map((user) => ({ ...user, email: undefined }));
-    vi.mocked(moderationService.listUsers).mockReturnValue(
-      Promise.resolve({ data: { results } }) as never,
-    );
+    vi.mocked(moderationService.listUsers).mockReturnValue(page(results));
   });
 
   it('mostra o @ no lugar do e-mail, na tabela e no modal', async () => {

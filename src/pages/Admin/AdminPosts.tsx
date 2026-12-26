@@ -137,12 +137,8 @@ export function AdminPosts({ currentUser, isAdmin }: AdminPostsProps) {
   return (
     <section
       className="admin__section admin-posts"
-      aria-labelledby="posts-heading"
+      aria-labelledby="admin-heading"
     >
-      <h2 id="posts-heading" className="admin__section-title">
-        <span>Publicações</span>
-      </h2>
-
       {/* Cartões de resumo — padrão referencias_dashboards: agregados no topo */}
       <div className="admin-posts__stats">
         {/* dl/dt/dd: par rótulo→valor (WAVE não marca dt/dd como "possible heading"). */}

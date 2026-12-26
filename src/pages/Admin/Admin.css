@@ -1,7 +1,8 @@
 /* ─── Layout ─── */
 .admin {
   display: grid;
-  grid-template-columns: 260px 1fr;
+  /* minmax(0, …): a coluna encolhe e a tabela rola dentro dela, não a página. */
+  grid-template-columns: 260px minmax(0, 1fr);
   min-height: 100vh;
   background: var(--clr-bg);
 }
@@ -16,6 +17,11 @@
   top: 0;
   height: 100vh;
   overflow-y: auto;
+}
+
+/* O contorno padrão é da cor do fundo da barra e sumiria. */
+.admin__sidebar :focus-visible {
+  outline-color: var(--clr-white);
 }
 
 .admin__brand {
@@ -45,6 +51,24 @@
   border-radius: var(--radius-full);
   text-transform: uppercase;
   letter-spacing: 0.06em;
+}
+
+/* Fechar a gaveta: só existe até 768 px (ver Responsive). */
+.admin__menu-close {
+  display: none;
+  place-items: center;
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  margin-left: auto;
+  border-radius: var(--radius-md);
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--clr-white);
+  cursor: pointer;
+}
+
+.admin__menu-close:hover {
+  background: rgba(255, 255, 255, 0.16);
 }
 
 /* Nav */
@@ -84,7 +108,11 @@
   color: var(--clr-white);
 }
 .admin__nav-item--active {
-  background: rgba(255, 255, 255, 0.14);
+  /* Traço reto à esquerda: a cor de fundo sozinha não basta para marcar o item. */
+  background:
+    linear-gradient(var(--clr-white), var(--clr-white)) left center / 3px 50%
+      no-repeat,
+    rgba(255, 255, 255, 0.14);
   color: var(--clr-white);
 }
 
@@ -125,7 +153,7 @@
 }
 .admin__user-role {
   font-size: var(--text-xs);
-  color: rgba(255, 255, 255, 0.5);
+  color: rgba(255, 255, 255, 0.65);
 }
 
 .admin__footer-actions {
@@ -178,9 +206,58 @@
 .admin__header {
   display: flex;
   align-items: flex-start;
-  justify-content: space-between;
   gap: var(--sp-4);
   flex-wrap: wrap;
+}
+
+.admin__heading {
+  flex: 1;
+  min-width: 0;
+}
+
+.admin__menu-button {
+  display: none;
+  place-items: center;
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--clr-border);
+  border-radius: var(--radius-md);
+  background: var(--clr-white);
+  color: var(--clr-text);
+  cursor: pointer;
+}
+
+.admin__menu-button:hover {
+  background: var(--clr-primary-50);
+}
+
+/* Migalha */
+.admin__crumbs {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 0 0 var(--sp-1);
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--clr-subtle);
+}
+
+/* "/ ''" deixa a barra fora da leitura em voz alta. */
+.admin__crumbs li + li::before {
+  content: '/';
+  content: '/' / '';
+  margin-inline: var(--sp-2);
+}
+
+.admin__crumbs a:hover {
+  color: var(--clr-primary);
+  text-decoration: underline;
+}
+
+.admin__crumbs [aria-current] {
+  color: var(--clr-text);
 }
 
 .admin__header h1 {
@@ -311,6 +388,12 @@
   gap: var(--sp-3);
 }
 
+.admin__section-hint {
+  margin-top: var(--sp-1);
+  font-size: var(--text-sm);
+  color: var(--clr-muted);
+}
+
 .admin__section h2 span {
   font-size: var(--text-sm);
   font-weight: 600;
@@ -322,10 +405,81 @@
 
 /* Table */
 .admin__table-wrapper {
+  position: relative; /* prende os .admin__sr-only à área que rola */
   background: var(--clr-white);
   border: 1px solid var(--clr-border);
   border-radius: var(--radius-xl);
   overflow: hidden;
+}
+
+/* ─── Papéis e permissões (só leitura) ─── */
+.admin__roles {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+}
+
+.admin__roles th,
+.admin__roles td {
+  padding: var(--sp-3) var(--sp-5);
+  text-align: left;
+}
+
+.admin__roles tr {
+  border-bottom: 1px solid var(--clr-border);
+}
+
+.admin__roles tbody:last-child tr:last-child {
+  border-bottom: none;
+}
+
+.admin__roles thead th {
+  font-size: var(--text-xs);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--clr-subtle);
+}
+
+.admin__roles tbody th {
+  font-weight: 500;
+  color: var(--clr-text);
+}
+
+.admin__roles td,
+.admin__roles thead th + th {
+  width: 88px;
+  padding-inline: var(--sp-2);
+  text-align: center;
+}
+
+.admin__roles-group {
+  background: var(--clr-bg);
+}
+
+.admin__roles .admin__roles-group th {
+  font-weight: 700;
+}
+
+.admin__roles-group span {
+  display: block;
+  font-size: var(--text-xs);
+  font-weight: 400;
+  color: var(--clr-muted);
+}
+
+.admin__roles-mark {
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: var(--radius-full);
+  color: var(--clr-subtle);
+}
+
+.admin__roles-mark--yes {
+  background: var(--clr-success-soft);
+  color: #047857;
 }
 
 .admin__table {
@@ -512,21 +666,19 @@
   padding: var(--sp-4);
 }
 
-/* ─── Section title (used when no inline count is needed) ─── */
-.admin__section-title {
-  font-size: var(--text-xl);
-  font-weight: 800;
-  color: var(--clr-text);
-  margin-bottom: var(--sp-4);
-}
-
-/* ─── Sub-tabs (used inside Banimentos to switch between
-   "Usuários banidos" and "Solicitações de banimento") ─── */
+/* ─── Abas (Tabs.tsx): seções de Usuários e visões de Banimentos ─── */
 .admin__subtabs {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--sp-1);
   border-bottom: 1px solid var(--clr-border);
-  margin-bottom: var(--sp-5);
+}
+
+/* `:not([hidden])`: sem isto o flex mostraria os painéis das outras abas. */
+.admin__tabpanel:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-6);
 }
 
 .admin__subtab {
@@ -585,26 +737,7 @@
 }
 
 .metrics__topbar {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--sp-5);
-  margin-bottom: var(--sp-8);
-  flex-wrap: wrap;
-}
-
-.metrics__title {
-  font-size: var(--text-2xl);
-  font-weight: 800;
-  letter-spacing: -0.015em;
-  color: var(--clr-text);
-  margin-bottom: var(--sp-1);
-}
-
-.metrics__subtitle {
-  font-size: var(--text-sm);
-  color: var(--clr-muted);
-  max-width: 52ch;
+  margin-bottom: var(--sp-6);
 }
 
 /* ── Controls cluster (view toggle + period switcher) ── */
@@ -1810,20 +1943,40 @@
 
 @media (max-width: 768px) {
   .admin {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
+  .admin__menu-button,
+  .admin__menu-close {
+    display: grid;
+  }
+  /* A barra lateral vira gaveta (useAdminMenu). `visibility` tira os links
+     do Tab com ela fechada; ao fechar, espera a animação terminar. */
   .admin__sidebar {
-    position: static;
-    height: auto;
-    flex-direction: row;
-    flex-wrap: wrap;
+    position: fixed;
+    inset: 0 auto 0 0;
+    z-index: var(--z-dropdown);
+    width: min(280px, 85vw);
+    height: 100vh;
+    height: 100dvh;
+    transform: translateX(-100%);
+    visibility: hidden;
+    transition:
+      transform var(--t-base),
+      visibility 0s var(--t-base);
   }
-  .admin__nav {
-    flex-direction: row;
-    padding: var(--sp-2) var(--sp-3);
+  .admin__sidebar--open {
+    transform: none;
+    visibility: visible;
+    transition: transform var(--t-base);
   }
-  .admin__sidebar-footer {
-    display: none;
+  .admin__scrim {
+    position: fixed;
+    inset: 0;
+    z-index: var(--z-navbar);
+    background: rgba(16, 13, 54, 0.45);
+  }
+  .admin__table-wrapper {
+    overflow-x: auto;
   }
   .admin-posts__stats {
     grid-template-columns: 1fr;
@@ -1834,8 +1987,30 @@
   .admin__stats {
     grid-template-columns: 1fr 1fr;
   }
-  .admin__table-wrapper {
-    overflow-x: auto;
+  /* A ação do cabeçalho desce para uma linha só dela. */
+  .admin__heading + * {
+    flex: 1 0 100%;
+  }
+  /* As abas ficam numa linha só; se faltar largura, o texto quebra dentro. */
+  .admin__subtabs {
+    flex-wrap: nowrap;
+  }
+  .admin__subtab {
+    padding-inline: var(--sp-2);
+    text-align: center;
+  }
+  .admin__subtab svg {
+    display: none;
+  }
+  .admin__roles th,
+  .admin__roles td {
+    padding: var(--sp-2) var(--sp-3);
+  }
+  .admin__roles td,
+  .admin__roles thead th + th {
+    width: auto;
+    padding-inline: var(--sp-1);
+    letter-spacing: 0;
   }
   .admin-posts__status-segmented {
     width: 100%;
@@ -1843,4 +2018,23 @@
   .admin-posts__seg-btn {
     flex: 1;
   }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .admin__sidebar,
+  .admin__sidebar--open {
+    transition: none;
+  }
+}
+
+/* Texto só para leitor de tela. */
+.admin__sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
