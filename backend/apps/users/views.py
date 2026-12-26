@@ -3,7 +3,7 @@ import logging
 from django.conf import settings
 from django.contrib.auth import authenticate
 from django.core.exceptions import ValidationError as DjangoValidationError
-from django.db.models import Count, Q
+from django.db.models import Count, Exists, OuterRef, Q
 from rest_framework import generics, status
 from rest_framework.exceptions import NotFound
 from rest_framework.parsers import JSONParser
@@ -11,6 +11,8 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
+
+from apps.moderation.models import BanRequest
 
 from . import google_signin
 from .models import User
@@ -325,7 +327,9 @@ def _user_admin_qs():
     return User.objects.annotate(
         article_count=Count('articles', filter=Q(articles__status='published'), distinct=True),
         comment_count=Count('comments', filter=Q(comments__is_deleted=False), distinct=True),
-    ).order_by('-date_joined')
+        # `pk` desempata: sem ele, contas da mesma data podiam repetir ou
+        # sumir entre uma página e outra.
+    ).order_by('-date_joined', 'pk')
 
 
 class _UserReadMixin:
@@ -337,6 +341,18 @@ class _UserReadMixin:
     """
     permission_classes = [IsPublisher, IsNotBanned]
     queryset           = _user_admin_qs()
+
+    def get_queryset(self):
+        """`ban_requested`: quem está vendo já tem pedido em aberto para a
+        pessoa. Vem na linha porque a lista de pedidos também é paginada, e
+        lê-la no front só acertaria os 20 primeiros."""
+        return super().get_queryset().annotate(ban_requested=Exists(
+            BanRequest.objects.filter(
+                target=OuterRef('pk'),
+                requested_by=self.request.user,
+                status=BanRequest.Status.PENDING,
+            ),
+        ))
 
     def get_serializer_class(self):
         if self.request.user.is_admin:
@@ -356,3 +372,22 @@ class UserListView(_UserReadMixin, generics.ListAPIView):
 
 class UserDetailView(_UserReadMixin, generics.RetrieveAPIView):
     lookup_field = 'pk'
+
+
+class UserSummaryView(APIView):
+    """Contagens dos cartões de Usuários no Painel, do banco inteiro (P9).
+
+    `banned` só sai para admin e dev: o editor não vê contas suspensas.
+    `active` é quem não está banido, o mesmo recorte da lista de Pessoas.
+    """
+    permission_classes = [IsPublisher, IsNotBanned]
+
+    def get(self, request):
+        counts = {
+            'total':  Count('pk'),
+            'active': Count('pk', filter=Q(is_banned=False)),
+            'staff':  Count('pk', filter=Q(role__in=[User.Role.DEV, User.Role.ADMIN])),
+        }
+        if request.user.is_admin:
+            counts['banned'] = Count('pk', filter=Q(is_banned=True))
+        return Response(User.objects.aggregate(**counts))

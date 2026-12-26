@@ -43,6 +43,48 @@ export const USERS = [
 export const page = <T,>(results: T[], count = results.length) =>
   Promise.resolve({ data: { results, count } }) as never;
 
+/** Quantos registros por página: o `PAGE_SIZE` do backend. */
+const PAGE_SIZE = 20;
+
+type Params = Record<string, string>;
+
+/** Faz as vezes da API: corta em páginas de 20 e dá 404 além da última. */
+export function serve<T>(
+  items: T[],
+  matches: (item: T, params: Params) => boolean = () => true,
+) {
+  return (params: Params = {}) => {
+    const number = Number(params.page ?? 1);
+    const found = items.filter((item) => matches(item, params));
+    if (number > Math.max(1, Math.ceil(found.length / PAGE_SIZE)))
+      return Promise.reject(
+        Object.assign(new Error('404'), {
+          response: { status: 404, data: { detail: 'Página inválida.' } },
+        }),
+      ) as never;
+    const start = (number - 1) * PAGE_SIZE;
+    return page(found.slice(start, start + PAGE_SIZE), found.length);
+  };
+}
+
+/** `n` leitores: "Pessoa01 Silva", "Pessoa02 Silva"… */
+export const crowd = (n: number) =>
+  Array.from({ length: n }, (_, i) =>
+    makeUser(
+      String(100 + i),
+      'user',
+      `Pessoa${String(i + 1).padStart(2, '0')} Silva`,
+    ),
+  );
+
+/** Resposta do resumo; sem `banned` é a que o editor recebe. */
+export const summary = (data: {
+  total: number;
+  active: number;
+  staff: number;
+  banned?: number;
+}) => Promise.resolve({ data }) as never;
+
 export function mockAuth(role: Role) {
   const isDev = role === 'dev';
   const isAdmin = isDev || role === 'admin';
@@ -60,11 +102,12 @@ export function mockAuth(role: Role) {
 
 /** Mostra o endereço atual e faz as vezes do botão Voltar do navegador. */
 function BrowserBar() {
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   const navigate = useNavigate();
   return (
     <div>
       <output data-testid="endereco">{pathname}</output>
+      <output data-testid="consulta">{search}</output>
       <button type="button" onClick={() => navigate(-1)}>
         Voltar do navegador
       </button>

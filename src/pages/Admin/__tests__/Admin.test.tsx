@@ -13,12 +13,21 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import moderationService from '@/services/moderationService';
-import { USERS, mockAuth, page, renderAdmin, type Role } from './helpers';
+import {
+  USERS,
+  mockAuth,
+  page,
+  renderAdmin,
+  serve,
+  summary,
+  type Role,
+} from './helpers';
 
 vi.mock('@/contexts/AuthContext', () => ({ useAuth: vi.fn() }));
 vi.mock('@/services/moderationService', () => ({
   default: {
     listUsers: vi.fn(),
+    getUserSummary: vi.fn(),
     listBans: vi.fn(),
     listBanRequests: vi.fn(),
     ban: vi.fn(),
@@ -38,6 +47,9 @@ function expectDecorativeSvg(el: Element | null, what: string) {
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(moderationService.listUsers).mockReturnValue(page(USERS));
+  vi.mocked(moderationService.getUserSummary).mockReturnValue(
+    summary({ total: 4, active: 4, staff: 2, banned: 0 }),
+  );
   vi.mocked(moderationService.listBans).mockReturnValue(page([]));
   vi.mocked(moderationService.listBanRequests).mockReturnValue(page([]));
   vi.mocked(moderationService.ban).mockResolvedValue({} as never);
@@ -153,22 +165,31 @@ describe('Admin — aba Usuários vista pelo editor', () => {
   });
 
   it('busca por nome ou @, sem prometer e-mail', async () => {
+    vi.mocked(moderationService.listUsers).mockImplementation(
+      serve(USERS, (u, { search }) => !search || u.username === search),
+    );
     renderAdmin();
-    const table = await screen.findByRole('table');
+    await screen.findByText('Caio Melo');
     const input = screen.getByRole('searchbox', { name: 'Buscar usuário' });
     expect(input).toHaveAttribute('placeholder', 'Buscar por nome ou @...');
 
+    // O @ é só da tela: a API procura pelo nome de usuário.
     fireEvent.change(input, { target: { value: '@lia' } });
-    expect(within(table).getByText('Lia Prado')).toBeInTheDocument();
-    expect(within(table).queryByText('Caio Melo')).not.toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.queryByText('Caio Melo')).not.toBeInTheDocument(),
+    );
+    expect(screen.getByText('Lia Prado')).toBeInTheDocument();
   });
 });
 
 describe('Admin — aba Usuários vista pelo admin', () => {
   it('continua mostrando e buscando por e-mail', async () => {
     mockAuth('admin');
+    vi.mocked(moderationService.listUsers).mockImplementation(
+      serve(USERS, (u, { search }) => !search || u.email === search),
+    );
     renderAdmin();
-    const table = await screen.findByRole('table');
+    await screen.findByText('Caio Melo');
     const input = screen.getByRole('searchbox', { name: 'Buscar usuário' });
     expect(input).toHaveAttribute(
       'placeholder',
@@ -176,8 +197,10 @@ describe('Admin — aba Usuários vista pelo admin', () => {
     );
 
     fireEvent.change(input, { target: { value: 'lia@example.com' } });
-    expect(within(table).getByText('lia@example.com')).toBeInTheDocument();
-    expect(within(table).queryByText('Caio Melo')).not.toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.queryByText('Caio Melo')).not.toBeInTheDocument(),
+    );
+    expect(screen.getByText('lia@example.com')).toBeInTheDocument();
   });
 });
 

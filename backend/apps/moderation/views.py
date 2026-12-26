@@ -18,9 +18,11 @@ from .services import (
 class BanListCreateView(generics.ListCreateAPIView):
     permission_classes = [IsAdminUser, IsNotBanned]
     serializer_class   = BanSerializer
+    # `pk` desempata datas iguais. Fica aqui, e não no Meta.ordering, porque lá
+    # viraria migration.
     queryset           = Ban.objects.filter(is_active=True).select_related(
         'user', 'banned_by', 'unbanned_by'
-    )
+    ).order_by('-created_at', 'pk')
     search_fields  = ['user__email', 'user__username', 'user__first_name', 'user__last_name']
     ordering_fields = ['created_at']
 
@@ -62,8 +64,17 @@ class BanRequestListCreateView(generics.ListCreateAPIView):
     filterset_fields   = ['status']
     ordering_fields    = ['created_at']
 
+    @property
+    def search_fields(self):
+        """Busca pela pessoa do pedido. Editor não busca por e-mail: a
+        presença na lista o revelaria (U11, como em UserListView)."""
+        fields = ['target__username', 'target__first_name', 'target__last_name']
+        return ['target__email', *fields] if self.request.user.is_admin else fields
+
     def get_queryset(self):
-        qs = BanRequest.objects.select_related('target', 'requested_by', 'decided_by')
+        qs = BanRequest.objects.select_related(
+            'target', 'requested_by', 'decided_by',
+        ).order_by('-created_at', 'pk')
         u = self.request.user
         if not u.is_admin:
             qs = qs.filter(requested_by=u)

@@ -14,6 +14,9 @@ export interface ApiUser {
   avatar_initial: string;
   date_joined: string;
   is_banned: boolean;
+  /** Quem está vendo já pediu o banimento desta pessoa e o pedido está em
+   *  aberto. Só vem na lista de usuários da equipe. */
+  ban_requested?: boolean;
   /** Estado do 2FA (ADR-049). Só vem nas respostas ao dono da conta
    *  (`UserMeSerializer`). Ausente = o backend ainda não tem 2FA, e o /perfil
    *  mostra a linha "Em breve", sem ação. */

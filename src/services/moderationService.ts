@@ -15,6 +15,16 @@ export interface ApiBan {
   unbanned_at: string | null;
 }
 
+/** Contagens do banco inteiro para os cartões de Usuários. */
+export interface UserSummary {
+  total: number;
+  active: number;
+  /** Dev + admin. */
+  staff: number;
+  /** Contas suspensas; a API só manda para admin e dev. */
+  banned?: number;
+}
+
 export interface BanPayload {
   user_id: string;
   reason: string;
@@ -55,6 +65,8 @@ const moderationService = {
     api.get<{ results: ApiUser[]; count: number }>('/api/v1/auth/users/', {
       params,
     }),
+
+  getUserSummary: () => api.get<UserSummary>('/api/v1/auth/users/summary/'),
 
   listBans: (params?: Record<string, string>) =>
     api.get<{ results: ApiBan[]; count: number }>('/api/v1/moderation/bans/', {

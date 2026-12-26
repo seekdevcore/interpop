@@ -25,8 +25,9 @@ import {
 } from '@/mocks/demo/http';
 import { banOut, banRequestOut } from '@/mocks/demo/serializers';
 
-const byCreatedDesc = (a: { created_at: string }, b: { created_at: string }) =>
-  b.created_at.localeCompare(a.created_at);
+type Dated = { id: string; created_at: string };
+const byCreatedDesc = (a: Dated, b: Dated) =>
+  b.created_at.localeCompare(a.created_at) || a.id.localeCompare(b.id);
 
 /**
  * `PrimaryKeyRelatedField(queryset=User.filter(role__in=roles,
@@ -177,6 +178,16 @@ export const moderationHandlers = [
     const items = demoDb.state.banRequests
       .filter((r) => isAdmin(auth.user) || r.requested_by_id === auth.user.id)
       .filter((r) => !status || r.status === status)
+      .filter((r) => {
+        const u = demoDb.findUser(r.target_id);
+        return matchesSearch(request, [
+          // editor não busca por e-mail (U11)
+          ...(isAdmin(auth.user) ? [u?.email] : []),
+          u?.username,
+          u?.first_name,
+          u?.last_name,
+        ]);
+      })
       .sort(byCreatedDesc);
     const page = paginate(request, items);
     if (page.error) return page.error;

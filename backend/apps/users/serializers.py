@@ -62,13 +62,17 @@ class UserMeSerializer(UserPublicSerializer):
 
 class UserStaffSerializer(UserPublicSerializer):
     """O que o editor vê no Painel: público + contagens, sem e-mail nem datas
-    de acesso. Basta para escolher quem banir (U11)."""
+    de acesso. Basta para escolher quem banir (U11).
+
+    `ban_requested`: quem está vendo já pediu o banimento desta pessoa e o
+    pedido segue em aberto."""
     article_count = serializers.IntegerField(read_only=True, default=0)
     comment_count = serializers.IntegerField(read_only=True, default=0)
+    ban_requested = serializers.BooleanField(read_only=True, default=False)
 
     class Meta(UserPublicSerializer.Meta):
         fields = UserPublicSerializer.Meta.fields + [
-            'article_count', 'comment_count',
+            'article_count', 'comment_count', 'ban_requested',
         ]
 
 
