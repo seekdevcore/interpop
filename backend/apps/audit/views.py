@@ -27,7 +27,7 @@ from apps.articles.models import Article, Category
 from apps.comments.models import Comment, CommentLike
 from apps.newsletter.models import NewsletterSubscriber
 from apps.users.permission_catalog import METRICS_VIEW
-from apps.users.permissions import Can
+from apps.users.permissions import Can, IsNotBanned
 
 
 PERIOD_DELTAS = {
@@ -130,7 +130,7 @@ def _period_stats(since, until):
 
 
 class AdminMetricsView(APIView):
-    permission_classes = [Can(METRICS_VIEW)]
+    permission_classes = [IsNotBanned, Can(METRICS_VIEW)]
 
     def get(self, request):
         period_key = request.query_params.get('period', 'week')

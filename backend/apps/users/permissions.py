@@ -37,7 +37,8 @@ class ArticleAccess(BasePermission):
     """Ler é público. Escrever depende de a matéria ser da pessoa ou de outra.
 
     A checagem por objeto é o que impede um editor de mudar a matéria de outro
-    chamando a API direto.
+    chamando a API direto. Conta suspensa continua lendo, como qualquer
+    visitante, por isso `IsNotBanned` não serve na view inteira.
     """
     @staticmethod
     def _others(request):
@@ -46,6 +47,9 @@ class ArticleAccess(BasePermission):
     def has_permission(self, request, view):
         if request.method in SAFE_METHODS:
             return True
+        if not IsNotBanned().has_permission(request, view):
+            self.message = IsNotBanned.message
+            return False
         if request.method == 'POST':
             return user_can(request.user, ARTICLES_CREATE)
         return (
@@ -77,6 +81,9 @@ class IsNotBanned(BasePermission):
     S8 do Improvement-system §11.6 — defense in depth: além do bloqueio em
     LoginSerializer e da imunidade de dev/admin, qualquer banned authenticated
     é cortado no nível da request.
+
+    `user_can` também nega a conta suspensa. Esta classe diz o motivo, então
+    vem antes de `Can(...)` na lista.
     """
     message = 'Sua conta foi suspensa.'
 

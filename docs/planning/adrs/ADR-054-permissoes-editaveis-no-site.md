@@ -16,7 +16,7 @@ O dono do produto quer que dev e admin liguem e desliguem as permissões de cada
 
 ## O que guiou a decisão
 
-- Ninguém ganha nem perde acesso no dia da publicação.
+- Ninguém ganha nem perde acesso no dia da publicação, fora as três falhas corrigidas junto (abaixo).
 - O servidor decide. Esconder o botão no front não protege nada.
 - A mudança vale na hora, em todos os processos do servidor.
 - Cada mudança tem autor e valor antes e depois.
@@ -50,6 +50,9 @@ Opção 3.
 | Leitor | Só "Comentar e curtir" muda; "Excluir o próprio comentário" fica ligada e o resto, desligado |
 | "Excluir o próprio comentário" | Sempre ligada para todos |
 | "Banir e desbanir admin" | Só o dev, sempre |
+| Permissão que o próprio cargo não tem | Não pode ser ligada para ninguém; desligar pode |
+
+A última linha impede o admin de dar ao Editor, ou a uma segunda conta sua, o que o dev desligou para o Admin. Ela depende do que vale na hora: se o dev religar a permissão para o Admin, a trava some.
 
 A hierarquia de banimento continua fixa no código, fora da tabela: dev nunca é banido, só o dev bane admin e ninguém bane a si mesmo.
 
@@ -59,7 +62,17 @@ A hierarquia de banimento continua fixa no código, fora da tabela: dev nunca é
 - **Aprovar não é banir.** Quem aprova pedidos de banimento, mas não pode banir, não aprova o próprio pedido: seria banir sem ter a permissão.
 - **O alvo não decide.** Um editor pode passar a aprovar pedidos, e editor pode ser alvo de um. Ele não vê, não recebe por e-mail e não decide o pedido contra si.
 - **O e-mail de pedido novo vai para quem pode aprovar** e não está suspenso, numa mensagem por pessoa: juntas no "Para", um editor veria o endereço dos admins. O endereço do alvo só aparece para quem tem "Ver o e-mail dos usuários".
+- **Conta suspensa não tem permissão nenhuma**, seja qual for o cargo, mesmo com a sessão ainda aberta. `user_can` nega, e a resposta diz que a conta foi suspensa. Ela continua lendo o site público, como um visitante, e cuidando da própria conta (perfil e senha).
+- **Rascunho segue a mesma regra na lista e pelo endereço.** Quem tem "Criar publicações e ver rascunhos" vê todos; quem só tem "Editar e excluir as próprias publicações" vê os seus; os demais só veem o que foi publicado. Para quem não pode ver, o endereço responde 404, sem confirmar que a matéria existe.
 - **O número de contas suspensas**, no resumo de Usuários, acompanha "Banir e desbanir leitor ou editor".
+
+### Falhas corrigidas junto
+
+Existiam antes da tabela ou apareceram com ela, e são as únicas mudanças de acesso no dia da publicação:
+
+1. O rascunho abria sem login para quem tinha o endereço.
+2. A conta suspensa com sessão aberta ainda editava matérias, apagava comentários e via as métricas.
+3. O admin podia ligar para o Editor algo que o dev desligou para o Admin.
 
 ## Consequências
 
@@ -67,7 +80,7 @@ A hierarquia de banimento continua fixa no código, fora da tabela: dev nunca é
 - Mudar um valor inicial no código não altera o que alguém já mudou pelo site.
 - Cada requisição que pergunta por permissão custa uma consulta a mais.
 - `is_admin` e `is_dev` continuam no `User` como fato sobre o cargo, para a hierarquia. Não servem mais para liberar acesso.
-- **Limite conhecido:** um admin pode ligar para o Editor algo que o dev desligou para o Admin. A trava aprovada olha a coluna, não o que o admin tem.
+- O token de acesso dura 30 minutos e, vencido, a leitura pública responde como a um visitante. Por isso a página da matéria, ao receber 404 com sessão aberta, renova o token e tenta uma vez mais: sem isso, o autor veria "não encontrada" no próprio rascunho.
 
 ## Testes exigidos (§6)
 
@@ -75,3 +88,4 @@ A hierarquia de banimento continua fixa no código, fora da tabela: dev nunca é
 - Cada célula da tabela pela API, como leitor, editor, admin e dev, contra a lista de travas escrita à mão no teste.
 - Cada permissão ligada e desligada, com o efeito no endpoint dela.
 - Trava que vence linha gravada por fora; permissão desconhecida negada; auditoria que falha desfaz a mudança; no máximo uma leitura da tabela por requisição.
+- Conta suspensa de cada cargo, recusada em cada endpoint que depende de permissão; rascunho pelo endereço, como visitante, leitor, autor e equipe; permissão que o cargo não tem, recusada ao ligar e aceita ao desligar.

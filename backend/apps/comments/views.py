@@ -69,7 +69,7 @@ class CommentListCreateView(generics.ListCreateAPIView):
 
 
 class CommentDestroyView(generics.DestroyAPIView):
-    permission_classes = [IsAuthenticated, CommentDeleteAccess]
+    permission_classes = [IsAuthenticated, IsNotBanned, CommentDeleteAccess]
     queryset           = Comment.objects.all()
     lookup_field       = 'pk'
 

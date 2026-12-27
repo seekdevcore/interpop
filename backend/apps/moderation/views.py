@@ -31,7 +31,7 @@ def _person_search(user, relation):
 # ─── Ban direto ──────────────────────────────────────────────────────────
 
 class BanListCreateView(generics.ListCreateAPIView):
-    permission_classes = [Can(BANS_APPLY), IsNotBanned]
+    permission_classes = [IsNotBanned, Can(BANS_APPLY)]
     serializer_class   = BanSerializer
     # `pk` desempata datas iguais. Fica aqui, e não no Meta.ordering, porque lá
     # viraria migration.
@@ -57,7 +57,7 @@ class BanListCreateView(generics.ListCreateAPIView):
 
 
 class BanDestroyView(generics.RetrieveDestroyAPIView):
-    permission_classes = [Can(BANS_APPLY), IsNotBanned]
+    permission_classes = [IsNotBanned, Can(BANS_APPLY)]
     serializer_class   = BanSerializer
     queryset           = Ban.objects.filter(is_active=True).select_related('user', 'banned_by')
     lookup_field       = 'pk'
@@ -79,7 +79,7 @@ class BanRequestListCreateView(generics.ListCreateAPIView):
 
     def get_permissions(self):
         who = Can(BANS_REQUEST) if self.request.method == 'POST' else IsAuthenticated
-        return [who(), IsNotBanned()]
+        return [IsNotBanned(), who()]
 
     @property
     def search_fields(self):
@@ -104,7 +104,7 @@ class BanRequestDecideView(APIView):
     Body: { "action": "approve" | "reject", "decision_note": "..." (opcional) }
     Aprovar cria Ban real (User.is_banned=True). Rejeitar só muda status.
     """
-    permission_classes = [Can(BANS_REVIEW), IsNotBanned]
+    permission_classes = [IsNotBanned, Can(BANS_REVIEW)]
 
     def post(self, request, pk):
         try:

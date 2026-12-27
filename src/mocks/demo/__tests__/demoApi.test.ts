@@ -689,6 +689,44 @@ describe('moderação', () => {
     expect(res.status).toBe(403);
     expect(res.data.detail).toBe('Sua conta foi suspensa.');
   });
+
+  it('leitor suspenso não apaga o próprio comentário', async () => {
+    const comment = demoDb.state.comments.find((c) => !c.is_deleted)!;
+    const author = demoDb.state.users.find((u) => u.id === comment.author_id)!;
+    author.is_banned = true;
+    demoDb.setSession(author.id);
+    const res = await failure(commentService.remove(comment.id));
+    expect(res.status).toBe(403);
+    expect(res.data.detail).toBe('Sua conta foi suspensa.');
+    expect(comment.is_deleted).toBe(false);
+  });
+
+  it('equipe suspensa perde o Painel e os rascunhos, mas lê o site', async () => {
+    const { articles, users } = demoDb.state;
+    const editor = users.find((u) => u.email === EDITOR)!;
+    const admin = users.find((u) => u.email === ADMIN)!;
+    const draft = articles.find((a) => a.status === 'draft')!;
+    const published = articles.find((a) => a.status === 'published')!;
+    editor.is_banned = true;
+    admin.is_banned = true;
+
+    for (const user of [editor, admin]) {
+      demoDb.setSession(user.id);
+      const refused = [
+        articleService.create({ title: 'x', excerpt: 'x', body: 'x' }),
+        articleService.update(published.slug, { title: 'x' }),
+        articleService.remove(published.slug),
+        metricsService.get('week'),
+      ];
+      for (const res of await Promise.all(refused.map(failure))) {
+        expect(res.status).toBe(403);
+        expect(res.data.detail).toBe('Sua conta foi suspensa.');
+      }
+      expect((await articleService.list({ page: '1' })).data.count).toBe(12);
+      expect((await failure(articleService.get(draft.slug))).status).toBe(404);
+      expect((await articleService.get(published.slug)).status).toBe(200);
+    }
+  });
 });
 
 describe('newsletter', () => {

@@ -4,7 +4,9 @@ O que cada cargo pode fazer, endpoint por endpoint (fatia 10d, ADR-054).
 Escrito ANTES das permissões editáveis, sobre as checagens por cargo que
 existiam em `da25c3f5`. É a prova de que ninguém ganha nem perde acesso no dia
 da publicação: com os valores iniciais, estes testes têm de continuar verdes
-sem mudar uma linha.
+sem mudar uma linha. Duas exceções, mudadas de propósito em 27/12 porque o
+comportamento antigo era falha: o rascunho aberto pelo endereço e a conta
+suspensa que ainda escrevia.
 
 Cada matriz lê-se assim: visitante, leitor, editor, admin, dev.
 """
@@ -122,12 +124,18 @@ def test_create_article(actor, expected, as_actor, make_article):
     assert resp.status_code == expected
 
 
-@by_role(200, 200, 200, 200, 200)
+@by_role(404, 404, 200, 200, 200)
 def test_read_draft_by_address(actor, expected, as_actor, make_article, others):
-    """Fixado como está, não como deveria: a lista esconde o rascunho, mas quem
-    sabe o endereço o lê, até sem login."""
+    """A mesma regra da lista. Até 27/12 qualquer um lia, até sem login. É 404,
+    e não 403, para não confirmar que a matéria existe."""
     make_article(others['editor'], status='draft')
     assert as_actor(actor).get(f'{API}/articles/materia/').status_code == expected
+
+
+def test_former_editor_loses_own_draft(as_actor, make_article, people):
+    """Autor rebaixado a leitor."""
+    make_article(people['reader'], status='draft')
+    assert as_actor('reader').get(f'{API}/articles/materia/').status_code == 404
 
 
 @by_role(200, 200, 200, 200, 200)
@@ -373,14 +381,58 @@ def test_metrics(actor, expected, as_actor, db):
 
 # ── Conta banida ─────────────────────────────────────────────────────────────
 
+def _suspend(people, role):
+    ban_user(people[role], people['dev'], 'Abuso')
+    people[role].refresh_from_db()
+
+
 def test_banned_admin_is_cut_off(as_actor, people, others, make_article):
-    """O banimento vence o cargo em usuários, moderação e comentários."""
-    make_article(others['editor'])
-    ban_user(people['admin'], people['dev'], 'Abuso')
-    people['admin'].refresh_from_db()
+    """O banimento vence o cargo em tudo que o cargo libera, e diz o motivo."""
+    article = make_article(others['editor'])
+    comment = Comment.objects.create(article=article, author=others['reader'], content='Oi')
+    _suspend(people, 'admin')
     api = as_actor('admin')
-    for path in ('auth/users/', 'auth/users/summary/', 'moderation/bans/',
-                 'moderation/ban-requests/'):
-        assert api.get(f'{API}/{path}').status_code == 403, path
-    resp = api.post(f'{API}/articles/materia/comments/', {'content': 'Oi'}, format='json')
-    assert resp.status_code == 403
+
+    refused = {
+        path: api.get(f'{API}/{path}') for path in (
+            'auth/users/', 'auth/users/summary/', 'auth/permissions/',
+            'moderation/bans/', 'moderation/ban-requests/', 'admin/metrics/',
+        )
+    }
+    refused |= {
+        'comentar': api.post(
+            f'{API}/articles/materia/comments/', {'content': 'Oi'}, format='json'),
+        'apagar comentário': api.delete(f'{API}/comments/{comment.pk}/'),
+        'criar matéria': api.post(f'{API}/articles/', {}, format='json'),
+        'editar matéria': api.patch(
+            f'{API}/articles/materia/', {'title': 'X'}, format='json'),
+        'excluir matéria': api.delete(f'{API}/articles/materia/'),
+    }
+    for what, resp in refused.items():
+        assert resp.status_code == 403, what
+        assert resp.json()['detail'] == 'Sua conta foi suspensa.', what
+
+    article.refresh_from_db()
+    comment.refresh_from_db()
+    assert article.title == 'Matéria'
+    assert comment.is_deleted is False
+
+
+def test_banned_editor_keeps_only_the_public_site(as_actor, people, make_article):
+    """Lê o que todo mundo lê. O próprio rascunho some, na lista e no endereço."""
+    make_article(people['editor'])
+    make_article(people['editor'], status='draft', slug='rascunho')
+    _suspend(people, 'editor')
+    api = as_actor('editor')
+
+    assert api.get(f'{API}/articles/materia/').status_code == 200
+    assert api.get(f'{API}/articles/rascunho/').status_code == 404
+    listed = api.get(f'{API}/articles/')
+    assert [a['slug'] for a in listed.json()['results']] == ['materia']
+
+
+def test_banned_reader_cannot_delete_own_comment(as_actor, people, others, make_article):
+    comment = Comment.objects.create(
+        article=make_article(others['editor']), author=people['reader'], content='Oi')
+    _suspend(people, 'reader')
+    assert as_actor('reader').delete(f'{API}/comments/{comment.pk}/').status_code == 403

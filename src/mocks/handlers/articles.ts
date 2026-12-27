@@ -2,8 +2,8 @@
  * Demo: `/api/v1/categories/` e `/api/v1/articles/*`
  * (backend/apps/articles/{views,serializers}.py).
  *
- * Rascunho no detalhe: 404 para quem não é editor+, que é o comportamento
- * que a tela espera.
+ * Rascunho: só a equipe vê, e a conta suspensa não. No detalhe, quem não vê
+ * recebe 404.
  */
 import { demoDb } from '@/mocks/demo/db';
 import type { DemoArticle, DemoUser } from '@/mocks/demo/fixtures';
@@ -24,6 +24,7 @@ import {
   readBody,
   route,
   safeDecode,
+  seesDrafts,
   type Body,
   type ErrorBag,
 } from '@/mocks/demo/http';
@@ -177,7 +178,7 @@ export const articleHandlers = [
     const featured = filled('is_featured');
     const users = demoDb.state.users;
     const items = demoDb.state.articles
-      .filter((a) => (viewer && isStaff(viewer)) || a.status === 'published')
+      .filter((a) => seesDrafts(viewer) || a.status === 'published')
       .filter(
         (a) =>
           !category ||
@@ -205,7 +206,7 @@ export const articleHandlers = [
   }),
 
   route('post', '/articles/', async ({ request }) => {
-    const auth = authenticate({ allow: isStaff, allowBanned: true });
+    const auth = authenticate({ allow: isStaff });
     if (auth.error) return auth.error;
     const result = validateWrite(await readBody(request), false);
     if (result.error) return result.error;
@@ -237,7 +238,7 @@ export const articleHandlers = [
   route<{ slug: string }>('get', '/articles/:slug/', ({ params }) => {
     const a = findArticle(params.slug);
     const viewer = demoDb.currentUser();
-    if (!a || (a.status !== 'published' && !(viewer && isStaff(viewer))))
+    if (!a || (a.status !== 'published' && !seesDrafts(viewer)))
       return notFound();
     return json(articleDetail(demoDb, a));
   }),
@@ -246,7 +247,7 @@ export const articleHandlers = [
     'patch',
     '/articles/:slug/',
     async ({ params, request }) => {
-      const auth = authenticate({ allow: isStaff, allowBanned: true });
+      const auth = authenticate({ allow: isStaff });
       if (auth.error) return auth.error;
       const a = findArticle(params.slug);
       if (!a) return notFound();
@@ -273,7 +274,7 @@ export const articleHandlers = [
   ),
 
   route<{ slug: string }>('delete', '/articles/:slug/', ({ params }) => {
-    const auth = authenticate({ allow: isStaff, allowBanned: true });
+    const auth = authenticate({ allow: isStaff });
     if (auth.error) return auth.error;
     const a = findArticle(params.slug);
     if (!a) return notFound();

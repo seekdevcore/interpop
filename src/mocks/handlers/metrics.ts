@@ -176,8 +176,7 @@ function periodStats(since: number, until: number, step: Step) {
 
 export const metricsHandlers = [
   route('get', '/admin/metrics/', ({ request }) => {
-    // mesmas permissões da view: IsAuthenticated + IsAdminUser
-    const auth = authenticate({ allow: isAdmin, allowBanned: true });
+    const auth = authenticate({ allow: isAdmin });
     if (auth.error) return auth.error;
     const period = new URL(request.url).searchParams.get('period') ?? 'week';
     const delta = PERIOD_DELTAS[period] ?? PERIOD_DELTAS.week;

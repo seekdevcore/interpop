@@ -16,7 +16,7 @@
 
 ### Subseção §leitura
 
-> Qualquer leitor (anônimo ou autenticado) acessa o artigo via URL pública no formato `/noticia/<slug-humano>`. O slug aceita acentuação portuguesa (`/noticia/o-novo-disco-da-céu`). Leitor anônimo nunca vê artigo em rascunho; editorial autenticado vê rascunhos seus na listagem administrativa.
+> Qualquer leitor (anônimo ou autenticado) acessa o artigo via URL pública no formato `/noticia/<slug-humano>`. O slug aceita acentuação portuguesa (`/noticia/o-novo-disco-da-céu`). Só vê rascunho, na lista ou pelo endereço, quem tem "Criar publicações e ver rascunhos" (no início: `editor`, `admin` e `dev`) ou, sem ela, o próprio autor que pode editar as suas. Para os demais, o endereço de um rascunho responde "não encontrado" ([ADR-054](../../planning/adrs/ADR-054-permissoes-editaveis-no-site.md)).
 
 ### Subseção §view_count
 

@@ -139,6 +139,14 @@ def test_nobody_and_unknown_role_are_denied():
 
 
 @pytest.mark.django_db
+@pytest.mark.parametrize('role', ROLES)
+def test_suspended_account_can_do_nothing(role):
+    """Na função única, para nenhuma view precisar lembrar."""
+    suspended = User(role=role, is_banned=True)
+    assert [code for code in catalog.PERMISSIONS if user_can(suspended, code)] == []
+
+
+@pytest.mark.django_db
 def test_lock_beats_a_row_written_outside_the_api():
     """SQL direto, ou uma trava criada depois da linha."""
     RolePermission.objects.create(role='user', permission='metrics.view', allowed=True)
@@ -223,6 +231,47 @@ def test_every_cell_obeys_its_lock(change, actor):
             # Volta ao que era: "gerenciar" e "Painel" desligados para o admin
             # derrubariam as células seguintes.
             assert change(role, code, not value, actor=actor).status_code == 200
+
+
+# ── Mudar: o admin só concede o que tem ───────────────────────────────────────
+
+def test_admin_cannot_grant_what_the_dev_took_from_admins(change, as_role, people):
+    change('admin', 'metrics.view', False)
+
+    response = change('editor', 'metrics.view', True, actor='admin')
+    assert response.status_code == 403
+    assert 'Seu cargo não tem' in str(response.data['detail'])
+    assert user_can(people['editor'], 'metrics.view') is False
+    assert not RolePermission.objects.filter(role='editor').exists()
+
+    # A tela mostra o cadeado ao admin; ao dev, não.
+    cell = _cells(as_role('admin').get(URL))['metrics.view', 'editor']
+    assert cell == {'allowed': False, 'lock_reason': str(response.data['detail'])}
+    cell = _cells(as_role('dev').get(URL))['metrics.view', 'editor']
+    assert cell == {'allowed': False, 'lock_reason': None}
+    assert change('editor', 'metrics.view', True).status_code == 200
+
+
+def test_admin_can_take_away_what_admins_do_not_have(change, as_role):
+    """Tirar não aumenta o poder de ninguém. Só não dá para devolver."""
+    change('editor', 'metrics.view', True)
+    change('admin', 'metrics.view', False)
+    cell = _cells(as_role('admin').get(URL))['metrics.view', 'editor']
+    assert cell == {'allowed': True, 'lock_reason': None}
+    # Pedir o valor que já vale não concede nada.
+    assert change('editor', 'metrics.view', True, actor='admin').status_code == 200
+
+    response = change('editor', 'metrics.view', False, actor='admin')
+    assert response.status_code == 200
+    assert response.data['allowed'] is False
+    assert response.data['lock_reason']
+    assert change('editor', 'metrics.view', True, actor='admin').status_code == 403
+
+
+def test_admin_cannot_give_readers_what_admins_lost(change):
+    change('user', 'comments.create', False)
+    change('admin', 'comments.create', False)
+    assert change('user', 'comments.create', True, actor='admin').status_code == 403
 
 
 def test_banned_admin_changes_nothing(change, people):
@@ -413,6 +462,27 @@ def test_drafts_follow_create(change, as_role, others, make_article):
     assert as_role('editor').get(f'{API}/articles/').data['count'] == 1
     change('editor', 'articles.create', False)
     assert as_role('editor').get(f'{API}/articles/').data['count'] == 0
+
+
+def test_author_keeps_own_draft_without_create(change, as_role, people, others, make_article):
+    """Quem pode editar as próprias precisa abri-las. As dos outros somem, e
+    não se edita o que não se vê."""
+    mine = make_article(people['editor'], status='draft').slug
+    other = make_article(others['admin'], status='draft').slug
+    change('editor', 'articles.create', False)
+    change('editor', 'articles.edit_others', True)
+    client = as_role('editor')
+
+    listed = client.get(f'{API}/articles/').data['results']
+    assert [a['slug'] for a in listed] == [mine]
+    assert client.get(f'{API}/articles/{mine}/').status_code == 200
+    assert client.get(f'{API}/articles/{other}/').status_code == 404
+    edit = {'title': 'Novo'}
+    assert client.patch(f'{API}/articles/{mine}/', edit, format='json').status_code == 200
+    assert client.patch(f'{API}/articles/{other}/', edit, format='json').status_code == 404
+
+    change('editor', 'articles.manage_own', False)
+    assert as_role('editor').get(f'{API}/articles/{mine}/').status_code == 404
 
 
 def test_edit_others_does_not_give_delete(change, as_role, others, make_article):

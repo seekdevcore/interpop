@@ -82,15 +82,31 @@ def role_can(role: str, code: str) -> bool:
 
 
 def user_can(user, code: str) -> bool:
-    """Permissão desconhecida é negada, até para o dev. Não olha banimento:
-    disso cuida `IsNotBanned`."""
-    if user is None or not user.is_authenticated:
+    """Conta suspensa não pode nada, seja qual for o cargo. Permissão
+    desconhecida é negada, até para o dev."""
+    if user is None or not user.is_authenticated or user.is_banned:
         return False
     return role_can(user.role, code)
 
 
 def roles_that_can(code: str) -> list[str]:
     return [role for role in ROLES if role_can(role, code)]
+
+
+def _grant_refusal(actor: User, code: str) -> str | None:
+    """Ninguém concede o que não tem: senão o admin daria a outro cargo, e a
+    uma segunda conta sua, o que o dev desligou para ele."""
+    if user_can(actor, code):
+        return None
+    return 'Seu cargo não tem esta permissão, por isso você não pode concedê-la.'
+
+
+def why_locked(actor: User, role: str, code: str) -> str | None:
+    """Por que esta pessoa não muda esta célula agora. None = pode mudar."""
+    reason = lock_reason_for(actor, role, code)
+    if reason is None and not cell_value(role, code):
+        reason = _grant_refusal(actor, code)
+    return reason
 
 
 @transaction.atomic
@@ -119,6 +135,10 @@ def change_permission(request, role: str, code: str, allowed: bool) -> None:
     before = row.allowed
     if before == allowed:
         return
+    # Depois do bloqueio da linha, para valer sobre o valor de agora.
+    refusal = _grant_refusal(request.user, code) if allowed else None
+    if refusal:
+        raise PermissionDenied(refusal)
 
     row.allowed = allowed
     row.save(update_fields=['allowed', 'updated_at'])

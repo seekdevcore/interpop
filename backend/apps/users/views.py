@@ -15,7 +15,7 @@ from rest_framework.views import APIView
 from apps.moderation.models import BanRequest
 
 from . import google_signin
-from .access import cell_value, change_permission, user_can
+from .access import cell_value, change_permission, user_can, why_locked
 from .models import User
 from .permission_catalog import (
     BANS_APPLY,
@@ -24,7 +24,6 @@ from .permission_catalog import (
     ROLES,
     USERS_VIEW,
     USERS_VIEW_EMAIL,
-    lock_reason_for,
 )
 from .permissions import Can, IsNotBanned
 from .serializers import (
@@ -350,7 +349,7 @@ class _UserReadMixin:
     permissão própria. A ordenação acompanha: sem `ordering_fields`, o DRF só
     aceita campos do serializer devolvido aqui.
     """
-    permission_classes = [Can(USERS_VIEW), IsNotBanned]
+    permission_classes = [IsNotBanned, Can(USERS_VIEW)]
     queryset           = _user_admin_qs()
 
     def get_queryset(self):
@@ -391,7 +390,7 @@ class UserSummaryView(APIView):
     `banned` só sai para quem pode banir: os demais não veem contas suspensas.
     `active` é quem não está banido, o mesmo recorte da lista de Pessoas.
     """
-    permission_classes = [Can(USERS_VIEW), IsNotBanned]
+    permission_classes = [IsNotBanned, Can(USERS_VIEW)]
 
     def get(self, request):
         counts = {
@@ -412,14 +411,14 @@ class RolePermissionsView(APIView):
     PATCH → {role, permission, allowed} muda uma célula. Travada: 403 com o
             motivo em `detail`.
     """
-    permission_classes = [Can(PERMISSIONS_MANAGE), IsNotBanned]
+    permission_classes = [IsNotBanned, Can(PERMISSIONS_MANAGE)]
     # Só JSON: num formulário, `allowed` ausente viraria False em vez de erro.
     parser_classes     = [JSONParser]
 
     def _cell(self, role, code):
         return {
             'allowed': cell_value(role, code),
-            'lock_reason': lock_reason_for(self.request.user, role, code),
+            'lock_reason': why_locked(self.request.user, role, code),
         }
 
     def get(self, request):

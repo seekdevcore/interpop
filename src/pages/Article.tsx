@@ -11,6 +11,7 @@ import { ArticleComments } from '../components/article/ArticleComments';
 import { ReadingProgress } from '../components/article/ReadingProgress';
 import { useAuth } from '../contexts/AuthContext';
 import articleService, { type ApiArticle } from '../services/articleService';
+import { authService } from '../services/authService';
 import { renderArticleBody } from '../utils/renderArticleBody';
 import { useLineReveal } from '../motion/useLineReveal';
 import { useCoverFlight, type CoverState } from '../motion/coverFlight';
@@ -31,6 +32,27 @@ function coverState(
   return article.cover_image ? 'cover' : 'none';
 }
 
+/**
+ * Rascunho responde 404 a quem não pode vê-lo, e quem está com o token de
+ * acesso vencido (30 min) chega ao servidor como visitante. Com sessão aberta,
+ * um 404 renova o token (`me` passa pelo refresh do api.ts) e tenta mais uma
+ * vez. Se a sessão caiu, vale a primeira resposta.
+ */
+async function fetchArticle(slug: string, hasSession: () => boolean) {
+  try {
+    return await articleService.get(slug);
+  } catch (err) {
+    const { response } = err as { response?: { status?: number } };
+    if (response?.status !== 404 || !hasSession()) throw err;
+    try {
+      await authService.me();
+    } catch {
+      throw err;
+    }
+    return articleService.get(slug);
+  }
+}
+
 function readingTime(body: string): number {
   const words = body.trim().split(/\s+/).length;
   return Math.max(1, Math.ceil(words / 200));
@@ -39,12 +61,19 @@ function readingTime(body: string): number {
 export function Article() {
   const { slug } = useParams<{ slug: string }>();
   const navigate = useNavigate();
-  const { currentUser, isAdmin } = useAuth();
+  const { currentUser, isAdmin, isLoading } = useAuth();
 
   const [article, setArticle] = useState<ApiArticle | null>(null);
   const [loadError, setLoadError] = useState<string>('');
   const [loadingArticle, setLoading] = useState(true);
   const viewedRef = useRef(false);
+
+  // Ref, e não dependência do carregamento: entrar ou sair com a matéria
+  // aberta não a carrega de novo.
+  const hasSessionRef = useRef(false);
+  useEffect(() => {
+    hasSessionRef.current = isLoading || currentUser !== null;
+  }, [isLoading, currentUser]);
 
   // Load article
   useEffect(() => {
@@ -52,12 +81,16 @@ export function Article() {
       navigate('/');
       return;
     }
+    // A segunda tentativa pode chegar depois de a pessoa abrir outra matéria.
+    let active = true;
     setLoading(true);
     setLoadError('');
-    articleService
-      .get(slug)
-      .then((r) => setArticle(r.data))
+    fetchArticle(slug, () => hasSessionRef.current)
+      .then((r) => {
+        if (active) setArticle(r.data);
+      })
       .catch((err: unknown) => {
+        if (!active) return;
         const e = err as {
           response?: { status?: number; data?: { detail?: string } };
           request?: unknown;
@@ -78,7 +111,12 @@ export function Article() {
           setLoadError('Erro inesperado ao carregar o artigo.');
         }
       })
-      .finally(() => setLoading(false));
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
   }, [slug, navigate]);
 
   // Record view once

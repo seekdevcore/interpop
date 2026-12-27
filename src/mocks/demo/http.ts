@@ -70,10 +70,14 @@ export const isStaff = (u: DemoUser) => isAdmin(u) || u.role === 'editor';
 
 type Auth = { user: DemoUser; error?: undefined } | { error: Response };
 
+/** Quem vê os rascunhos: a equipe, menos a conta suspensa (ADR-054). */
+export const seesDrafts = (u: DemoUser | null | undefined) =>
+  !!u && !u.is_banned && isStaff(u);
+
 /**
  * Espelha `IsAuthenticated + IsNotBanned` (default do projeto) e, opcional,
- * um teto de papel. `allowBanned` = views que trocam as permissões default
- * (me, logout, troca de senha).
+ * um teto de papel. `allowBanned` = o que a conta suspensa ainda faz na
+ * própria conta (me, logout, troca de senha).
  */
 export function authenticate(
   opts: {
@@ -83,11 +87,11 @@ export function authenticate(
 ): Auth {
   const user = demoDb.currentUser();
   if (!user) return { error: detail(MSG.notAuthenticated, 401) };
-  // ordem do DRF: permissão de papel vem antes de IsNotBanned nas views
-  if (opts.allow && !opts.allow(user))
-    return { error: detail(MSG.forbidden, 403) };
+  // ordem das views: a suspensão vem antes do papel, para dizer o motivo
   if (user.is_banned && !opts.allowBanned)
     return { error: detail(MSG.banned, 403) };
+  if (opts.allow && !opts.allow(user))
+    return { error: detail(MSG.forbidden, 403) };
   return { user };
 }
 
