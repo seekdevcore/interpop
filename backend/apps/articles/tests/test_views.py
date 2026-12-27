@@ -3,10 +3,10 @@ Testes E2E do CRUD de Article + permissões + C4 (view_count rate-limit) +
 C2 (signal de email único).
 
 Cobertura prioritária:
-- IsPublisherOrReadOnly: leitor anon pode GET; criação requer publisher
+- ArticleAccess: leitor anon pode GET; criação requer publisher
   (admin/dev/editor); reader autenticado é negado em POST.
 - Visibilidade: anon vê só `status=published`; editorial vê drafts.
-- Edição/exclusão: dono OU admin (IsOwnerOrAdmin).
+- Edição/exclusão: dono OU admin (ArticleAccess).
 - C4 regression: view_count NÃO dobra com 2 POSTs do mesmo IP em <5min.
 - C2 regression: publish dispara EXATAMENTE 1 chamada a
   _dispatch_article_notification_sync (não 2 — o signal de newsletter foi
@@ -265,7 +265,7 @@ def test_editor_cannot_update_other_editors_article(
     """SEGURANÇA: Editor B NÃO pode editar artigo de Editor A — só dono ou
     admin/dev. Antes, IsPublisherOrReadOnly só restringia a nível de view
     (qualquer publisher fazia PATCH) e a proteção owner-only existia APENAS
-    no frontend — trivial de burlar via curl. Fix: IsOwnerOrAdmin no
+    no frontend — trivial de burlar via curl. Fix: checagem no
     ArticleDetailView (object-level). Este teste é a regression do escalonamento."""
     from apps.users.models import User
     other_editor = User.objects.create_user(
@@ -283,7 +283,7 @@ def test_editor_cannot_update_other_editors_article(
     )
     assert resp.status_code == 403, (
         'ESCALONAMENTO: editor conseguiu editar artigo de outro editor. '
-        'IsOwnerOrAdmin deveria bloquear (403).'
+        'ArticleAccess deveria bloquear (403).'
     )
     art.refresh_from_db()
     assert art.title == 'Not Mine', 'título não deveria ter mudado'

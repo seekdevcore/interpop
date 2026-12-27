@@ -1,6 +1,6 @@
 """
-Testes das role properties do User: is_dev, is_admin, is_editor, can_publish,
-is_immune_to_ban.
+Testes das role properties do User: is_dev, is_admin, is_editor,
+is_immune_to_ban. O que cada cargo pode fazer está em test_role_permissions.py.
 
 Por que estes testes existem: a hierarquia de roles é a fundação de segurança
 da aplicação. Bug aqui = privilege escalation OU ban acidental do dono.
@@ -17,38 +17,37 @@ import pytest
 
 
 # ── Tabela canônica de role → properties esperadas ────────────────────────────
-# (role_fixture_name, is_dev, is_admin, is_editor, can_publish, is_immune)
+# (role_fixture_name, is_dev, is_admin, is_editor, is_immune)
 ROLE_MATRIX = [
-    ('dev_user',     True,  True,  False, True,  True),
-    ('admin_user',   False, True,  False, True,  True),
-    ('editor_user',  False, False, True,  True,  False),
-    ('reader_user',  False, False, False, False, False),
+    ('dev_user',     True,  True,  False, True),
+    ('admin_user',   False, True,  False, True),
+    ('editor_user',  False, False, True,  False),
+    ('reader_user',  False, False, False, False),
 ]
 
 
 @pytest.mark.parametrize(
-    'fixture_name, is_dev, is_admin, is_editor, can_publish, is_immune',
+    'fixture_name, is_dev, is_admin, is_editor, is_immune',
     ROLE_MATRIX,
 )
 def test_role_properties_match_matrix(
-    request, fixture_name, is_dev, is_admin, is_editor, can_publish, is_immune,
+    request, fixture_name, is_dev, is_admin, is_editor, is_immune,
 ):
     """Cobertura completa da matriz role × property em uma só rodada.
 
     Falha aqui significa: alguma property mudou comportamento sem que a
-    intenção (DEV ⊆ admin, editor pode publicar, etc.) tenha sido revisada.
+    intenção (DEV ⊆ admin, etc.) tenha sido revisada.
     Re-discutir hierarquia ANTES de relaxar o teste."""
     user = request.getfixturevalue(fixture_name)
     assert user.is_dev          is is_dev,         f'{user.role}.is_dev'
     assert user.is_admin        is is_admin,       f'{user.role}.is_admin'
     assert user.is_editor       is is_editor,      f'{user.role}.is_editor'
-    assert user.can_publish     is can_publish,    f'{user.role}.can_publish'
     assert user.is_immune_to_ban is is_immune,     f'{user.role}.is_immune_to_ban'
 
 
 def test_dev_is_subset_of_admin(dev_user):
-    """ADR fundacional: 'dev é admin++'. Endpoints com IsAdminUser aceitam
-    dev. Se este teste quebrar, revisar ADR e §11.2 do Improvement-system."""
+    """ADR fundacional: 'dev é admin++'. A hierarquia trata
+    o dev como admin. Se este teste quebrar, revisar ADR e §11.2 do Improvement-system."""
     assert dev_user.is_dev and dev_user.is_admin
 
 

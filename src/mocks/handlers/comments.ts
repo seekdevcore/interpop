@@ -108,7 +108,7 @@ export const commentHandlers = [
 
   // DestroyView usa Comment.objects.all(): apagar de novo também dá 204
   route<{ id: string }>('delete', '/comments/:id/', ({ params }) => {
-    const auth = authenticate({ allowBanned: true });
+    const auth = authenticate();
     if (auth.error) return auth.error;
     const comment = demoDb.state.comments.find((c) => c.id === params.id);
     if (!comment) return commentNotFound();

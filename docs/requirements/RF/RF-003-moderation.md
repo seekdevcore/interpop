@@ -66,7 +66,7 @@ Interpop é editorial brasileiro com seção de comentários abertos a leitores 
 
 | RNF                                            | Limite imposto                                                                                                                 |
 | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| [RNF-security](../RNF/RNF-security.md)         | Defesa em 3 camadas (queryset → validate → service); permissões DRF `IsAdminUser`/`IsEditorOrAdmin`/`IsNotBanned`              |
+| [RNF-security](../RNF/RNF-security.md)         | Defesa em 3 camadas (queryset → validate → service); permissões `bans.*` (ADR-054) e `IsNotBanned`                             |
 | [RNF-availability](../RNF/RNF-availability.md) | Falha do worker celery (email) não bloqueia abertura de `BanRequest` — degradação graciosa com log                             |
 | [RNF-lgpd](../RNF/RNF-lgpd.md)                 | Trilha de auditoria mantém IP/UA do ator (controlador); razão do ban é dado pessoal sensível sobre o titular — retenção 5 anos |
 | [RNF-a11y](../RNF/RNF-a11y.md)                 | Painel admin de moderação acessível por teclado + WCAG 2.2 AA (parcial — admin Django nativo, melhorias em backlog UI)         |
@@ -78,7 +78,7 @@ Interpop é editorial brasileiro com seção de comentários abertos a leitores 
 - **Banimento temporário com `expires_at`**: campo existe no schema, mas **nenhum job automatizado** revoga o ban quando vence. Bans temporários permanecem ativos indefinidamente até admin revogar manualmente. Documentado como débito **OPS-1** no [DESIGN.md §7](../../specs/moderation/DESIGN.md). Resolução depende de F-53 (futura).
 - **Fluxo de contestação (appeal) do banido**: **não existe**. Banido descobre que foi banido tentando comentar (mensagem genérica de bloqueio). Canal atual de contestação é email manual para o time. Backlog: F-52.
 - **Auto-revogação por horário** (ex.: "ban de 7 dias"): **não existe** — depende de F-53.
-- **Invalidação imediata de sessão JWT ao banir**: **não existe**. Token de acesso (cookie httpOnly) permanece válido até expirar (~30min). Durante essa janela, banido perde escrita (bloqueada por `IsNotBanned`) mas mantém leitura autenticada. Documentado como débito **OPS-3** no DESIGN. Resolução requer ADR sobre estratégia de invalidação (blocklist Redis vs. TTL curto).
+- **Invalidação imediata de sessão JWT ao banir**: **não existe**. Token de acesso (cookie httpOnly) permanece válido até expirar (~30min). Durante essa janela, o banido perde na hora tudo o que depende de permissão, qualquer que seja o papel: escrita, Painel, métricas e rascunhos ([ADR-054](../../planning/adrs/ADR-054-permissoes-editaveis-no-site.md)). Continua lendo o site público, como um visitante, e cuidando da própria conta. Documentado como débito **OPS-3** no DESIGN. Resolução requer ADR sobre estratégia de invalidação (blocklist Redis vs. TTL curto).
 - **Notificação ao banido** (email "sua conta foi suspensa por X"): **não existe**. Backlog: F-51.
 - **Banimento parcial** (ex.: "banido só de comentar em editorial Y"): fora de escopo — banimento é all-or-nothing.
 

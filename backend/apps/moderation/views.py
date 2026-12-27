@@ -1,8 +1,16 @@
 from rest_framework import generics, status
+from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.users.permissions import IsAdminUser, IsEditorOrAdmin, IsNotBanned
+from apps.users.access import user_can
+from apps.users.permission_catalog import (
+    BANS_APPLY,
+    BANS_REQUEST,
+    BANS_REVIEW,
+    USERS_VIEW_EMAIL,
+)
+from apps.users.permissions import Can, IsNotBanned
 from .models import Ban, BanRequest
 from .serializers import BanRequestSerializer, BanSerializer
 from .services import (
@@ -13,18 +21,28 @@ from .services import (
 )
 
 
-# ─── Ban direto (admin only) ─────────────────────────────────────────────
+def _person_search(user, relation):
+    """Busca pela pessoa. Quem não vê e-mail não busca por ele: a presença na
+    lista o revelaria (U11, como em UserListView)."""
+    fields = [f'{relation}__username', f'{relation}__first_name', f'{relation}__last_name']
+    return [f'{relation}__email', *fields] if user_can(user, USERS_VIEW_EMAIL) else fields
+
+
+# ─── Ban direto ──────────────────────────────────────────────────────────
 
 class BanListCreateView(generics.ListCreateAPIView):
-    permission_classes = [IsAdminUser, IsNotBanned]
+    permission_classes = [IsNotBanned, Can(BANS_APPLY)]
     serializer_class   = BanSerializer
     # `pk` desempata datas iguais. Fica aqui, e não no Meta.ordering, porque lá
     # viraria migration.
     queryset           = Ban.objects.filter(is_active=True).select_related(
         'user', 'banned_by', 'unbanned_by'
     ).order_by('-created_at', 'pk')
-    search_fields  = ['user__email', 'user__username', 'user__first_name', 'user__last_name']
     ordering_fields = ['created_at']
+
+    @property
+    def search_fields(self):
+        return _person_search(self.request.user, 'user')
 
     def create(self, request, *args, **kwargs):
         serializer = self.get_serializer(data=request.data)
@@ -39,7 +57,7 @@ class BanListCreateView(generics.ListCreateAPIView):
 
 
 class BanDestroyView(generics.RetrieveDestroyAPIView):
-    permission_classes = [IsAdminUser, IsNotBanned]
+    permission_classes = [IsNotBanned, Can(BANS_APPLY)]
     serializer_class   = BanSerializer
     queryset           = Ban.objects.filter(is_active=True).select_related('user', 'banned_by')
     lookup_field       = 'pk'
@@ -48,49 +66,45 @@ class BanDestroyView(generics.RetrieveDestroyAPIView):
         unban_user(instance, self.request.user)
 
 
-# ─── BanRequest (redator solicita, admin decide) ─────────────────────────
-
-# IsEditorOrAdmin movido para apps.users.permissions (C14) — single source
-# of truth para permissões reusáveis.
-
+# ─── BanRequest (um solicita, outro decide) ──────────────────────────────
 
 class BanRequestListCreateView(generics.ListCreateAPIView):
     """
-    GET  → admin vê todas; editor vê suas próprias solicitações
-    POST → editor (ou admin) cria nova solicitação
+    GET  → quem decide vê todas, menos as contra si; os demais, só as que fizeram
+    POST → cria nova solicitação
     """
-    permission_classes = [IsEditorOrAdmin, IsNotBanned]
     serializer_class   = BanRequestSerializer
     filterset_fields   = ['status']
     ordering_fields    = ['created_at']
 
+    def get_permissions(self):
+        who = Can(BANS_REQUEST) if self.request.method == 'POST' else IsAuthenticated
+        return [IsNotBanned(), who()]
+
     @property
     def search_fields(self):
-        """Busca pela pessoa do pedido. Editor não busca por e-mail: a
-        presença na lista o revelaria (U11, como em UserListView)."""
-        fields = ['target__username', 'target__first_name', 'target__last_name']
-        return ['target__email', *fields] if self.request.user.is_admin else fields
+        return _person_search(self.request.user, 'target')
 
     def get_queryset(self):
         qs = BanRequest.objects.select_related(
             'target', 'requested_by', 'decided_by',
         ).order_by('-created_at', 'pk')
         u = self.request.user
-        if not u.is_admin:
-            qs = qs.filter(requested_by=u)
-        return qs
+        if user_can(u, BANS_REVIEW):
+            return qs.exclude(target=u)
+        return qs.filter(requested_by=u)
 
     def perform_create(self, serializer):
         serializer.save(requested_by=self.request.user)
 
 
 class BanRequestDecideView(APIView):
-    """POST /api/moderation/ban-requests/<pk>/decide/ — admin aprova ou rejeita.
+    """POST /api/moderation/ban-requests/<pk>/decide/ — aprova ou rejeita.
 
     Body: { "action": "approve" | "reject", "decision_note": "..." (opcional) }
     Aprovar cria Ban real (User.is_banned=True). Rejeitar só muda status.
     """
-    permission_classes = [IsAdminUser, IsNotBanned]
+    permission_classes = [IsNotBanned, Can(BANS_REVIEW)]
 
     def post(self, request, pk):
         try:

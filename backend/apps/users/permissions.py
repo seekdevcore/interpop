@@ -1,57 +1,73 @@
-from rest_framework.permissions import BasePermission, IsAuthenticated, SAFE_METHODS
+"""
+Classes de permissão do DRF. Todas perguntam a `user_can` (ADR-054): o que cada
+cargo pode é editável pelo site, então nenhuma confere o cargo.
+"""
+from rest_framework.permissions import SAFE_METHODS, BasePermission
+
+from .access import user_can
+from .permission_catalog import (
+    ARTICLES_CREATE,
+    ARTICLES_DELETE_OTHERS,
+    ARTICLES_EDIT_OTHERS,
+    ARTICLES_MANAGE_OWN,
+    COMMENTS_DELETE_OTHERS,
+    COMMENTS_DELETE_OWN,
+    PERMISSIONS,
+)
 
 
-class IsAdminUser(BasePermission):
-    """Allows access only to users with role='admin'."""
-    def has_permission(self, request, view):
-        return bool(request.user and request.user.is_authenticated and request.user.is_admin)
+def Can(code: str) -> type[BasePermission]:
+    """`permission_classes = [Can(METRICS_VIEW)]`: vale também para ler.
 
-
-class IsAdminOrReadOnly(BasePermission):
-    """Read-only for anyone; write requires admin role.
-
-    Mantido para endpoints exclusivos de admin (banimentos diretos, etc).
-    Para publicação de artigos, usar IsPublisherOrReadOnly (admin + editor).
+    Código fora da lista quebra ao importar, e não em silêncio no primeiro
+    acesso (`user_can` negaria a todos).
     """
+    if code not in PERMISSIONS:
+        raise ValueError(f'Permissão desconhecida: {code}')
+
+    class _Can(BasePermission):
+        def has_permission(self, request, view):
+            return user_can(request.user, code)
+
+    _Can.__name__ = f'Can({code})'
+    return _Can
+
+
+class ArticleAccess(BasePermission):
+    """Ler é público. Escrever depende de a matéria ser da pessoa ou de outra.
+
+    A checagem por objeto é o que impede um editor de mudar a matéria de outro
+    chamando a API direto. Conta suspensa continua lendo, como qualquer
+    visitante, por isso `IsNotBanned` não serve na view inteira.
+    """
+    @staticmethod
+    def _others(request):
+        return ARTICLES_DELETE_OTHERS if request.method == 'DELETE' else ARTICLES_EDIT_OTHERS
+
     def has_permission(self, request, view):
         if request.method in SAFE_METHODS:
             return True
-        return bool(request.user and request.user.is_authenticated and request.user.is_admin)
+        if not IsNotBanned().has_permission(request, view):
+            self.message = IsNotBanned.message
+            return False
+        if request.method == 'POST':
+            return user_can(request.user, ARTICLES_CREATE)
+        return (
+            user_can(request.user, ARTICLES_MANAGE_OWN)
+            or user_can(request.user, self._others(request))
+        )
 
-
-class IsPublisherOrReadOnly(BasePermission):
-    """Read-only for anyone; write requires admin OR editor role.
-
-    Editores podem criar/editar artigos. Admin tem todas as permissões
-    de editor + banimento direto + aprovar/rejeitar BanRequest.
-    """
-    def has_permission(self, request, view):
-        if request.method in SAFE_METHODS:
-            return True
-        user = request.user
-        return bool(user and user.is_authenticated and user.can_publish)
-
-
-class IsPublisher(BasePermission):
-    """Só editor, admin e dev, inclusive para ler.
-
-    Para dados que não são públicos, como a lista de usuários. Não troque por
-    IsPublisherOrReadOnly: aquela libera todo GET, até sem login (U11).
-    """
-    def has_permission(self, request, view):
-        user = request.user
-        return bool(user and user.is_authenticated and user.can_publish)
-
-
-class IsOwnerOrAdmin(BasePermission):
-    """Object-level: owner or admin may modify."""
     def has_object_permission(self, request, view, obj):
         if request.method in SAFE_METHODS:
             return True
-        user = request.user
-        if not user.is_authenticated:
-            return False
-        return getattr(obj, 'author_id', None) == user.pk or user.is_admin
+        own = obj.author_id == request.user.pk
+        return user_can(request.user, ARTICLES_MANAGE_OWN if own else self._others(request))
+
+
+class CommentDeleteAccess(BasePermission):
+    def has_object_permission(self, request, view, obj):
+        own = obj.author_id == request.user.pk
+        return user_can(request.user, COMMENTS_DELETE_OWN if own else COMMENTS_DELETE_OTHERS)
 
 
 class IsNotBanned(BasePermission):
@@ -65,29 +81,12 @@ class IsNotBanned(BasePermission):
     S8 do Improvement-system §11.6 — defense in depth: além do bloqueio em
     LoginSerializer e da imunidade de dev/admin, qualquer banned authenticated
     é cortado no nível da request.
+
+    `user_can` também nega a conta suspensa. Esta classe diz o motivo, então
+    vem antes de `Can(...)` na lista.
     """
     message = 'Sua conta foi suspensa.'
 
     def has_permission(self, request, view):
         user = request.user
         return not (user.is_authenticated and user.is_banned)
-
-
-class IsEditorOrAdmin(IsAuthenticated):
-    """Permite GET para qualquer autenticado; POST só para editor/admin
-    (não pra usuário comum/leitor).
-
-    Usado em endpoints onde leitura é compartilhada mas a criação requer
-    permissão editorial — caso clássico: BanRequest (admin vê todas, editor
-    vê as suas próprias E pode criar novas). Para artigos use
-    `IsPublisherOrReadOnly` (semântica diferente: anon pode GET).
-
-    C14 do reorganization-proposal: antes vivia inline em
-    `apps/moderation/views.py`. Centralizada aqui para reuso.
-    """
-    def has_permission(self, request, view):
-        if not super().has_permission(request, view):
-            return False
-        if request.method == 'POST':
-            return request.user.can_publish  # admin OR editor
-        return True

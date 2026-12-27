@@ -65,6 +65,8 @@ MIDDLEWARE = [
     # Roda APÓS Authentication (precisa ler request.user) e ANTES de
     # AuditLog (pra que AuditLog use o mesmo request.id).
     'apps.audit.middleware.RequestIDMiddleware',
+    # Lê a tabela de permissões no máximo uma vez por requisição (ADR-054).
+    'apps.users.middleware.RolePermissionsMiddleware',
     'axes.middleware.AxesMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',

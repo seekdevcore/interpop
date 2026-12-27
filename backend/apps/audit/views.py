@@ -20,14 +20,14 @@ from django.contrib.auth import get_user_model
 from django.db.models import Count, Q, Sum
 from django.db.models.functions import TruncDay, TruncHour, TruncMonth
 from django.utils import timezone
-from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.articles.models import Article, Category
 from apps.comments.models import Comment, CommentLike
 from apps.newsletter.models import NewsletterSubscriber
-from apps.users.permissions import IsAdminUser
+from apps.users.permission_catalog import METRICS_VIEW
+from apps.users.permissions import Can, IsNotBanned
 
 
 PERIOD_DELTAS = {
@@ -130,7 +130,7 @@ def _period_stats(since, until):
 
 
 class AdminMetricsView(APIView):
-    permission_classes = [IsAuthenticated, IsAdminUser]
+    permission_classes = [IsNotBanned, Can(METRICS_VIEW)]
 
     def get(self, request):
         period_key = request.query_params.get('period', 'week')

@@ -36,7 +36,7 @@
 
 ### Subseção §banimento
 
-> Sistema impede o login de uma conta banida. Tentativas de autenticação recebem mensagem neutra (sem revelar se a conta existe ou está suspensa). Sessões já ativas no momento do ban continuam até o token de acesso expirar naturalmente (até 30 minutos) — limitação conhecida em §Restrições.
+> Sistema impede o login de uma conta banida. Tentativas de autenticação recebem mensagem neutra (sem revelar se a conta existe ou está suspensa). Sessões já ativas no momento do ban continuam até o token de acesso expirar naturalmente (até 30 minutos), mas sem nenhuma permissão: a conta lê o site como um visitante e só mexe no próprio perfil e na senha — limitação conhecida em §Restrições.
 
 ---
 
@@ -140,7 +140,7 @@ Detalhe completo em [`docs/planning/adrs/`](../../planning/adrs/). Decisões que
 | **S-02**            | 🟠 Alta            | `JWT_SIGNING_KEY` faz fallback silencioso para `SECRET_KEY`. Vazamento de uma compromete a outra.                       | Replicar padrão `SEARCH_CURSOR_HMAC_SECRET` de F2-B-03 (commit `96cdad5`): `raise ImproperlyConfigured` em `production.py` se ausente OU igual a `SECRET_KEY`. **Candidato a hotfix.**        |
 | **S-04**            | 🔴 Crítica         | Sem 2FA para `dev/admin/editor`. Senha + axes é a única barreira.                                                       | Imediata: fechar `/admin/` por firewall/WireGuard. Estrutural: TOTP via `django-otp` (mainstream). Decisão pendente: WebAuthn agora ou TOTP primeiro?                                         |
 | **S-06**            | 🟡 Média (latente) | `IsNotBanned` em `DEFAULT_PERMISSION_CLASSES` vaza quando view declara `permission_classes` (DRF substitui, não merge). | Toda view privada nova deve **repetir** `IsNotBanned`. Auditar checklist em code review. Candidato a teste de integração genérico: enumerar views privadas e assertar `IsNotBanned` presente. |
-| **Sessões pós-ban** | 🟡 Média           | Banimento impede login novo mas sessões ativas continuam até access expirar (≤30min).                                   | Aceitável para reader; problemático para staff. Chamar `blacklist_all_user_tokens(banned_user)` no ato do ban resolve.                                                                        |
+| **Sessões pós-ban** | 🟡 Média           | Banimento impede login novo mas sessões ativas continuam até access expirar (≤30min).                                   | Desde 2026-12-27 a conta perde todas as permissões na hora (ADR-054); o que resta é a sessão viva. Chamar `blacklist_all_user_tokens(banned_user)` no ato do ban resolve.                     |
 | **DELETE account**  | 🟡 Média (LGPD)    | Não há endpoint de remoção própria — só admin via Django admin.                                                         | Backlog longo: decidir anonimização vs hard-delete; tratar artigos/comentários órfãos.                                                                                                        |
 
 ---

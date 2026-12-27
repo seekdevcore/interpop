@@ -41,12 +41,12 @@ Justificativa de primeiro princípio:
 ```python
 # backend/apps/users/tests/test_models.py
 @pytest.mark.parametrize(
-    'fixture_name,is_dev,is_admin,is_editor,can_publish,is_immune',
+    'fixture_name,is_dev,is_admin,is_editor,is_immune',
     [
-        ('dev_user',    True,  True,  False, True,  True),
-        ('admin_user',  False, True,  False, True,  True),
-        ('editor_user', False, False, True,  True,  False),
-        ('reader_user', False, False, False, False, False),
+        ('dev_user',    True,  True,  False, True),
+        ('admin_user',  False, True,  False, True),
+        ('editor_user', False, False, True,  False),
+        ('reader_user', False, False, False, False),
     ],
 )
 def test_role_properties_match_matrix(...):
@@ -511,7 +511,7 @@ Vivem em `Improvement-system.md §12.1.8` — lista canônica. Cópia condensada
 
 | Bloco                                                    | Total | Status atual                |
 | -------------------------------------------------------- | ----- | --------------------------- |
-| auth/role (is_admin, is_dev, can_publish, etc.)          | 1-5   | ✅ 10 testes                |
+| auth/role (is_admin, is_dev, etc.)                       | 1-5   | ✅ 10 testes                |
 | ban_user idempotência + workflow BanRequest              | 6-13  | ✅ 8 testes                 |
 | JWT cookie flow (login → me → refresh → logout)          | 14-17 | ✅ 10 testes                |
 | `_unique_slug` collision + property-based via Hypothesis | 18-19 | ⏳ pendente                 |

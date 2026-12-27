@@ -109,7 +109,7 @@ def test_admin_can_still_ban_editor(admin_user, editor_user, authed_client_facto
 
 @pytest.mark.django_db
 def test_editor_cannot_reach_ban_endpoint(editor_user, reader_user, authed_client_factory):
-    """Editor não bane direto (IsAdminUser) — só solicita via BanRequest."""
+    """Editor não bane direto (sem `bans.apply`) — só solicita via BanRequest."""
     api = authed_client_factory(editor_user)
     resp = api.post(BANS_URL, {'user_id': str(reader_user.id), 'reason': 'x'}, format='json')
     assert resp.status_code == 403
