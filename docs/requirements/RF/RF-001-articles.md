@@ -60,13 +60,13 @@ Este requisito é executado pelos seguintes Epics e Features:
 
 ## Requisitos Não-Funcionais que limitam este RF
 
-| RNF                                            | Limite imposto                                                                                                                                                         |
-| ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [RNF-perf](../RNF/RNF-perf.md)                 | Listing público p95 ≤ 200ms server (cobre índice `(status, -published_at)` em `articles`); LCP/INP/CLS dentro dos gates                                                |
-| [RNF-security](../RNF/RNF-security.md)         | `IsPublisherOrReadOnly` + `IsOwnerOrAdmin` (editor X não toca artigo de editor Y); escape XSS no boundary do `body` (defesa em camada única documentada — débito S-01) |
-| [RNF-a11y](../RNF/RNF-a11y.md)                 | Página de artigo passa WCAG 2.2 AA; landmarks corretos (`<article>`, `<main>`, `<aside>`); contraste em legenda de capa                                                |
-| [RNF-lgpd](../RNF/RNF-lgpd.md)                 | IP do leitor usado apenas como chave de bucket anti-abuse (5 min TTL); não persistido em log de leitura                                                                |
-| [RNF-availability](../RNF/RNF-availability.md) | Crawler social tem código próprio — middleware funciona mesmo com SPA quebrada; sitemap.xml e robots.txt servidos dinamicamente                                        |
+| RNF                                            | Limite imposto                                                                                                                                                                  |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [RNF-perf](../RNF/RNF-perf.md)                 | Listing público p95 ≤ 200ms server (cobre índice `(status, -published_at)` em `articles`); LCP/INP/CLS dentro dos gates                                                         |
+| [RNF-security](../RNF/RNF-security.md)         | `ArticleAccess` (com os valores iniciais do ADR-054, editor X não toca artigo de editor Y); escape XSS no boundary do `body` (defesa em camada única documentada — débito S-01) |
+| [RNF-a11y](../RNF/RNF-a11y.md)                 | Página de artigo passa WCAG 2.2 AA; landmarks corretos (`<article>`, `<main>`, `<aside>`); contraste em legenda de capa                                                         |
+| [RNF-lgpd](../RNF/RNF-lgpd.md)                 | IP do leitor usado apenas como chave de bucket anti-abuse (5 min TTL); não persistido em log de leitura                                                                         |
+| [RNF-availability](../RNF/RNF-availability.md) | Crawler social tem código próprio — middleware funciona mesmo com SPA quebrada; sitemap.xml e robots.txt servidos dinamicamente                                                 |
 
 ---
 

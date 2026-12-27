@@ -66,7 +66,7 @@ Interpop é editorial brasileiro com seção de comentários abertos a leitores 
 
 | RNF                                            | Limite imposto                                                                                                                 |
 | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| [RNF-security](../RNF/RNF-security.md)         | Defesa em 3 camadas (queryset → validate → service); permissões DRF `IsAdminUser`/`IsEditorOrAdmin`/`IsNotBanned`              |
+| [RNF-security](../RNF/RNF-security.md)         | Defesa em 3 camadas (queryset → validate → service); permissões `bans.*` (ADR-054) e `IsNotBanned`                             |
 | [RNF-availability](../RNF/RNF-availability.md) | Falha do worker celery (email) não bloqueia abertura de `BanRequest` — degradação graciosa com log                             |
 | [RNF-lgpd](../RNF/RNF-lgpd.md)                 | Trilha de auditoria mantém IP/UA do ator (controlador); razão do ban é dado pessoal sensível sobre o titular — retenção 5 anos |
 | [RNF-a11y](../RNF/RNF-a11y.md)                 | Painel admin de moderação acessível por teclado + WCAG 2.2 AA (parcial — admin Django nativo, melhorias em backlog UI)         |

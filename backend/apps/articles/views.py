@@ -7,7 +7,9 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.audit.utils import get_client_ip
-from apps.users.permissions import IsOwnerOrAdmin, IsPublisherOrReadOnly
+from apps.users.access import user_can
+from apps.users.permission_catalog import ARTICLES_CREATE
+from apps.users.permissions import ArticleAccess
 from .models import Article, Category
 from .serializers import (
     ArticleDetailSerializer,
@@ -28,7 +30,7 @@ class CategoryListView(generics.ListAPIView):
 
 
 class ArticleListView(generics.ListCreateAPIView):
-    permission_classes = [IsPublisherOrReadOnly]
+    permission_classes = [ArticleAccess]
     # Busca full-text simples (icontains) em title, excerpt, body e autor.
     # SQLite + Postgres ambos suportam — sem dep extra.
     search_fields      = ['title', 'excerpt', 'body', 'author__first_name', 'author__last_name']
@@ -44,12 +46,10 @@ class ArticleListView(generics.ListCreateAPIView):
         qs = Article.objects.select_related('author', 'category').annotate(
             comment_count=Count('comments', filter=Q(comments__is_deleted=False))
         ).order_by('-published_at', '-created_at')
-        # Editorial team (admin + editor) enxerga drafts — convenção CMS
-        # (WordPress/Ghost): toda equipe vê o estado editorial. Edição/exclusão
-        # continua restrita ao próprio autor ou admin (regra no frontend +
-        # IsPublisherOrReadOnly no detail view).
-        user = self.request.user
-        if not (user.is_authenticated and user.can_publish):
+        # Quem cria publicações enxerga drafts — convenção CMS
+        # (WordPress/Ghost): toda equipe vê o estado editorial. Editar e
+        # excluir têm permissões próprias (ArticleAccess).
+        if not user_can(self.request.user, ARTICLES_CREATE):
             qs = qs.filter(status='published')
         return qs
 
@@ -66,11 +66,7 @@ class ArticleListView(generics.ListCreateAPIView):
 
 
 class ArticleDetailView(generics.RetrieveUpdateDestroyAPIView):
-    # IsPublisherOrReadOnly: anon lê (GET), publisher escreve (nível de view).
-    # IsOwnerOrAdmin (object-level): só o AUTOR ou admin/dev pode PATCH/DELETE.
-    # Sem o segundo, qualquer editor editava/deletava artigo de QUALQUER outro
-    # editor via API (a restrição existia só no frontend — trivial de burlar).
-    permission_classes = [IsPublisherOrReadOnly, IsOwnerOrAdmin]
+    permission_classes = [ArticleAccess]
     lookup_field       = 'slug'
     queryset           = Article.objects.select_related('author', 'category')
 

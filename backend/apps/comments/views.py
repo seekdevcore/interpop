@@ -7,7 +7,8 @@ from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
 from apps.articles.models import Article
-from apps.users.permissions import IsNotBanned, IsOwnerOrAdmin
+from apps.users.permission_catalog import COMMENTS_CREATE
+from apps.users.permissions import Can, CommentDeleteAccess, IsNotBanned
 from .models import Comment, CommentLike
 from .serializers import CommentSerializer
 
@@ -34,7 +35,7 @@ class CommentListCreateView(generics.ListCreateAPIView):
     def get_permissions(self):
         if self.request.method == 'GET':
             return [AllowAny()]
-        return [IsAuthenticated(), IsNotBanned()]
+        return [IsNotBanned(), Can(COMMENTS_CREATE)()]
 
     def get_throttles(self):
         if self.request.method == 'POST':
@@ -68,7 +69,7 @@ class CommentListCreateView(generics.ListCreateAPIView):
 
 
 class CommentDestroyView(generics.DestroyAPIView):
-    permission_classes = [IsAuthenticated, IsOwnerOrAdmin]
+    permission_classes = [IsAuthenticated, CommentDeleteAccess]
     queryset           = Comment.objects.all()
     lookup_field       = 'pk'
 
@@ -80,7 +81,7 @@ class CommentDestroyView(generics.DestroyAPIView):
 
 
 class CommentLikeToggleView(APIView):
-    permission_classes = [IsAuthenticated, IsNotBanned]
+    permission_classes = [IsNotBanned, Can(COMMENTS_CREATE)]
 
     def post(self, request, pk):
         comment = generics.get_object_or_404(Comment, pk=pk, is_deleted=False)

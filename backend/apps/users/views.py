@@ -15,14 +15,25 @@ from rest_framework.views import APIView
 from apps.moderation.models import BanRequest
 
 from . import google_signin
+from .access import cell_value, change_permission, user_can
 from .models import User
-from .permissions import IsNotBanned, IsPublisher
+from .permission_catalog import (
+    BANS_APPLY,
+    GROUPS,
+    PERMISSIONS_MANAGE,
+    ROLES,
+    USERS_VIEW,
+    USERS_VIEW_EMAIL,
+    lock_reason_for,
+)
+from .permissions import Can, IsNotBanned
 from .serializers import (
     ChangePasswordSerializer,
     LoginSerializer,
     PasswordResetConfirmSerializer,
     PasswordResetRequestSerializer,
     RegisterSerializer,
+    RolePermissionChangeSerializer,
     UpdateProfileSerializer,
     UserAdminSerializer,
     UserMeSerializer,
@@ -333,13 +344,13 @@ def _user_admin_qs():
 
 
 class _UserReadMixin:
-    """Leitura de usuários no Painel (U11): só editor, admin e dev.
+    """Leitura de usuários no Painel (U11), nunca pública.
 
-    O editor precisa da lista para pedir um banimento, mas não recebe e-mail
-    nem datas de acesso. A ordenação acompanha: sem `ordering_fields`, o DRF
-    só aceita campos do serializer devolvido aqui.
+    Quem pede um banimento precisa da lista, mas e-mail e datas de acesso têm
+    permissão própria. A ordenação acompanha: sem `ordering_fields`, o DRF só
+    aceita campos do serializer devolvido aqui.
     """
-    permission_classes = [IsPublisher, IsNotBanned]
+    permission_classes = [Can(USERS_VIEW), IsNotBanned]
     queryset           = _user_admin_qs()
 
     def get_queryset(self):
@@ -355,7 +366,7 @@ class _UserReadMixin:
         ))
 
     def get_serializer_class(self):
-        if self.request.user.is_admin:
+        if user_can(self.request.user, USERS_VIEW_EMAIL):
             return UserAdminSerializer
         return UserStaffSerializer
 
@@ -365,9 +376,9 @@ class UserListView(_UserReadMixin, generics.ListAPIView):
 
     @property
     def search_fields(self):
-        """Editor não busca por e-mail: a presença na lista o revelaria."""
+        """Quem não vê e-mail não busca por ele: a presença na lista o revelaria."""
         fields = ['username', 'first_name', 'last_name']
-        return ['email', *fields] if self.request.user.is_admin else fields
+        return ['email', *fields] if user_can(self.request.user, USERS_VIEW_EMAIL) else fields
 
 
 class UserDetailView(_UserReadMixin, generics.RetrieveAPIView):
@@ -377,10 +388,10 @@ class UserDetailView(_UserReadMixin, generics.RetrieveAPIView):
 class UserSummaryView(APIView):
     """Contagens dos cartões de Usuários no Painel, do banco inteiro (P9).
 
-    `banned` só sai para admin e dev: o editor não vê contas suspensas.
+    `banned` só sai para quem pode banir: os demais não veem contas suspensas.
     `active` é quem não está banido, o mesmo recorte da lista de Pessoas.
     """
-    permission_classes = [IsPublisher, IsNotBanned]
+    permission_classes = [Can(USERS_VIEW), IsNotBanned]
 
     def get(self, request):
         counts = {
@@ -388,6 +399,54 @@ class UserSummaryView(APIView):
             'active': Count('pk', filter=Q(is_banned=False)),
             'staff':  Count('pk', filter=Q(role__in=[User.Role.DEV, User.Role.ADMIN])),
         }
-        if request.user.is_admin:
+        if user_can(request.user, BANS_APPLY):
             counts['banned'] = Count('pk', filter=Q(is_banned=True))
         return Response(User.objects.aggregate(**counts))
+
+
+class RolePermissionsView(APIView):
+    """A tabela "Papéis e permissões" (ADR-054).
+
+    GET   → grupos, permissões e, em cada cargo, o valor e o motivo da trava
+            para quem está olhando (o admin não muda a coluna Admin).
+    PATCH → {role, permission, allowed} muda uma célula. Travada: 403 com o
+            motivo em `detail`.
+    """
+    permission_classes = [Can(PERMISSIONS_MANAGE), IsNotBanned]
+    # Só JSON: num formulário, `allowed` ausente viraria False em vez de erro.
+    parser_classes     = [JSONParser]
+
+    def _cell(self, role, code):
+        return {
+            'allowed': cell_value(role, code),
+            'lock_reason': lock_reason_for(self.request.user, role, code),
+        }
+
+    def get(self, request):
+        return Response({
+            'roles': [{'key': role.value, 'label': role.label} for role in ROLES],
+            'groups': [
+                {
+                    'key': group.key,
+                    'label': group.label,
+                    'description': group.description,
+                    'permissions': [
+                        {
+                            'key': code,
+                            'label': permission.label,
+                            'needs_panel': permission.needs_panel,
+                            'roles': {role.value: self._cell(role, code) for role in ROLES},
+                        }
+                        for code, permission in group.permissions.items()
+                    ],
+                }
+                for group in GROUPS
+            ],
+        })
+
+    def patch(self, request):
+        serializer = RolePermissionChangeSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        role, code = serializer.validated_data['role'], serializer.validated_data['permission']
+        change_permission(request, role, code, serializer.validated_data['allowed'])
+        return Response({'role': role, 'permission': code, **self._cell(role, code)})

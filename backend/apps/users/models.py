@@ -71,17 +71,13 @@ class User(AbstractBaseUser, PermissionsMixin):
 
     @property
     def is_admin(self) -> bool:
-        """Inclui Dev: dev é admin++. Endpoints com IsAdminUser aceitam ambos."""
+        """Inclui Dev: dev é admin++. É um fato sobre o cargo, para a hierarquia;
+        não libera acesso. Para "pode fazer isto?", use `access.user_can`."""
         return self.role in (self.Role.ADMIN, self.Role.DEV)
 
     @property
     def is_editor(self) -> bool:
         return self.role == self.Role.EDITOR
-
-    @property
-    def can_publish(self) -> bool:
-        """Dev, admin e editor podem publicar artigos. Usuário leitor não."""
-        return self.role in (self.Role.DEV, self.Role.ADMIN, self.Role.EDITOR)
 
     @property
     def is_immune_to_ban(self) -> bool:
@@ -90,31 +86,65 @@ class User(AbstractBaseUser, PermissionsMixin):
         regra relacional `can_be_banned_by` (dev pode banir admin)."""
         return self.role in (self.Role.DEV, self.Role.ADMIN)
 
-    def can_be_banned_by(self, actor: 'User | None') -> bool:
-        """Quem pode banir quem, na hierarquia dev > admin > editor > user:
+    def is_within_reach_of(self, actor: 'User | None') -> bool:
+        """A parte da regra de banimento que nenhuma permissão muda (ADR-054):
           - dev:        NUNCA banível (superadmin, imune a todos);
           - admin:      banível APENAS por um dev;
-          - editor/user: banível por admin ou dev.
-        O banidor precisa ser admin/dev e ninguém bane a si mesmo. Esta é a
-        regra do ban DIRETO — relacional (depende do ator, não só do alvo)."""
+          - ninguém bane a si mesmo.
+        Relacional: depende do ator, não só do alvo."""
         if actor is None or not getattr(actor, 'is_authenticated', False):
             return False
         if actor.pk == self.pk:
-            return False
-        if not actor.is_admin:            # só admin/dev banem diretamente
             return False
         if self.role == self.Role.DEV:    # dev é imune a todos
             return False
         if self.role == self.Role.ADMIN:  # admin só pode ser banido por um dev
             return actor.is_dev
-        return True                        # editor/user: ok para admin ou dev
+        return True
+
+    def can_be_banned_by(self, actor: 'User | None') -> bool:
+        """Ban DIRETO: a hierarquia acima e a permissão de banir, que o site
+        liga e desliga por cargo."""
+        from .access import user_can
+        from .permission_catalog import BANS_APPLY
+        return self.is_within_reach_of(actor) and user_can(actor, BANS_APPLY)
 
     def can_be_unbanned_by(self, actor: 'User | None') -> bool:
         """Quem pode DESBANIR quem — mesma hierarquia do ban (por role do alvo):
-        admin só é desbanível por dev; editor/user por admin ou dev. Impede que
-        um admin comum DESFAÇA a punição que um dev aplicou sobre um admin
+        admin só é desbanível por dev; editor/user por quem pode banir. Impede
+        que um admin comum DESFAÇA a punição que um dev aplicou sobre um admin
         (anularia a regra pelo lado inverso)."""
         return self.can_be_banned_by(actor)
+
+
+class RolePermission(models.Model):
+    """Uma permissão que alguém mudou pelo site (ADR-054).
+
+    Só o que foi mudado: a lista de permissões, os valores iniciais e as travas
+    estão em `permission_catalog.py`. Leia por `access.user_can` e mude por
+    `access.change_permission`, que confere a trava e audita. Fora do /admin/
+    do Django de propósito: lá não há trava nem registro.
+    """
+    role       = models.CharField(max_length=10, choices=User.Role.choices)
+    permission = models.CharField(max_length=60)
+    allowed    = models.BooleanField()
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'role_permissions'
+        constraints = [
+            models.UniqueConstraint(
+                fields=['role', 'permission'], name='role_permissions_role_permission_uniq',
+            ),
+            # O dev tem sempre tudo: nem por SQL direto existe linha para ele.
+            models.CheckConstraint(
+                condition=models.Q(role__in=['admin', 'editor', 'user']),
+                name='role_permissions_role_valid',
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f'{self.permission}: {self.role} = {self.allowed}'
 
 
 class PasswordResetToken(models.Model):

@@ -8,6 +8,7 @@ from rest_framework import serializers
 
 from .avatar import process_avatar
 from .models import PasswordResetToken, User
+from .permission_catalog import PERMISSIONS
 
 # Handle público: letras, números, ponto, hífen ou underline (ex.: Intetsu_Gabe).
 # Case é PRESERVADO (não força lowercase) — unicidade é checada case-insensitive.
@@ -261,3 +262,9 @@ class PasswordResetConfirmSerializer(serializers.Serializer):
             # em outro device é cortado imediatamente.
             blacklist_all_user_tokens(user)
             return user
+
+
+class RolePermissionChangeSerializer(serializers.Serializer):
+    role       = serializers.ChoiceField(choices=User.Role.choices)
+    permission = serializers.ChoiceField(choices=list(PERMISSIONS))
+    allowed    = serializers.BooleanField()

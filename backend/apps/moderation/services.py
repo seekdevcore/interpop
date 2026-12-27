@@ -13,7 +13,9 @@ Improvement-system.md §11.1.
 from django.db import transaction
 from django.utils import timezone
 from rest_framework.exceptions import PermissionDenied
+from apps.users.access import user_can
 from apps.users.models import User
+from apps.users.permission_catalog import BANS_APPLY, BANS_REVIEW
 from .models import Ban, BanRequest
 
 
@@ -31,11 +33,17 @@ def ban_user(target: User, admin: User, reason: str, trigger_message: str = '') 
     """
     # Camada 3 (defesa em profundidade, no service): última barreira da
     # hierarquia de ban, mesmo se alguém chamar ban_user fora do serializer.
-    # dev imune a todos; admin só banível por dev; só admin/dev banem.
+    # dev imune a todos; admin só banível por dev; só bane quem tem a permissão.
     if not target.can_be_banned_by(admin):
         raise PermissionDenied(
             'Hierarquia de banimento: dev é imune; admin só pode ser banido por um dev.'
         )
+    return _apply_ban(target, admin, reason, trigger_message)
+
+
+def _apply_ban(target: User, admin: User, reason: str, trigger_message: str) -> Ban:
+    """Grava o banimento, sem conferir quem pode. Só para os services daqui,
+    dentro da transação deles."""
     ban, _created = Ban.objects.update_or_create(
         user=target,
         defaults={
@@ -68,25 +76,42 @@ def unban_user(ban: Ban, admin: User) -> Ban:
     return ban
 
 
-# ── BanRequest (solicitação de banimento por redator) ─────────────────────
+# ── BanRequest (solicitação de banimento) ─────────────────────────────────
+
+def _check_decision(request_obj: BanRequest, admin: User) -> None:
+    """Quem decide precisa da permissão, e ninguém decide o pedido contra si
+    (um editor pode ter a permissão e também ser alvo)."""
+    if not user_can(admin, BANS_REVIEW):
+        raise PermissionDenied('Você não pode decidir pedidos de banimento.')
+    if request_obj.target_id == admin.pk:
+        raise PermissionDenied('Você não pode decidir um pedido de banimento contra você.')
+
 
 @transaction.atomic
 def approve_ban_request(request_obj: BanRequest, admin: User, decision_note: str = '') -> Ban:
     """Admin aprova solicitação → cria Ban real + marca como APPROVED.
 
-    Reutiliza ban_user() pra que o efeito (User.is_banned=True) seja idêntico
-    a um banimento direto. Idempotente: se já APPROVED, retorna o Ban
-    existente sem duplicar.
+    O efeito (User.is_banned=True) é idêntico ao de um banimento direto, e a
+    hierarquia é a mesma. Aprovar tem permissão própria: quem não pode banir
+    só não aprova o pedido que ele mesmo fez (ADR-054). Idempotente: se já
+    APPROVED, retorna o Ban existente sem duplicar.
     """
+    _check_decision(request_obj, admin)
     if request_obj.status == BanRequest.Status.APPROVED:
         # Idempotência — pode ter sido aprovada em race condition
         return Ban.objects.filter(user=request_obj.target, is_active=True).first()
 
-    ban = ban_user(
-        target=request_obj.target,
-        admin=admin,
-        reason=request_obj.reason,
-        trigger_message=request_obj.trigger_message,
+    if request_obj.requested_by_id == admin.pk and not user_can(admin, BANS_APPLY):
+        raise PermissionDenied(
+            'Você não pode aprovar o próprio pedido sem a permissão de banir. '
+            'Outra pessoa precisa aprovar.'
+        )
+    if not request_obj.target.is_within_reach_of(admin):
+        raise PermissionDenied(
+            'Hierarquia de banimento: dev é imune; admin só pode ser banido por um dev.'
+        )
+    ban = _apply_ban(
+        request_obj.target, admin, request_obj.reason, request_obj.trigger_message,
     )
     request_obj.status        = BanRequest.Status.APPROVED
     request_obj.decided_by    = admin
@@ -97,7 +122,8 @@ def approve_ban_request(request_obj: BanRequest, admin: User, decision_note: str
 
 
 def reject_ban_request(request_obj: BanRequest, admin: User, decision_note: str = '') -> BanRequest:
-    """Admin rejeita → só atualiza status, NÃO cria Ban."""
+    """Rejeita → só atualiza status, NÃO cria Ban."""
+    _check_decision(request_obj, admin)
     request_obj.status        = BanRequest.Status.REJECTED
     request_obj.decided_by    = admin
     request_obj.decided_at    = timezone.now()

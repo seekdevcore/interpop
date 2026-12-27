@@ -13,7 +13,7 @@ Cobertura prioritária (D1 do reorganization-proposal):
 - GET listagem: anônimo OK, somente artigos publicados, soft-deleted oculto.
 - POST top-level: requer auth, bloqueia banned, recusa em draft article.
 - POST reply: valida parent_id pertence ao mesmo artigo.
-- DELETE: soft-delete (não físico), respeita IsOwnerOrAdmin.
+- DELETE: soft-delete (não físico), respeita CommentDeleteAccess.
 - LIKE toggle: idempotente por user, contador correto, unique constraint.
 
 Regressões previnidas:
@@ -232,7 +232,7 @@ def test_delete_own_comment_soft_deletes(
 def test_delete_other_users_comment_returns_403(
     article, reader_user, editor_user, authed_client_factory,
 ):
-    """IsOwnerOrAdmin: leitor não-dono não pode apagar comment de outro."""
+    """CommentDeleteAccess: leitor não-dono não pode apagar comment de outro."""
     c = Comment.objects.create(article=article, author=editor_user, content='Not yours')
     api = authed_client_factory(reader_user)
     resp = api.delete(_comment_detail_url(c.pk))
