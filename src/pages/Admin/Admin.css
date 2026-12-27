@@ -597,6 +597,59 @@
   vertical-align: middle;
 }
 
+/* Blocos: a mesma lista até 768px (usePhoneLayout). */
+.admin__blocks {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  background: var(--clr-white);
+  border: 1px solid var(--clr-border);
+  border-radius: var(--radius-xl);
+}
+
+/* A ação fica à direita; se não couber ao lado do texto, desce uma linha. */
+.admin__block {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-3) var(--sp-4);
+}
+
+.admin__block + .admin__block {
+  border-top: 1px solid var(--clr-border);
+}
+
+.admin__block-text {
+  flex: 1 1 150px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.admin__block-text + * {
+  margin-left: auto;
+}
+
+/* Em Publicações as ações descem no celular: título e apoio usam a linha toda. */
+.admin__block--post .admin__block-text {
+  flex-basis: 240px;
+}
+
+.admin__block-support {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-1) var(--sp-2);
+  margin-top: var(--sp-1);
+  font-size: var(--text-xs);
+  color: var(--clr-muted);
+}
+
+/* Título de uma linha também tem 24px de alvo de toque (WCAG 2.5.8). */
+.admin__block .admin-posts__title-link {
+  min-height: 24px;
+}
+
 /* User cell */
 .admin__user-cell {
   display: flex;
@@ -910,7 +963,7 @@
   margin-top: 0;
 }
 
-/* ── Hero KPIs (4 columns ≥ 1024px, 2 columns mid, 1 column mobile) ── */
+/* ── Hero KPIs (4 colunas; 2 até 1100px; compactos até 768px, no fim) ── */
 .metrics__hero-grid {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
@@ -920,11 +973,6 @@
 @media (max-width: 1100px) {
   .metrics__hero-grid {
     grid-template-columns: repeat(2, 1fr);
-  }
-}
-@media (max-width: 560px) {
-  .metrics__hero-grid {
-    grid-template-columns: 1fr;
   }
 }
 
@@ -1214,11 +1262,6 @@
 @media (max-width: 1100px) {
   .metrics__skeleton-grid {
     grid-template-columns: repeat(2, 1fr);
-  }
-}
-@media (max-width: 560px) {
-  .metrics__skeleton-grid {
-    grid-template-columns: 1fr;
   }
 }
 
@@ -2056,15 +2099,55 @@
   .admin__table-wrapper {
     overflow-x: auto;
   }
+
+  /* Cartões de resumo compactos (P10): só rótulo e número, em 2×2; onde são
+     três, numa linha só. Em Métricas fica a variação, que é dado. */
+  .admin__stats,
+  .admin-posts__stats,
+  .metrics__hero-grid,
+  .metrics__skeleton-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--sp-2);
+  }
+  .admin__stats--three,
   .admin-posts__stats {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .admin__stat-card,
+  .admin-posts__stat,
+  .metrics__hero-card {
+    padding: var(--sp-3);
+  }
+  /* column-reverse: flex-end é o topo. Alinha os números quando só um rótulo
+     quebra em duas linhas. */
+  .admin-posts__stat {
+    justify-content: flex-end;
+  }
+  .admin__stat-icon,
+  .metrics__hero-context,
+  .metrics__delta--neutral {
+    display: none;
+  }
+  .admin__stat-value,
+  .admin-posts__stat-value,
+  .metrics__hero-value {
+    font-size: var(--text-xl);
+  }
+  .admin-posts__stat-label,
+  .metrics__hero-label {
+    letter-spacing: 0;
+    text-transform: none;
+  }
+  .metrics__hero-card,
+  .metrics__hero-dl {
+    gap: var(--sp-1);
+  }
+  .metrics__skeleton-card {
+    height: 88px;
   }
 }
 
 @media (max-width: 520px) {
-  .admin__stats {
-    grid-template-columns: 1fr 1fr;
-  }
   /* A ação do cabeçalho desce para uma linha só dela. */
   .admin__heading + * {
     flex: 1 0 100%;

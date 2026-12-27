@@ -4,7 +4,8 @@
  * Segue o padrão `referencias_dashboards` (CLAUDE.md):
  *  - Cartões de resumo no topo (Total, Publicados, Rascunhos)
  *  - Filtros sempre visíveis (busca, categoria, status) — nunca em modal
- *  - Tabela com hierarquia vertical (capa+título à esquerda → ações à direita)
+ *  - Tabela com hierarquia vertical (capa+título à esquerda → ações à direita);
+ *    até 768 px, um bloco por publicação (P10)
  *  - Paleta restrita (admin já estabelecida)
  *
  * Regras de permissão:
@@ -25,6 +26,7 @@ import articleService, {
 import type { ApiUser } from '@/services/authService';
 import { extractApiError } from '@/utils/extractApiError';
 import { formatDateShort } from '@/utils/formatDate';
+import { usePhoneLayout } from './usePhoneLayout';
 
 type StatusFilter = 'all' | 'published' | 'draft';
 
@@ -35,6 +37,7 @@ interface AdminPostsProps {
 
 export function AdminPosts({ currentUser, isAdmin }: AdminPostsProps) {
   const navigate = useNavigate();
+  const phone = usePhoneLayout();
 
   const [articles, setArticles] = useState<ApiArticle[]>([]);
   const [categories, setCategories] = useState<ApiCategory[]>([]);
@@ -133,6 +136,70 @@ export function AdminPosts({ currentUser, isAdmin }: AdminPostsProps) {
     },
     [fetchArticles, search, categorySlug, statusFilter],
   );
+
+  const titleLink = (article: ApiArticle) => (
+    <Link to={`/noticia/${article.slug}`} className="admin-posts__title-link">
+      {article.title}
+    </Link>
+  );
+
+  const statusBadge = (status: ApiArticle['status']) => (
+    <span className={`admin-posts__status admin-posts__status--${status}`}>
+      {status === 'published' ? '● Publicado' : '○ Rascunho'}
+    </span>
+  );
+
+  const dateOf = (article: ApiArticle) =>
+    formatDateShort(article.published_at ?? article.created_at) || '—';
+
+  /** `null` quando a pessoa não pode mexer nesta publicação. */
+  function actions(article: ApiArticle) {
+    if (!canEdit(article)) return null;
+    const isConfirming = confirmDeleteSlug === article.slug;
+    const isDeleting = deletingSlug === article.slug;
+    return (
+      <div className="admin-posts__actions">
+        {!isConfirming ? (
+          <>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => navigate(`/editar-publicacao/${article.slug}`)}
+            >
+              Editar
+            </Button>
+            <button
+              type="button"
+              className="admin-posts__delete-btn"
+              onClick={() => setConfirmDeleteSlug(article.slug)}
+              disabled={!!deletingSlug}
+            >
+              Excluir
+            </button>
+          </>
+        ) : (
+          <>
+            <button
+              type="button"
+              className="admin-posts__delete-btn admin-posts__delete-btn--confirm"
+              onClick={() => handleDelete(article.slug)}
+              disabled={isDeleting}
+            >
+              {isDeleting ? 'Excluindo…' : 'Confirmar'}
+            </button>
+            <button
+              type="button"
+              className="admin-posts__cancel-btn"
+              onClick={() => setConfirmDeleteSlug('')}
+              disabled={isDeleting}
+            >
+              Cancelar
+            </button>
+          </>
+        )}
+      </div>
+    );
+  }
 
   return (
     <section
@@ -269,6 +336,22 @@ export function AdminPosts({ currentUser, isAdmin }: AdminPostsProps) {
             </Button>
           )}
         </div>
+      ) : phone ? (
+        // `role="list"`: sem marcador, o VoiceOver não anuncia a lista.
+        <ul className="admin__blocks" role="list">
+          {articles.map((article) => (
+            <li key={article.id} className="admin__block admin__block--post">
+              <div className="admin__block-text">
+                {titleLink(article)}
+                <div className="admin__block-support">
+                  {statusBadge(article.status)}
+                  <span>{dateOf(article)}</span>
+                </div>
+              </div>
+              {actions(article)}
+            </li>
+          ))}
+        </ul>
       ) : (
         <div className="admin__table-wrapper">
           <table className="admin__table admin-posts__table">
@@ -283,134 +366,68 @@ export function AdminPosts({ currentUser, isAdmin }: AdminPostsProps) {
               </tr>
             </thead>
             <tbody>
-              {articles.map((article) => {
-                const isConfirming = confirmDeleteSlug === article.slug;
-                const isDeleting = deletingSlug === article.slug;
-                const editable = canEdit(article);
-
-                return (
-                  <tr key={article.id}>
-                    <td>
-                      <div className="admin-posts__title-cell">
-                        {article.cover_image ? (
-                          <img
-                            src={article.cover_image}
-                            alt=""
-                            className="admin-posts__thumb"
-                            loading="lazy"
-                            decoding="async"
-                          />
-                        ) : (
-                          <div
-                            className="admin-posts__thumb admin-posts__thumb--placeholder"
-                            aria-hidden="true"
-                          >
-                            ▤
-                          </div>
-                        )}
-                        <div className="admin-posts__title-meta">
-                          <Link
-                            to={`/noticia/${article.slug}`}
-                            className="admin-posts__title-link"
-                          >
-                            {article.title}
-                          </Link>
-                          {article.excerpt && (
-                            <p className="admin-posts__excerpt">
-                              {article.excerpt}
-                            </p>
-                          )}
-                        </div>
-                      </div>
-                    </td>
-                    <td>
-                      <div className="admin__user-cell">
-                        <Avatar
-                          src={article.author.avatar}
-                          initial={article.author.avatar_initial}
-                          className="admin__avatar admin__avatar--sm"
+              {articles.map((article) => (
+                <tr key={article.id}>
+                  <td>
+                    <div className="admin-posts__title-cell">
+                      {article.cover_image ? (
+                        <img
+                          src={article.cover_image}
+                          alt=""
+                          className="admin-posts__thumb"
+                          loading="lazy"
+                          decoding="async"
                         />
-                        <p className="admin__user-cell-name">
-                          {article.author.full_name}
-                        </p>
-                      </div>
-                    </td>
-                    <td>
-                      {article.category ? (
-                        <span className="admin-posts__cat-badge">
-                          {article.category.name}
-                        </span>
                       ) : (
-                        <span className="admin__cell-muted">—</span>
-                      )}
-                    </td>
-                    <td>
-                      <span
-                        className={`admin-posts__status admin-posts__status--${article.status}`}
-                      >
-                        {article.status === 'published'
-                          ? '● Publicado'
-                          : '○ Rascunho'}
-                      </span>
-                    </td>
-                    <td className="admin__cell-muted admin__cell-nowrap">
-                      {formatDateShort(
-                        article.published_at ?? article.created_at,
-                      ) || '—'}
-                    </td>
-                    <td>
-                      {editable ? (
-                        <div className="admin-posts__actions">
-                          {!isConfirming ? (
-                            <>
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                onClick={() =>
-                                  navigate(`/editar-publicacao/${article.slug}`)
-                                }
-                              >
-                                Editar
-                              </Button>
-                              <button
-                                type="button"
-                                className="admin-posts__delete-btn"
-                                onClick={() =>
-                                  setConfirmDeleteSlug(article.slug)
-                                }
-                                disabled={!!deletingSlug}
-                              >
-                                Excluir
-                              </button>
-                            </>
-                          ) : (
-                            <>
-                              <button
-                                type="button"
-                                className="admin-posts__delete-btn admin-posts__delete-btn--confirm"
-                                onClick={() => handleDelete(article.slug)}
-                                disabled={isDeleting}
-                              >
-                                {isDeleting ? 'Excluindo…' : 'Confirmar'}
-                              </button>
-                              <button
-                                type="button"
-                                className="admin-posts__cancel-btn"
-                                onClick={() => setConfirmDeleteSlug('')}
-                                disabled={isDeleting}
-                              >
-                                Cancelar
-                              </button>
-                            </>
-                          )}
+                        <div
+                          className="admin-posts__thumb admin-posts__thumb--placeholder"
+                          aria-hidden="true"
+                        >
+                          ▤
                         </div>
-                      ) : (
-                        <span className="admin__cell-muted">—</span>
                       )}
-                    </td>
-                  </tr>
-                );
-              })}
+                      <div className="admin-posts__title-meta">
+                        {titleLink(article)}
+                        {article.excerpt && (
+                          <p className="admin-posts__excerpt">
+                            {article.excerpt}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  </td>
+                  <td>
+                    <div className="admin__user-cell">
+                      <Avatar
+                        src={article.author.avatar}
+                        initial={article.author.avatar_initial}
+                        className="admin__avatar admin__avatar--sm"
+                      />
+                      <p className="admin__user-cell-name">
+                        {article.author.full_name}
+                      </p>
+                    </div>
+                  </td>
+                  <td>
+                    {article.category ? (
+                      <span className="admin-posts__cat-badge">
+                        {article.category.name}
+                      </span>
+                    ) : (
+                      <span className="admin__cell-muted">—</span>
+                    )}
+                  </td>
+                  <td>{statusBadge(article.status)}</td>
+                  <td className="admin__cell-muted admin__cell-nowrap">
+                    {dateOf(article)}
+                  </td>
+                  <td>
+                    {actions(article) ?? (
+                      <span className="admin__cell-muted">—</span>
+                    )}
+                  </td>
+                </tr>
+              ))}
             </tbody>
           </table>
         </div>
