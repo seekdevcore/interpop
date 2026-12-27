@@ -9,11 +9,10 @@
  *  - Paleta restrita (admin já estabelecida)
  *
  * Regras de permissão:
- *  - Admin pode editar/excluir QUALQUER publicação
- *  - Editor pode editar/excluir apenas as PRÓPRIAS
- *  - A listagem mostra todos os artigos (drafts + publicados) para a
- *    equipe editorial — convenção CMS (WordPress/Ghost): visibilidade
- *    total para colaboração, edição restrita por autoria.
+ *  - Editar e Excluir seguem `articleAccess`: a própria matéria pede
+ *    `articles.manage_own`; a dos outros, `articles.edit_others` e
+ *    `articles.delete_others`, que são separadas.
+ *  - Os rascunhos que aparecem na lista são os que a API manda.
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -23,19 +22,18 @@ import articleService, {
   type ApiArticle,
   type ApiCategory,
 } from '@/services/articleService';
-import type { ApiUser } from '@/services/authService';
+import { useAuth } from '@/contexts/AuthContext';
+import { articleAccess } from '@/utils/contentAccess';
 import { extractApiError } from '@/utils/extractApiError';
 import { formatDateShort } from '@/utils/formatDate';
 import { usePhoneLayout } from './usePhoneLayout';
+import { useRefusal } from './useRefusal';
 
 type StatusFilter = 'all' | 'published' | 'draft';
 
-interface AdminPostsProps {
-  currentUser: ApiUser | null;
-  isAdmin: boolean;
-}
-
-export function AdminPosts({ currentUser, isAdmin }: AdminPostsProps) {
+export function AdminPosts() {
+  const { currentUser, can } = useAuth();
+  const noteRefusal = useRefusal();
   const navigate = useNavigate();
   const phone = usePhoneLayout();
 
@@ -86,13 +84,14 @@ export function AdminPosts({ currentUser, isAdmin }: AdminPostsProps) {
         setArticles(data.results);
         setTotalCount(data.count);
         setError('');
-      } catch {
+      } catch (err: unknown) {
         setError('Não foi possível carregar as publicações.');
+        noteRefusal(err);
       } finally {
         setLoading(false);
       }
     },
-    [],
+    [noteRefusal],
   );
 
   // Re-fetch a cada mudança de filtro (busca debounced + categoria + status).
@@ -111,12 +110,6 @@ export function AdminPosts({ currentUser, isAdmin }: AdminPostsProps) {
     return { total: totalCount, published, drafts };
   }, [articles, totalCount]);
 
-  const canEdit = useCallback(
-    (article: ApiArticle): boolean =>
-      isAdmin || (!!currentUser && currentUser.id === article.author.id),
-    [currentUser, isAdmin],
-  );
-
   const handleDelete = useCallback(
     async (slug: string) => {
       setDeletingSlug(slug);
@@ -130,11 +123,12 @@ export function AdminPosts({ currentUser, isAdmin }: AdminPostsProps) {
         setError(
           extractApiError(err, 'Não foi possível excluir a publicação.'),
         );
+        if (noteRefusal(err)) setConfirmDeleteSlug('');
       } finally {
         setDeletingSlug('');
       }
     },
-    [fetchArticles, search, categorySlug, statusFilter],
+    [fetchArticles, noteRefusal, search, categorySlug, statusFilter],
   );
 
   const titleLink = (article: ApiArticle) => (
@@ -154,28 +148,33 @@ export function AdminPosts({ currentUser, isAdmin }: AdminPostsProps) {
 
   /** `null` quando a pessoa não pode mexer nesta publicação. */
   function actions(article: ApiArticle) {
-    if (!canEdit(article)) return null;
-    const isConfirming = confirmDeleteSlug === article.slug;
+    const { canEdit, canDelete } = articleAccess(can, currentUser, article);
+    if (!canEdit && !canDelete) return null;
+    const isConfirming = canDelete && confirmDeleteSlug === article.slug;
     const isDeleting = deletingSlug === article.slug;
     return (
       <div className="admin-posts__actions">
         {!isConfirming ? (
           <>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => navigate(`/editar-publicacao/${article.slug}`)}
-            >
-              Editar
-            </Button>
-            <button
-              type="button"
-              className="admin-posts__delete-btn"
-              onClick={() => setConfirmDeleteSlug(article.slug)}
-              disabled={!!deletingSlug}
-            >
-              Excluir
-            </button>
+            {canEdit && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => navigate(`/editar-publicacao/${article.slug}`)}
+              >
+                Editar
+              </Button>
+            )}
+            {canDelete && (
+              <button
+                type="button"
+                className="admin-posts__delete-btn"
+                onClick={() => setConfirmDeleteSlug(article.slug)}
+                disabled={!!deletingSlug}
+              >
+                Excluir
+              </button>
+            )}
           </>
         ) : (
           <>
@@ -320,7 +319,9 @@ export function AdminPosts({ currentUser, isAdmin }: AdminPostsProps) {
           <p style={{ fontSize: 'var(--text-sm)', color: 'var(--clr-muted)' }}>
             {search || categorySlug || statusFilter !== 'all'
               ? 'Tente ajustar os filtros acima.'
-              : 'Crie sua primeira publicação para começar.'}
+              : can('articles.create')
+                ? 'Crie sua primeira publicação para começar.'
+                : 'Quando houver uma publicação, ela aparece aqui.'}
           </p>
           {(search || categorySlug || statusFilter !== 'all') && (
             <Button

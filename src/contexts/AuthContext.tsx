@@ -25,15 +25,16 @@ import {
   type ApiUser,
   type MfaChallenge,
 } from '../services/authService';
+import type { PermissionCode } from '../services/permissionService';
 
 interface AuthContextValue {
   currentUser: ApiUser | null;
-  /** True para roles `admin` E `dev` — dev é admin++. */
-  isAdmin: boolean;
-  /** True apenas para role `dev` (dono/criador, imune a ban). */
-  isDev: boolean;
-  /** Dev OU admin OU editor — pode publicar artigos e acessar /admin (UI adapta). */
-  canPublish: boolean;
+  /** "Esta pessoa pode fazer isto?" — pela lista que o servidor mandou na
+   *  sessão (ADR-054). Sem sessão ou sem a lista, a resposta é não. É para
+   *  escolher o que mostrar: quem decide é o endpoint. O cargo
+   *  (`currentUser.role`) só serve para o selo, a assinatura da matéria e a
+   *  hierarquia de banimento. */
+  can: (code: PermissionCode) => boolean;
   isLoading: boolean;
   /** Devolve `null` quando a sessão abriu, ou o desafio do 2FA quando o
    *  backend pede o segundo fator (aí ninguém fica logado ainda). */
@@ -115,20 +116,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  // Dev é admin++ (mesmos privilégios + imune a ban). Em qualquer lugar que
-  // checa `isAdmin`, dev passa também. `isDev` é exposto separadamente para
-  // casos específicos (badge, futura gestão hierárquica de admins).
-  const isDev = currentUser?.role === 'dev';
-  const isAdmin = isDev || currentUser?.role === 'admin';
-  const canPublish = isAdmin || currentUser?.role === 'editor';
+  const permissions = currentUser?.permissions;
+  const can = useCallback(
+    (code: PermissionCode) => permissions?.includes(code) ?? false,
+    [permissions],
+  );
 
   return (
     <AuthContext.Provider
       value={{
         currentUser,
-        isAdmin,
-        isDev,
-        canPublish,
+        can,
         isLoading,
         login,
         completeLogin,

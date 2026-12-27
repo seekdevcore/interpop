@@ -52,7 +52,11 @@ const mockedList = vi.mocked(commentService.list);
 function renderComments() {
   return render(
     <MemoryRouter>
-      <ArticleComments slug="artigo-teste" currentUser={null} />
+      <ArticleComments
+        slug="artigo-teste"
+        currentUser={null}
+        canComment={false}
+      />
     </MemoryRouter>,
   );
 }

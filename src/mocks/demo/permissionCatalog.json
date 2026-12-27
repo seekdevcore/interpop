@@ -1,0 +1,211 @@
+{
+  "roles": [
+    {
+      "key": "dev",
+      "label": "Dev"
+    },
+    {
+      "key": "admin",
+      "label": "Administrador"
+    },
+    {
+      "key": "editor",
+      "label": "Editor"
+    },
+    {
+      "key": "user",
+      "label": "Leitor"
+    }
+  ],
+  "groups": [
+    {
+      "key": "community",
+      "label": "Comunidade",
+      "description": "Comentários, usuários e banimentos.",
+      "permissions": [
+        {
+          "key": "comments.create",
+          "label": "Comentar e curtir",
+          "needs_panel": false,
+          "initial": ["dev", "admin", "editor", "user"],
+          "locks": {
+            "dev": "O cargo Dev tem sempre todas as permissões."
+          }
+        },
+        {
+          "key": "comments.delete_own",
+          "label": "Excluir o próprio comentário",
+          "needs_panel": false,
+          "initial": ["dev", "admin", "editor", "user"],
+          "locks": {
+            "dev": "O cargo Dev tem sempre todas as permissões.",
+            "admin": "Toda pessoa pode excluir o próprio comentário.",
+            "editor": "Toda pessoa pode excluir o próprio comentário.",
+            "user": "Toda pessoa pode excluir o próprio comentário."
+          }
+        },
+        {
+          "key": "comments.delete_others",
+          "label": "Excluir comentário de outra pessoa",
+          "needs_panel": false,
+          "initial": ["dev", "admin"],
+          "locks": {
+            "dev": "O cargo Dev tem sempre todas as permissões.",
+            "user": "Qualquer pessoa cria uma conta de leitor, por isso este cargo só comenta e curte."
+          }
+        },
+        {
+          "key": "users.view",
+          "label": "Ver a lista de usuários",
+          "needs_panel": true,
+          "initial": ["dev", "admin", "editor"],
+          "locks": {
+            "dev": "O cargo Dev tem sempre todas as permissões.",
+            "user": "Qualquer pessoa cria uma conta de leitor, por isso este cargo só comenta e curte."
+          }
+        },
+        {
+          "key": "users.view_email",
+          "label": "Ver o e-mail dos usuários",
+          "needs_panel": true,
+          "initial": ["dev", "admin"],
+          "locks": {
+            "dev": "O cargo Dev tem sempre todas as permissões.",
+            "user": "Qualquer pessoa cria uma conta de leitor, por isso este cargo só comenta e curte."
+          }
+        },
+        {
+          "key": "bans.request",
+          "label": "Solicitar banimento de leitor ou editor",
+          "needs_panel": true,
+          "initial": ["dev", "admin", "editor"],
+          "locks": {
+            "dev": "O cargo Dev tem sempre todas as permissões.",
+            "user": "Qualquer pessoa cria uma conta de leitor, por isso este cargo só comenta e curte."
+          }
+        },
+        {
+          "key": "bans.review",
+          "label": "Aprovar ou rejeitar pedidos de banimento",
+          "needs_panel": true,
+          "initial": ["dev", "admin"],
+          "locks": {
+            "dev": "O cargo Dev tem sempre todas as permissões.",
+            "user": "Qualquer pessoa cria uma conta de leitor, por isso este cargo só comenta e curte."
+          }
+        },
+        {
+          "key": "bans.apply",
+          "label": "Banir e desbanir leitor ou editor",
+          "needs_panel": true,
+          "initial": ["dev", "admin"],
+          "locks": {
+            "dev": "O cargo Dev tem sempre todas as permissões.",
+            "user": "Qualquer pessoa cria uma conta de leitor, por isso este cargo só comenta e curte."
+          }
+        },
+        {
+          "key": "bans.apply_admin",
+          "label": "Banir e desbanir admin",
+          "needs_panel": true,
+          "initial": ["dev"],
+          "locks": {
+            "dev": "O cargo Dev tem sempre todas as permissões.",
+            "admin": "Só o dev bane e desbane admin.",
+            "editor": "Só o dev bane e desbane admin.",
+            "user": "Só o dev bane e desbane admin."
+          }
+        }
+      ]
+    },
+    {
+      "key": "articles",
+      "label": "Publicações",
+      "description": "Criação e edição de matérias.",
+      "permissions": [
+        {
+          "key": "articles.create",
+          "label": "Criar publicações e ver rascunhos",
+          "needs_panel": false,
+          "initial": ["dev", "admin", "editor"],
+          "locks": {
+            "dev": "O cargo Dev tem sempre todas as permissões.",
+            "user": "Qualquer pessoa cria uma conta de leitor, por isso este cargo só comenta e curte."
+          }
+        },
+        {
+          "key": "articles.manage_own",
+          "label": "Editar e excluir as próprias publicações",
+          "needs_panel": false,
+          "initial": ["dev", "admin", "editor"],
+          "locks": {
+            "dev": "O cargo Dev tem sempre todas as permissões.",
+            "user": "Qualquer pessoa cria uma conta de leitor, por isso este cargo só comenta e curte."
+          }
+        },
+        {
+          "key": "articles.edit_others",
+          "label": "Editar publicações de outras pessoas",
+          "needs_panel": false,
+          "initial": ["dev", "admin"],
+          "locks": {
+            "dev": "O cargo Dev tem sempre todas as permissões.",
+            "user": "Qualquer pessoa cria uma conta de leitor, por isso este cargo só comenta e curte."
+          }
+        },
+        {
+          "key": "articles.delete_others",
+          "label": "Excluir publicações de outras pessoas",
+          "needs_panel": false,
+          "initial": ["dev", "admin"],
+          "locks": {
+            "dev": "O cargo Dev tem sempre todas as permissões.",
+            "user": "Qualquer pessoa cria uma conta de leitor, por isso este cargo só comenta e curte."
+          }
+        }
+      ]
+    },
+    {
+      "key": "admin",
+      "label": "Administração",
+      "description": "Acesso às telas do Painel.",
+      "permissions": [
+        {
+          "key": "panel.access",
+          "label": "Entrar no Painel",
+          "needs_panel": false,
+          "initial": ["dev", "admin", "editor"],
+          "locks": {
+            "dev": "O cargo Dev tem sempre todas as permissões.",
+            "user": "Qualquer pessoa cria uma conta de leitor, por isso este cargo só comenta e curte."
+          }
+        },
+        {
+          "key": "metrics.view",
+          "label": "Ver métricas",
+          "needs_panel": true,
+          "initial": ["dev", "admin"],
+          "locks": {
+            "dev": "O cargo Dev tem sempre todas as permissões.",
+            "user": "Qualquer pessoa cria uma conta de leitor, por isso este cargo só comenta e curte."
+          }
+        },
+        {
+          "key": "permissions.manage",
+          "label": "Gerenciar permissões",
+          "needs_panel": true,
+          "initial": ["dev", "admin"],
+          "locks": {
+            "dev": "O cargo Dev tem sempre todas as permissões.",
+            "editor": "Só dev e admin podem gerenciar permissões.",
+            "user": "Só dev e admin podem gerenciar permissões."
+          }
+        }
+      ]
+    }
+  ],
+  "refusals": {
+    "admin_column": "Só o dev muda as permissões do cargo Administrador.",
+    "cannot_grant": "Seu cargo não tem esta permissão, por isso você não pode concedê-la."
+  }
+}

@@ -6,6 +6,7 @@ import { ArrowLink } from '@/components/ui/ArrowLink';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import articleService, { type ApiCategory } from '@/services/articleService';
+import { articleAccess } from '@/utils/contentAccess';
 import { extractApiError } from '@/utils/extractApiError';
 import { renderArticleBody } from '@/utils/renderArticleBody';
 import '../../styles/article-body.css';
@@ -42,10 +43,11 @@ const EMPTY: FormState = {
 
 export function CreatePost({ editingSlug }: CreatePostProps = {}) {
   const navigate = useNavigate();
-  const { currentUser } = useAuth();
+  const { currentUser, can } = useAuth();
   const isEditing = !!editingSlug;
 
   const [form, setForm] = useState<FormState>(EMPTY);
+  const [authorId, setAuthorId] = useState<string | null>(null);
   const [coverFile, setCoverFile] = useState<File | null>(null);
   const [coverPreview, setCoverPreview] = useState<string>('');
   const [preview, setPreview] = useState(false);
@@ -63,6 +65,7 @@ export function CreatePost({ editingSlug }: CreatePostProps = {}) {
       .get(editingSlug)
       .then((r) => {
         const a = r.data;
+        setAuthorId(a.author.id);
         setForm({
           title: a.title,
           excerpt: a.excerpt,
@@ -179,6 +182,38 @@ export function CreatePost({ editingSlug }: CreatePostProps = {}) {
     }
   }
 
+  const backLink = can('panel.access') ? (
+    <ArrowLink to="/admin" direction="back">
+      Painel Admin
+    </ArrowLink>
+  ) : (
+    <ArrowLink to="/" direction="back">
+      Início
+    </ArrowLink>
+  );
+
+  // A rota abre com qualquer das duas permissões de editar; só com a matéria
+  // carregada dá para saber qual delas vale. O servidor confere de novo.
+  const refused =
+    authorId !== null &&
+    !articleAccess(can, currentUser, { author: { id: authorId } }).canEdit;
+
+  if (refused && !published) {
+    return (
+      <main className="create-post">
+        <header className="create-post__header">
+          <div className="create-post__header-left">
+            {backLink}
+            <div>
+              <h1>Editar publicação</h1>
+              <p role="alert">Você não pode editar esta publicação.</p>
+            </div>
+          </div>
+        </header>
+      </main>
+    );
+  }
+
   if (published) {
     return (
       <div className="create-post__success">
@@ -202,24 +237,28 @@ export function CreatePost({ editingSlug }: CreatePostProps = {}) {
             <Button variant="primary" size="lg" onClick={() => navigate('/')}>
               Ver no site
             </Button>
-            <Button
-              variant="outline"
-              size="lg"
-              onClick={() => {
-                setForm(EMPTY);
-                removeCover();
-                setPublished(false);
-              }}
-            >
-              Nova publicação
-            </Button>
-            <Button
-              variant="ghost"
-              size="lg"
-              onClick={() => navigate('/admin')}
-            >
-              Voltar ao painel
-            </Button>
+            {can('articles.create') && (
+              <Button
+                variant="outline"
+                size="lg"
+                onClick={() => {
+                  setForm(EMPTY);
+                  removeCover();
+                  setPublished(false);
+                }}
+              >
+                Nova publicação
+              </Button>
+            )}
+            {can('panel.access') && (
+              <Button
+                variant="ghost"
+                size="lg"
+                onClick={() => navigate('/admin')}
+              >
+                Voltar ao painel
+              </Button>
+            )}
           </div>
         </div>
       </div>
@@ -231,9 +270,7 @@ export function CreatePost({ editingSlug }: CreatePostProps = {}) {
       {/* ── Header ── */}
       <header className="create-post__header">
         <div className="create-post__header-left">
-          <ArrowLink to="/admin" direction="back">
-            Painel Admin
-          </ArrowLink>
+          {backLink}
           <div>
             <h1>{isEditing ? 'Editar publicação' : 'Nova publicação'}</h1>
             <p>

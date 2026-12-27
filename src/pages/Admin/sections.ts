@@ -1,4 +1,5 @@
-/** Endereços do Painel: um por seção (fatia 10a). */
+/** Endereços do Painel, um por seção, e a permissão que abre cada uma. */
+import type { PermissionCode } from '@/services/permissionService';
 
 export type AdminSection =
   | 'pessoas'
@@ -17,11 +18,30 @@ export const ADMIN_PATHS: Record<AdminSection, string> = {
   metricas: '/admin/metricas',
 };
 
-/** Seções que o editor não tem: ao abrir o endereço, vai para Usuários. */
-const ADMIN_ONLY: AdminSection[] = ['permissoes', 'banimentos', 'metricas'];
+const SECTIONS = Object.keys(ADMIN_PATHS) as AdminSection[];
+
+/** Basta uma delas. São as mesmas que os endpoints da seção exigem. */
+const SECTION_PERMISSIONS: Record<AdminSection, PermissionCode[]> = {
+  pessoas: ['users.view'],
+  permissoes: ['permissions.manage'],
+  banimentos: ['bans.apply', 'bans.review'],
+  publicacoes: [
+    'articles.create',
+    'articles.manage_own',
+    'articles.edit_others',
+    'articles.delete_others',
+  ],
+  metricas: ['metrics.view'],
+};
+
+type Can = (code: PermissionCode) => boolean;
+
+export const canOpen = (section: AdminSection, can: Can) =>
+  SECTION_PERMISSIONS[section].some(can);
 
 interface ResolvedSection {
-  section: AdminSection;
+  /** `null`: o cargo entra no Painel, mas não tem nenhuma seção. */
+  section: AdminSection | null;
   /** Preenchido quando o endereço aberto tem de ser trocado por outro. */
   redirectTo?: string;
 }
@@ -29,19 +49,17 @@ interface ResolvedSection {
 /** Seção de um endereço do Painel, ou `null` se o endereço não existe. */
 export function resolveSection(
   pathname: string,
-  isAdmin: boolean,
+  can: Can,
 ): ResolvedSection | null {
   // O React Router já aceita maiúsculas e barra no fim; aqui também.
   const path = pathname.toLowerCase().replace(/\/+$/, '');
-  const home: ResolvedSection = {
-    section: 'pessoas',
-    redirectTo: ADMIN_PATHS.pessoas,
-  };
-  if (path === ADMIN_ROOT) return home;
+  const section = SECTIONS.find((key) => ADMIN_PATHS[key] === path);
+  if (!section && path !== ADMIN_ROOT) return null;
+  if (section && canOpen(section, can)) return { section };
 
-  const section = (Object.keys(ADMIN_PATHS) as AdminSection[]).find(
-    (key) => ADMIN_PATHS[key] === path,
-  );
-  if (!section) return null;
-  return !isAdmin && ADMIN_ONLY.includes(section) ? home : { section };
+  // Raiz do Painel ou seção fechada: vai para a primeira permitida.
+  const first = SECTIONS.find((key) => canOpen(key, can));
+  return first
+    ? { section: first, redirectTo: ADMIN_PATHS[first] }
+    : { section: null };
 }

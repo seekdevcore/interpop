@@ -5,6 +5,7 @@ import commentService from '@/services/commentService';
 import { Avatar } from './Avatar';
 import { Button } from './Button';
 import { formatDateTime } from '@/utils/formatDate';
+import { canDeleteComment } from '@/utils/contentAccess';
 import { extractApiError } from '@/utils/extractApiError';
 import './CommentItem.css';
 
@@ -25,7 +26,7 @@ export function CommentItem({
   onReplyAdded,
   onLikeToggled,
 }: CommentItemProps) {
-  const { currentUser, isAdmin } = useAuth();
+  const { currentUser, can } = useAuth();
   const [showReplyForm, setShowReplyForm] = useState(false);
   const [replyText, setReplyText] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -34,12 +35,12 @@ export function CommentItem({
   // excluir falhasse, o usuário clicava e NADA acontecia, sem pista do porquê.
   const [actionError, setActionError] = useState('');
 
-  // `isAdmin` (vem do AuthContext) já cobre admin E dev — dev é admin++.
-  const canDelete =
-    currentUser && (currentUser.id === comment.author.id || isAdmin);
+  // Curtir e responder são a mesma permissão de comentar.
+  const canComment = can('comments.create');
+  const canDelete = canDeleteComment(can, currentUser, comment);
 
   const handleLike = useCallback(async () => {
-    if (!currentUser || liking) return;
+    if (!canComment || liking) return;
     setLiking(true);
     setActionError('');
     try {
@@ -50,7 +51,7 @@ export function CommentItem({
     } finally {
       setLiking(false);
     }
-  }, [comment.id, currentUser, liking, onLikeToggled]);
+  }, [comment.id, canComment, liking, onLikeToggled]);
 
   const handleReplySubmit = useCallback(async () => {
     if (!replyText.trim() || submitting) return;
@@ -111,7 +112,7 @@ export function CommentItem({
           <button
             className={`comment-item__like ${comment.is_liked ? 'comment-item__like--active' : ''}`}
             onClick={handleLike}
-            disabled={!currentUser || liking}
+            disabled={!canComment || liking}
             aria-label={
               comment.is_liked ? 'Descurtir comentário' : 'Curtir comentário'
             }
@@ -131,7 +132,7 @@ export function CommentItem({
             <span>{comment.likes_count}</span>
           </button>
 
-          {depth === 0 && currentUser && (
+          {depth === 0 && canComment && (
             <button
               className="comment-item__reply-btn"
               onClick={() => setShowReplyForm((v) => !v)}

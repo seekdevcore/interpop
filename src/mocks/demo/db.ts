@@ -16,6 +16,8 @@ import {
   type DemoState,
   type DemoUser,
 } from './fixtures';
+import { personCan } from './permissions';
+import type { PermissionCode } from '@/services/permissionService';
 
 export { DEMO_ACCOUNTS } from './fixtures';
 
@@ -125,6 +127,11 @@ export function createDemoDb({ storage, now = Date.now }: DemoDbOptions) {
     currentUser(): DemoUser | null {
       if (!sessionUserId) return null;
       return state.users.find((u) => u.id === sessionUserId) ?? null;
+    },
+
+    /** `user_can` do backend: a única resposta a "esta pessoa pode?". */
+    can(user: DemoUser | null, code: PermissionCode) {
+      return personCan(state.role_permissions, user, code);
     },
 
     findUser(id: string) {

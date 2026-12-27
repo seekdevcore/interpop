@@ -4,8 +4,7 @@
  * Desvios conscientes do backend, só no demo:
  * - qualquer senha entra em qualquer conta (o designer não precisa decorar);
  * - troca de senha aceita qualquer senha atual não vazia;
- * - redefinição aceita qualquer UUID como token (não há e-mail para receber);
- * - `GET /auth/users/` exige editor+.
+ * - redefinição aceita qualquer UUID como token (não há e-mail para receber).
  *
  * A equipe (dev, admin, editor) tem 2FA obrigatória (ADR-049): depois da
  * senha, o login devolve o desafio em vez da sessão. As rotas do 2FA e os
@@ -30,8 +29,6 @@ import {
   errorBag,
   fieldErrors,
   fileUrl,
-  isAdmin,
-  isStaff,
   json,
   matchesSearch,
   MSG,
@@ -42,7 +39,15 @@ import {
   uuidField,
   type ErrorBag,
 } from '@/mocks/demo/http';
-import { adminUser, meUser, staffUser } from '@/mocks/demo/serializers';
+import {
+  cellFor,
+  cellKey,
+  changeRefusal,
+  isPermission,
+  isRole,
+  permissionTable,
+} from '@/mocks/demo/permissions';
+import { meUser, panelUser } from '@/mocks/demo/serializers';
 import { loginChallenge, openSession } from './mfa';
 
 const USERNAME_RE = /^[A-Za-z0-9_.-]+$/;
@@ -203,7 +208,7 @@ export const authHandlers = [
     const challenge = loginChallenge(user);
     if (challenge) return challenge;
     openSession(user);
-    return json(meUser(user));
+    return json(meUser(demoDb, user));
   }),
 
   route('post', '/auth/logout/', () => {
@@ -267,7 +272,7 @@ export const authHandlers = [
     };
     users.push(user);
     demoDb.setSession(user.id);
-    return json(meUser(user), 201);
+    return json(meUser(demoDb, user), 201);
   }),
 
   route('post', '/auth/google/', async ({ request }) => {
@@ -298,7 +303,7 @@ export const authHandlers = [
       };
       users.push(created);
       demoDb.setSession(created.id);
-      return json(meUser(created), 201);
+      return json(meUser(demoDb, created), 201);
     }
 
     if (!user.is_active) return detail(GOOGLE_NEUTRAL, 400);
@@ -307,7 +312,7 @@ export const authHandlers = [
       const challenge = loginChallenge(user);
       if (challenge) return challenge;
       openSession(user);
-      return json(meUser(user));
+      return json(meUser(demoDb, user));
     }
     if (user.google_sub) return detail(GOOGLE_NEUTRAL, 400);
     return json(
@@ -342,13 +347,13 @@ export const authHandlers = [
     const challenge = loginChallenge(user);
     if (challenge) return challenge;
     openSession(user);
-    return json(meUser(user));
+    return json(meUser(demoDb, user));
   }),
 
   route('get', '/auth/me/', () => {
     const auth = authenticate({ allowBanned: true });
     if (auth.error) return auth.error;
-    return json(meUser(auth.user));
+    return json(meUser(demoDb, auth.user));
   }),
 
   route('patch', '/auth/me/', async ({ request }) => {
@@ -376,7 +381,7 @@ export const authHandlers = [
     const avatar = fileUrl(body.avatar);
     if (avatar) user.avatar = avatar;
     user.updated_at = demoDb.nowIso();
-    return json(meUser(user));
+    return json(meUser(demoDb, user));
   }),
 
   route('post', '/auth/me/password/', async ({ request }) => {
@@ -416,9 +421,9 @@ export const authHandlers = [
   }),
 
   route('get', '/auth/users/', ({ request }) => {
-    const auth = authenticate({ allow: isStaff });
+    const auth = authenticate({ needs: 'users.view' });
     if (auth.error) return auth.error;
-    const admin = isAdmin(auth.user);
+    const seesEmail = demoDb.can(auth.user, 'users.view_email');
     const p = new URL(request.url).searchParams;
     const role = p.get('role');
     const flags = (['is_active', 'is_banned'] as const).filter(
@@ -429,8 +434,8 @@ export const authHandlers = [
       .filter((u) => flags.every((k) => u[k] === bool(p.get(k))))
       .filter((u) =>
         matchesSearch(request, [
-          // editor não busca por e-mail (U11)
-          ...(admin ? [u.email] : []),
+          // quem não vê e-mail não busca por ele (U11)
+          ...(seesEmail ? [u.email] : []),
           u.username,
           u.first_name,
           u.last_name,
@@ -445,37 +450,81 @@ export const authHandlers = [
     if (page.error) return page.error;
     return json({
       ...page.body,
-      results: page.body.results.map((u) =>
-        admin
-          ? adminUser(demoDb, u, auth.user)
-          : staffUser(demoDb, u, auth.user),
-      ),
+      results: page.body.results.map((u) => panelUser(demoDb, u, auth.user)),
     });
   }),
 
   // Antes de `/auth/users/:id/`, que também casaria com "summary".
   route('get', '/auth/users/summary/', () => {
-    const auth = authenticate({ allow: isStaff });
+    const auth = authenticate({ needs: 'users.view' });
     if (auth.error) return auth.error;
     const { users } = demoDb.state;
     const banned = users.filter((u) => u.is_banned).length;
     return json({
       total: users.length,
       active: users.length - banned,
-      staff: users.filter(isAdmin).length,
-      ...(isAdmin(auth.user) && { banned }),
+      staff: users.filter((u) => u.role === 'dev' || u.role === 'admin').length,
+      ...(demoDb.can(auth.user, 'bans.apply') && { banned }),
     });
   }),
 
   route<{ id: string }>('get', '/auth/users/:id/', ({ params }) => {
-    const auth = authenticate({ allow: isStaff });
+    const auth = authenticate({ needs: 'users.view' });
     if (auth.error) return auth.error;
     const user = demoDb.findUser(params.id);
     if (!user) return detail(MSG.notFound('User'), 404);
-    return json(
-      isAdmin(auth.user)
-        ? adminUser(demoDb, user, auth.user)
-        : staffUser(demoDb, user, auth.user),
+    return json(panelUser(demoDb, user, auth.user));
+  }),
+
+  // "Papéis e permissões" (ADR-054).
+  route('get', '/auth/permissions/', () => {
+    const auth = authenticate({ needs: 'permissions.manage' });
+    if (auth.error) return auth.error;
+    return json(permissionTable(demoDb.state.role_permissions, auth.user));
+  }),
+
+  route('patch', '/auth/permissions/', async ({ request }) => {
+    const auth = authenticate({ needs: 'permissions.manage' });
+    if (auth.error) return auth.error;
+    const body = await readBody(request);
+    const { role, permission, allowed } = body;
+    const bag = errorBag();
+    const check = (name: string, valid: boolean, message: string) => {
+      const value = body[name];
+      if (value === undefined) bag.add(name, MSG.required);
+      else if (value === null) bag.add(name, MSG.null);
+      else if (!valid) bag.add(name, message);
+    };
+    check('role', isRole(role), MSG.invalidChoice(String(role)));
+    check(
+      'permission',
+      isPermission(permission),
+      MSG.invalidChoice(String(permission)),
     );
+    check('allowed', typeof allowed === 'boolean', MSG.invalidBoolean);
+    if (
+      bag.has() ||
+      !isRole(role) ||
+      !isPermission(permission) ||
+      typeof allowed !== 'boolean'
+    )
+      return bag.response();
+    const changed = demoDb.state.role_permissions;
+    const refusal = changeRefusal(
+      changed,
+      auth.user,
+      role,
+      permission,
+      allowed,
+    );
+    if (refusal) return detail(refusal, 403);
+    // só guarda o que muda, como o backend
+    if (cellFor(changed, auth.user, role, permission).allowed !== allowed)
+      changed[cellKey(role, permission)] = allowed;
+    return json({
+      role,
+      permission,
+      ...cellFor(changed, auth.user, role, permission),
+    });
   }),
 ];

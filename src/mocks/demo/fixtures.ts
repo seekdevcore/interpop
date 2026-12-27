@@ -12,6 +12,7 @@
  */
 import type { ApiCategory } from '@/services/articleService';
 import { SEED_ARTICLES } from './seedArticles';
+import type { ChangedPermissions } from './permissions';
 
 export type Role = 'dev' | 'admin' | 'editor' | 'user';
 
@@ -110,11 +111,13 @@ export interface DemoState {
   bans: DemoBan[];
   banRequests: DemoBanRequest[];
   subscribers: DemoSubscriber[];
+  /** Só as células que alguém mudou em "Papéis e permissões" (ADR-054). */
+  role_permissions: ChangedPermissions;
 }
 
 /** Suba quando o formato ou o conteúdo do seed mudar: o dado salvo no
  *  navegador do designer com versão diferente é descartado e re-semeado. */
-export const DATA_VERSION = 2;
+export const DATA_VERSION = 3;
 
 const COVERS = import.meta.glob<string>('./covers/*.webp', {
   eager: true,
@@ -488,5 +491,6 @@ export function buildSeed(
     bans,
     banRequests,
     subscribers,
+    role_permissions: {},
   };
 }

@@ -138,3 +138,52 @@ describe('AuthContext — login com 2FA', () => {
     expect(screen.getByText('Ana')).toBeInTheDocument();
   });
 });
+
+/**
+ * `can(código)`: a única resposta do front para "esta pessoa pode?" (fatia
+ * 10d-2). A lista vem do servidor; o cargo não decide nada aqui.
+ */
+describe('AuthContext — can', () => {
+  function Can() {
+    const { can, currentUser } = useAuth();
+    return (
+      <>
+        <p>{currentUser ? 'com sessão' : 'sem sessão'}</p>
+        <p>{can('articles.edit_others') ? 'edita' : 'não edita'}</p>
+      </>
+    );
+  }
+
+  const mountAs = async (user: Partial<ApiUser> | null) => {
+    if (user)
+      vi.mocked(authService.me).mockResolvedValue({
+        data: user,
+      } as Awaited<ReturnType<typeof authService.me>>);
+    else vi.mocked(authService.me).mockRejectedValue(new Error('401'));
+    render(
+      <AuthProvider>
+        <Can />
+      </AuthProvider>,
+    );
+    await screen.findByText(user ? 'com sessão' : 'sem sessão');
+  };
+
+  it('responde pela lista da sessão, não pelo cargo', async () => {
+    await mountAs({ role: 'editor', permissions: ['articles.edit_others'] });
+    expect(screen.getByText('edita')).toBeInTheDocument();
+  });
+
+  it('o cargo sozinho não libera: admin com a permissão desligada', async () => {
+    await mountAs({ role: 'admin', permissions: ['panel.access'] });
+    expect(screen.getByText('não edita')).toBeInTheDocument();
+  });
+
+  it.each([
+    ['sem sessão', null],
+    ['sessão sem a lista', { role: 'dev' } as Partial<ApiUser>],
+    ['conta suspensa', { role: 'dev', permissions: [] } as Partial<ApiUser>],
+  ])('%s: não pode', async (_, user) => {
+    await mountAs(user);
+    expect(screen.getByText('não edita')).toBeInTheDocument();
+  });
+});

@@ -9,6 +9,9 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import { CommentItem } from '../CommentItem';
 import type { ApiComment } from '@/services/commentService';
+import type { PermissionCode } from '@/services/permissionService';
+import { useAuth } from '@/contexts/AuthContext';
+import { fakeAuth } from '@/test/auth';
 import commentService from '@/services/commentService';
 
 vi.mock('@/services/commentService', () => ({
@@ -20,12 +23,14 @@ vi.mock('@/services/commentService', () => ({
   },
 }));
 
-vi.mock('@/contexts/AuthContext', () => ({
-  useAuth: () => ({
-    currentUser: { id: 'reader-1', full_name: 'Leitor' },
-    isAdmin: false,
-  }),
-}));
+vi.mock('@/contexts/AuthContext', () => ({ useAuth: vi.fn() }));
+
+const enter = (permissions: PermissionCode[], id = 'reader-1') =>
+  vi
+    .mocked(useAuth)
+    .mockReturnValue(
+      fakeAuth({ user: { id, full_name: 'Leitor' }, permissions }),
+    );
 
 function makeComment(): ApiComment {
   return {
@@ -65,6 +70,7 @@ function renderItem() {
 describe('CommentItem — feedback de erro', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    enter(['comments.create', 'comments.delete_own']);
   });
 
   it('mostra alerta quando curtir falha', async () => {
@@ -125,5 +131,49 @@ describe('CommentItem — feedback de erro', () => {
     await waitFor(() =>
       expect(screen.queryByRole('alert')).not.toBeInTheDocument(),
     );
+  });
+});
+
+describe('CommentItem — permissões', () => {
+  const like = () => screen.getByRole('button', { name: 'Curtir comentário' });
+  const reply = () => screen.queryByRole('button', { name: 'Responder' });
+  const remove = () =>
+    screen.queryByRole('button', { name: 'Excluir comentário' });
+
+  it('"Comentar e curtir" libera curtir e responder', () => {
+    enter(['comments.create']);
+    renderItem();
+    expect(like()).toBeEnabled();
+    expect(reply()).toBeInTheDocument();
+  });
+
+  it('sem ela, a pessoa lê mas não curte nem responde', () => {
+    enter(['comments.delete_own']);
+    renderItem();
+    expect(like()).toBeDisabled();
+    expect(reply()).toBeNull();
+  });
+
+  it('comentário de outra pessoa: só com a permissão dela', () => {
+    enter(['comments.delete_own']);
+    const { unmount } = renderItem();
+    expect(remove()).toBeNull();
+    unmount();
+
+    enter(['comments.delete_others']);
+    renderItem();
+    expect(remove()).toBeInTheDocument();
+  });
+
+  it('o próprio comentário: "Excluir o próprio comentário"', () => {
+    enter(['comments.delete_own'], 'author-1');
+    const { unmount } = renderItem();
+    expect(remove()).toBeInTheDocument();
+    unmount();
+
+    // Conta suspensa: a lista vem vazia, e o servidor recusaria.
+    enter([], 'author-1');
+    renderItem();
+    expect(remove()).toBeNull();
   });
 });

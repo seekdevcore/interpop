@@ -25,6 +25,7 @@ import { toHaveNoViolations } from 'vitest-axe/dist/matchers.js';
 import type { ApiUser } from '@/services/authService';
 import { authService } from '@/services/authService';
 import { useAuth } from '@/contexts/AuthContext';
+import { fakeAuth } from '@/test/auth';
 import { formatDateShort } from '@/utils/formatDate';
 import { Perfil } from '../Perfil';
 
@@ -81,20 +82,11 @@ function LoginProbe() {
 
 function setup(user: ApiUser = makeUser()) {
   state = { currentUser: user };
-  vi.mocked(useAuth).mockImplementation(
-    () =>
-      ({
-        currentUser: state.currentUser,
-        isLoading: false,
-        isDev: state.currentUser?.role === 'dev',
-        isAdmin: ['dev', 'admin'].includes(state.currentUser?.role ?? ''),
-        canPublish: state.currentUser?.role !== 'user',
-        login: vi.fn(),
-        logout: vi.fn(),
-        refreshUser,
-        endSession,
-      }) as unknown as ReturnType<typeof useAuth>,
-  );
+  vi.mocked(useAuth).mockImplementation(() => ({
+    ...fakeAuth({ user: state.currentUser }),
+    refreshUser,
+    endSession,
+  }));
   const ue = userEvent.setup();
   const utils = render(
     <MemoryRouter initialEntries={['/perfil']}>

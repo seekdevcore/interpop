@@ -5,6 +5,7 @@
 import { useEffect, useEffectEvent, useState } from 'react';
 import { lastPageOf } from '@/components/ui/pageCount';
 import type { ListQuery } from './useListQuery';
+import { useRefusal } from './useRefusal';
 
 type Params = Record<string, string>;
 type FetchPage<T> = (
@@ -33,6 +34,7 @@ export function usePagedList<T>(
   const [loaded, setLoaded] = useState<Loaded<T> | null>(null);
   const [failedKey, setFailedKey] = useState('');
   const [attempt, setAttempt] = useState(0);
+  const noteRefusal = useRefusal();
 
   const query = JSON.stringify(filters);
   const key = JSON.stringify([version, attempt, page, query]);
@@ -59,14 +61,16 @@ export function usePagedList<T>(
         if (!cancelled) leavePage(data.count);
       }
     }
-    load().catch(() => {
-      if (!cancelled) setFailedKey(key);
+    load().catch((err: unknown) => {
+      if (cancelled) return;
+      setFailedKey(key);
+      noteRefusal(err);
     });
 
     return () => {
       cancelled = true;
     };
-  }, [fetchPage, key, page, query]);
+  }, [fetchPage, key, page, query, noteRefusal]);
 
   const failed = failedKey === key;
   return {

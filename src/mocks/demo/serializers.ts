@@ -3,6 +3,7 @@
  * (backend/apps/{users,articles,comments,moderation}/serializers.py).
  */
 import type { DemoDb } from './db';
+import { personPermissions } from './permissions';
 import type {
   DemoArticle,
   DemoBan,
@@ -44,11 +45,11 @@ export const MFA_REQUIRED_ROLES: ReadonlySet<Role> = new Set([
 export const mfaRequired = (u: DemoUser) => MFA_REQUIRED_ROLES.has(u.role);
 
 /**
- * UserMeSerializer: o dono da conta. Soma o e-mail e o estado do 2FA ao
- * público. Só sai nas rotas de /auth que devolvem a própria conta; autor de
- * artigo e de comentário continua com `publicUser`.
+ * UserMeSerializer: o dono da conta. Soma ao público o e-mail, o estado do
+ * 2FA e o que a pessoa pode fazer. Só sai nas rotas de /auth que devolvem a
+ * própria conta; autor de artigo e de comentário continua com `publicUser`.
  */
-export function meUser(u: DemoUser) {
+export function meUser(db: DemoDb, u: DemoUser) {
   return {
     ...publicUser(u),
     email: u.email,
@@ -57,6 +58,7 @@ export function meUser(u: DemoUser) {
       confirmed_at: u.mfa_confirmed_at ?? null,
       required: mfaRequired(u),
     },
+    permissions: personPermissions(db.state.role_permissions, u),
   };
 }
 
@@ -66,10 +68,10 @@ const publicUserOrNull = (db: DemoDb, id: string | null) => {
 };
 
 /**
- * UserStaffSerializer (editor): + contagens (publicados / não apagados) e se
+ * UserStaffSerializer (quem não vê e-mail): + contagens (publicados / não apagados) e se
  * quem está vendo já tem pedido de banimento em aberto para a pessoa.
  */
-export function staffUser(db: DemoDb, u: DemoUser, viewer: DemoUser) {
+function staffUser(db: DemoDb, u: DemoUser, viewer: DemoUser) {
   const { articles, comments, banRequests } = db.state;
   return {
     ...publicUser(u),
@@ -87,8 +89,8 @@ export function staffUser(db: DemoDb, u: DemoUser, viewer: DemoUser) {
   };
 }
 
-/** UserAdminSerializer (admin e dev): + e-mail e datas de acesso. */
-export function adminUser(db: DemoDb, u: DemoUser, viewer: DemoUser) {
+/** UserAdminSerializer (`users.view_email`): + e-mail e datas de acesso. */
+function adminUser(db: DemoDb, u: DemoUser, viewer: DemoUser) {
   return {
     ...staffUser(db, u, viewer),
     email: u.email,
@@ -96,6 +98,10 @@ export function adminUser(db: DemoDb, u: DemoUser, viewer: DemoUser) {
     updated_at: u.updated_at,
   };
 }
+
+/** A pessoa no Painel, com o e-mail só para quem pode vê-lo. */
+export const panelUser = (db: DemoDb, u: DemoUser, viewer: DemoUser) =>
+  (db.can(viewer, 'users.view_email') ? adminUser : staffUser)(db, u, viewer);
 
 /** ArticleListSerializer (sem body; comment_count conta respostas também). */
 export function articleListItem(db: DemoDb, a: DemoArticle) {

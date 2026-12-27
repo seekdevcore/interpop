@@ -2,8 +2,8 @@
  * Demo: `/api/v1/categories/` e `/api/v1/articles/*`
  * (backend/apps/articles/{views,serializers}.py).
  *
- * Rascunho: só a equipe vê, e a conta suspensa não. No detalhe, quem não vê
- * recebe 404.
+ * Rascunho: quem cria publicações vê todos; quem só gerencia as próprias vê os
+ * seus. Os demais recebem 404 pelo endereço.
  */
 import { demoDb } from '@/mocks/demo/db';
 import type { DemoArticle, DemoUser } from '@/mocks/demo/fixtures';
@@ -14,8 +14,6 @@ import {
   detail,
   errorBag,
   fileUrl,
-  isAdmin,
-  isStaff,
   json,
   matchesSearch,
   MSG,
@@ -24,7 +22,6 @@ import {
   readBody,
   route,
   safeDecode,
-  seesDrafts,
   type Body,
   type ErrorBag,
 } from '@/mocks/demo/http';
@@ -62,14 +59,38 @@ function sortArticles(items: DemoArticle[], ordering: string | null) {
   });
 }
 
-const findArticle = (slug: string) =>
-  demoDb.state.articles.find((a) => a.slug === safeDecode(slug)) ?? null;
+/** `_visible_to`: o que a pessoa enxerga, publicado ou não. */
+const visibleTo = (viewer: DemoUser | null) => (a: DemoArticle) =>
+  a.status === 'published' ||
+  demoDb.can(viewer, 'articles.create') ||
+  (a.author_id === viewer?.id && demoDb.can(viewer, 'articles.manage_own'));
+
+const findArticle = (slug: string) => {
+  const a = demoDb.state.articles.find((x) => x.slug === safeDecode(slug));
+  return a && visibleTo(demoDb.currentUser())(a) ? a : null;
+};
 
 const notFound = () => detail(MSG.notFound('Article'), 404);
 
-/** `IsOwnerOrAdmin` (has_object_permission). */
-const canEdit = (user: DemoUser, a: DemoArticle) =>
-  isAdmin(user) || a.author_id === user.id;
+type OthersCode = 'articles.edit_others' | 'articles.delete_others';
+
+/**
+ * `ArticleAccess`: escrever depende de a matéria ser da pessoa ou de outra.
+ * Devolve a matéria ou a recusa.
+ */
+function writable(
+  slug: string,
+  others: OthersCode,
+): { article: DemoArticle; error?: undefined } | { error: Response } {
+  const auth = authenticate({ needs: ['articles.manage_own', others] });
+  if (auth.error) return { error: auth.error };
+  const article = findArticle(slug);
+  if (!article) return { error: notFound() };
+  const own = article.author_id === auth.user.id;
+  return demoDb.can(auth.user, own ? 'articles.manage_own' : others)
+    ? { article }
+    : { error: detail(MSG.forbidden, 403) };
+}
 
 /** `PrimaryKeyRelatedField(queryset=Category, allow_null=True)`. */
 function categoryField(bag: ErrorBag, body: Body) {
@@ -94,7 +115,7 @@ function statusField(
   if (!('status' in body)) return undefined;
   const v = String(body.status);
   if (v === 'draft' || v === 'published') return v;
-  bag.add('status', `"${v}" não é um escolha válido.`);
+  bag.add('status', MSG.invalidChoice(v));
   return undefined;
 }
 
@@ -167,7 +188,6 @@ export const articleHandlers = [
   }),
 
   route('get', '/articles/', ({ request }) => {
-    const viewer = demoDb.currentUser();
     const p = new URL(request.url).searchParams;
     const filled = (k: string) => {
       const v = p.get(k);
@@ -178,7 +198,7 @@ export const articleHandlers = [
     const featured = filled('is_featured');
     const users = demoDb.state.users;
     const items = demoDb.state.articles
-      .filter((a) => seesDrafts(viewer) || a.status === 'published')
+      .filter(visibleTo(demoDb.currentUser()))
       .filter(
         (a) =>
           !category ||
@@ -206,7 +226,7 @@ export const articleHandlers = [
   }),
 
   route('post', '/articles/', async ({ request }) => {
-    const auth = authenticate({ allow: isStaff });
+    const auth = authenticate({ needs: 'articles.create' });
     if (auth.error) return auth.error;
     const result = validateWrite(await readBody(request), false);
     if (result.error) return result.error;
@@ -237,21 +257,16 @@ export const articleHandlers = [
 
   route<{ slug: string }>('get', '/articles/:slug/', ({ params }) => {
     const a = findArticle(params.slug);
-    const viewer = demoDb.currentUser();
-    if (!a || (a.status !== 'published' && !seesDrafts(viewer)))
-      return notFound();
-    return json(articleDetail(demoDb, a));
+    return a ? json(articleDetail(demoDb, a)) : notFound();
   }),
 
   route<{ slug: string }>(
     'patch',
     '/articles/:slug/',
     async ({ params, request }) => {
-      const auth = authenticate({ allow: isStaff });
-      if (auth.error) return auth.error;
-      const a = findArticle(params.slug);
-      if (!a) return notFound();
-      if (!canEdit(auth.user, a)) return detail(MSG.forbidden, 403);
+      const found = writable(params.slug, 'articles.edit_others');
+      if (found.error) return found.error;
+      const a = found.article;
       const result = validateWrite(await readBody(request), true);
       if (result.error) return result.error;
       const f = result.fields;
@@ -274,11 +289,9 @@ export const articleHandlers = [
   ),
 
   route<{ slug: string }>('delete', '/articles/:slug/', ({ params }) => {
-    const auth = authenticate({ allow: isStaff });
-    if (auth.error) return auth.error;
-    const a = findArticle(params.slug);
-    if (!a) return notFound();
-    if (!canEdit(auth.user, a)) return detail(MSG.forbidden, 403);
+    const found = writable(params.slug, 'articles.delete_others');
+    if (found.error) return found.error;
+    const a = found.article;
     const state = demoDb.state;
     state.articles = state.articles.filter((x) => x.id !== a.id);
     state.comments = state.comments.filter((c) => c.article_id !== a.id);

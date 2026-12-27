@@ -1,0 +1,429 @@
+/* Papéis e permissões: visual do Make, com os tokens do site. */
+.admin-perms {
+  --perm-col: 100px;
+  --perm-toggle: 28px;
+  --perm-gutter: var(--sp-6);
+  position: relative; /* prende o .admin__sr-only ao cartão */
+  overflow: hidden;
+  background: var(--clr-white);
+  border: 1px solid var(--clr-border);
+  border-radius: var(--radius-lg);
+}
+
+.admin-perms p,
+.admin-perms ul {
+  margin: 0;
+}
+
+.admin-perms ul {
+  padding: 0;
+  list-style: none;
+}
+
+/* ─── Cabeçalho ─── */
+.admin-perms__header {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: var(--sp-4);
+  align-items: center;
+  padding: var(--sp-6) var(--perm-gutter) var(--sp-5);
+}
+
+.admin-perms__header h2 {
+  margin: 2px 0 var(--sp-1);
+  font-family: var(--font-display);
+  font-size: var(--text-2xl);
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.admin-perms__header p:not([class]),
+.admin-perms__intro p,
+.admin-perms__summary p:not([class]),
+.admin-perms__card > p {
+  font-size: var(--text-sm);
+  color: var(--clr-muted);
+}
+
+.admin-perms__mark,
+.admin-perms__card-icon,
+.admin-perms__symbol {
+  display: grid;
+  place-items: center;
+  background: var(--clr-primary-50);
+  color: var(--clr-primary);
+}
+
+.admin-perms__mark {
+  width: 42px;
+  height: 42px;
+  border-radius: var(--radius-md);
+}
+
+.admin-perms .admin-perms__kicker {
+  font-size: var(--text-xs);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--clr-primary);
+}
+
+.admin-perms__pill {
+  padding: var(--sp-1) var(--sp-3);
+  border-radius: var(--radius-full);
+  background: var(--clr-border-soft);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--clr-muted);
+}
+
+.admin-perms__state {
+  display: grid;
+  justify-items: center;
+  gap: var(--sp-4);
+  padding: var(--sp-10) var(--perm-gutter);
+  border-top: 1px solid var(--clr-border);
+  font-size: var(--text-sm);
+  color: var(--clr-muted);
+}
+
+/* ─── Abas ─── */
+.admin-perms .admin__subtabs {
+  flex-wrap: nowrap;
+  padding-inline: var(--perm-gutter);
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+.admin-perms .admin__subtab {
+  flex: none;
+  margin-bottom: 0;
+}
+
+/* O contorno do foco não pode ser cortado pela área que rola. */
+.admin-perms .admin__subtab:focus-visible,
+.admin-perms .admin__tabpanel:focus-visible {
+  outline-offset: -2px;
+}
+
+.admin-perms .admin__tabpanel:not([hidden]) {
+  gap: var(--sp-5);
+  padding: var(--sp-6) var(--perm-gutter);
+  background: var(--clr-bg);
+}
+
+.admin-perms h3 {
+  margin: 0 0 2px;
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  font-weight: 700;
+}
+
+/* ─── Botão de cada célula ─── */
+.admin-perms__toggle {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: var(--perm-toggle);
+  height: var(--perm-toggle);
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-full);
+  background: var(--clr-border-soft);
+  color: var(--clr-subtle);
+  cursor: pointer;
+  transition:
+    transform var(--t-fast),
+    border-color var(--t-fast);
+}
+
+.admin-perms__toggle[aria-pressed='true'] {
+  background: var(--clr-success-soft);
+  color: #047857;
+}
+
+.admin-perms__toggle:not([aria-disabled]):hover {
+  transform: scale(1.08);
+  border-color: currentcolor;
+}
+
+.admin-perms__toggle:focus-visible {
+  outline: 2px solid var(--clr-primary);
+  outline-offset: 2px;
+}
+
+.admin-perms__toggle[aria-disabled] {
+  cursor: help;
+}
+
+.admin-perms__lock {
+  position: absolute;
+  right: -5px;
+  bottom: -4px;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border: 1px solid var(--clr-border);
+  border-radius: var(--radius-full);
+  background: var(--clr-white);
+  color: var(--clr-muted);
+}
+
+.admin-perms__notice {
+  display: flex;
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-3);
+  border-radius: var(--radius-sm);
+  background: var(--clr-accent-soft);
+  font-size: var(--text-sm);
+  color: var(--clr-text);
+}
+
+.admin-perms__notice svg {
+  flex: none;
+  margin-top: 3px;
+}
+
+.admin-perms__inactive {
+  display: block;
+  margin-top: 2px;
+  font-size: var(--text-xs);
+  font-weight: 400;
+  color: var(--clr-cat-cinema);
+}
+
+/* ─── Geral: matriz ─── */
+.admin-perms__intro {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-3) var(--sp-6);
+  align-items: end;
+  justify-content: space-between;
+}
+
+.admin-perms__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1) var(--sp-4);
+  font-size: var(--text-xs);
+  color: var(--clr-muted);
+}
+
+.admin-perms__legend li {
+  display: inline-flex;
+  gap: var(--sp-1);
+  align-items: center;
+}
+
+.admin-perms__matrix {
+  width: 100%;
+  table-layout: fixed;
+  border: 1px solid var(--clr-border);
+  border-radius: var(--radius-md);
+  border-spacing: 0;
+  overflow: hidden;
+  background: var(--clr-white);
+  font-size: var(--text-sm);
+}
+
+.admin-perms__matrix th,
+.admin-perms__matrix td {
+  height: 50px;
+  padding: var(--sp-2) var(--sp-4);
+  border-bottom: 1px solid var(--clr-border);
+  text-align: left;
+  font-weight: 500;
+  color: var(--clr-text);
+}
+
+.admin-perms__matrix tbody:last-child tr:last-child > * {
+  border-bottom: none;
+}
+
+.admin-perms__matrix thead th {
+  height: 44px;
+  background: var(--clr-border-soft);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--clr-subtle);
+}
+
+.admin-perms__matrix thead th + th {
+  width: var(--perm-col);
+}
+
+.admin-perms__matrix thead th + th,
+.admin-perms__matrix th ~ td {
+  padding-inline: 0;
+  text-align: center;
+}
+
+.admin-perms__matrix .admin-perms__group-row th {
+  background: var(--clr-bg);
+  font-weight: 700;
+}
+
+.admin-perms__group-title {
+  display: flex;
+  gap: var(--sp-3);
+  align-items: center;
+}
+
+.admin-perms__group-title svg {
+  flex: none;
+  color: var(--clr-primary);
+}
+
+.admin-perms__group-title small {
+  display: block;
+  font-size: var(--text-xs);
+  font-weight: 400;
+  color: var(--clr-muted);
+}
+
+.admin-perms__matrix .admin-perms__notice-row td {
+  height: auto;
+}
+
+/* ─── Uma aba por cargo ─── */
+.admin-perms__summary {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: var(--sp-4);
+  align-items: center;
+  padding: var(--sp-5);
+  background: var(--clr-white);
+  border: 1px solid var(--clr-border);
+  border-radius: var(--radius-md);
+}
+
+.admin-perms__symbol {
+  width: 46px;
+  height: 46px;
+  border-radius: var(--radius-full);
+}
+
+.admin-perms__count {
+  font-size: var(--text-xs);
+  color: var(--clr-muted);
+}
+
+.admin-perms__count strong {
+  margin-right: 2px;
+  font-family: var(--font-display);
+  font-size: var(--text-2xl);
+  color: var(--clr-text);
+}
+
+.admin-perms__cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--sp-3);
+  align-items: start;
+}
+
+.admin-perms__card {
+  padding: var(--sp-4);
+  background: var(--clr-white);
+  border: 1px solid var(--clr-border);
+  border-radius: var(--radius-md);
+}
+
+.admin-perms__card-icon {
+  width: 30px;
+  height: 30px;
+  border-radius: var(--radius-sm);
+}
+
+.admin-perms__card h4 {
+  margin: var(--sp-3) 0 2px;
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+
+.admin-perms .admin-perms__card > p {
+  font-size: var(--text-xs);
+}
+
+.admin-perms__card ul {
+  display: grid;
+  gap: var(--sp-3);
+  margin-top: var(--sp-4);
+}
+
+.admin-perms__card li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--sp-3);
+  font-size: var(--text-sm);
+}
+
+/* Centra a primeira linha do texto com o botão. */
+.admin-perms__card li > div {
+  padding-top: calc((var(--perm-toggle) - 1.5em) / 2);
+}
+
+.admin-perms__card .admin-perms__notice {
+  margin-top: var(--sp-2);
+}
+
+/* Com a barra lateral à vista, sobra pouca largura para a tabela. */
+@media (max-width: 1100px) {
+  .admin-perms {
+    --perm-col: 60px;
+    --perm-gutter: var(--sp-5);
+  }
+  .admin-perms__cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .admin-perms__pill {
+    grid-column: 2;
+    justify-self: start;
+  }
+  .admin-perms__matrix thead th {
+    text-transform: none;
+    letter-spacing: 0;
+  }
+  .admin-perms__matrix th,
+  .admin-perms__matrix td {
+    padding-inline: var(--sp-3);
+  }
+}
+
+@media (max-width: 768px) {
+  .admin-perms {
+    --perm-toggle: 32px;
+  }
+}
+
+@media (max-width: 520px) {
+  .admin-perms {
+    --perm-col: 46px;
+    --perm-gutter: var(--sp-3);
+  }
+  .admin-perms__header {
+    grid-template-columns: 1fr;
+  }
+  .admin-perms__mark {
+    display: none;
+  }
+  .admin-perms__pill {
+    grid-column: 1;
+  }
+  .admin-perms__summary {
+    grid-template-columns: auto 1fr;
+    padding: var(--sp-4);
+  }
+  .admin-perms__count {
+    grid-column: 2;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .admin-perms__toggle {
+    transition: none;
+  }
+}

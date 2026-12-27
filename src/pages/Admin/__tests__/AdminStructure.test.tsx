@@ -3,12 +3,11 @@
  * abas de Usuários, Papéis e permissões e gaveta do celular.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import moderationService from '@/services/moderationService';
 import metricsService from '@/services/metricsService';
 import articleService from '@/services/articleService';
-import { RolesPermissions } from '../RolesPermissions';
 import {
   USERS,
   makeUser,
@@ -30,6 +29,11 @@ vi.mock('@/services/moderationService', () => ({
   },
 }));
 vi.mock('@/services/metricsService', () => ({ default: { get: vi.fn() } }));
+// A tela tem testes próprios; aqui basta ela abrir.
+vi.mock('@/services/permissionService', async (original) => ({
+  ...(await original<typeof import('@/services/permissionService')>()),
+  permissionService: { table: vi.fn(() => new Promise(() => {})) },
+}));
 vi.mock('@/services/articleService', () => ({
   default: { list: vi.fn(), getCachedCategories: vi.fn() },
 }));
@@ -410,53 +414,6 @@ describe('Painel — abas de Usuários', () => {
     expect(
       await within(panel).findByText('Ofensas repetidas'),
     ).toBeInTheDocument();
-  });
-});
-
-describe('Painel — Papéis e permissões', () => {
-  it('é só leitura', async () => {
-    mockAuth('admin');
-    renderAdmin(ROLES);
-    const panel = screen.getByRole('tabpanel', { name: 'Papéis e permissões' });
-    expect(within(panel).getByRole('table')).toBeInTheDocument();
-    for (const role of ['button', 'checkbox', 'switch', 'textbox', 'link'])
-      expect(within(panel).queryByRole(role)).not.toBeInTheDocument();
-    expect(screen.queryByRole('searchbox')).not.toBeInTheDocument();
-    await waitFor(() =>
-      expect(moderationService.listBanRequests).toHaveBeenCalled(),
-    );
-  });
-
-  // [Dev, Admin, Editor, Leitor], conferido nas permissões do backend.
-  it.each([
-    ['Comentar e curtir', [1, 1, 1, 1]],
-    ['Excluir o próprio comentário', [1, 1, 1, 1]],
-    ['Excluir comentário de outra pessoa', [1, 1, 0, 0]],
-    ['Ver a lista de usuários', [1, 1, 1, 0]],
-    ['Ver o e-mail dos usuários', [1, 1, 0, 0]],
-    ['Solicitar banimento de leitor ou editor', [1, 1, 1, 0]],
-    ['Aprovar ou rejeitar pedidos de banimento', [1, 1, 0, 0]],
-    ['Banir e desbanir leitor ou editor', [1, 1, 0, 0]],
-    ['Banir e desbanir admin', [1, 0, 0, 0]],
-    ['Criar publicações e ver rascunhos', [1, 1, 1, 0]],
-    ['Editar e excluir as próprias publicações', [1, 1, 1, 0]],
-    ['Editar e excluir publicações de outras pessoas', [1, 1, 0, 0]],
-    ['Entrar no Painel', [1, 1, 1, 0]],
-    ['Ver métricas', [1, 1, 0, 0]],
-  ])('%s', (rule, allowed) => {
-    render(<RolesPermissions />);
-    const row = screen.getByRole('rowheader', { name: rule }).closest('tr')!;
-    expect(
-      within(row)
-        .getAllByRole('cell')
-        .map((cell) => cell.textContent),
-    ).toEqual(allowed.map((ok) => (ok ? 'Permitido' : 'Não permitido')));
-  });
-
-  it('não lista regra além das conferidas acima', () => {
-    render(<RolesPermissions />);
-    expect(screen.getAllByRole('columnheader')).toHaveLength(5);
-    expect(document.querySelectorAll('tbody th[scope="row"]')).toHaveLength(14);
   });
 });
 

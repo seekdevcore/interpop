@@ -1,26 +1,25 @@
 import { Navigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import type { ReactNode } from 'react';
+import type { PermissionCode } from '../services/permissionService';
 
 interface AdminRouteProps {
+  /** Basta ter uma delas para abrir. */
+  anyOf: PermissionCode[];
   children: ReactNode;
 }
 
 /**
- * Gate para rotas do painel editorial (/admin/*, /criar-publicacao).
- *
- * Permite acesso a quem pode publicar — admin OU editor. A UI dentro de
- * /admin adapta-se ao role: editor vê só Pessoas ("Solicitar banimento") e
- * Publicações; admin vê também Papéis, Banimentos e Métricas.
- *
- * Usuários comuns (role=user) são redirecionados para a home.
+ * Gate para as rotas da equipe (/admin/*, /criar-publicacao,
+ * /editar-publicacao/:slug), pela permissão que cada uma exige. Quem não tem
+ * vai para a home. Dentro do /admin, cada seção confere a permissão dela.
  */
-export function AdminRoute({ children }: AdminRouteProps) {
-  const { canPublish, isLoading } = useAuth();
+export function AdminRoute({ anyOf, children }: AdminRouteProps) {
+  const { can, isLoading } = useAuth();
 
-  // Enquanto o /auth/me/ inicial não resolve, currentUser é null e canPublish
-  // é false. SEM este guard, um reload duro de /admin redirecionava o
-  // admin/editor pra home antes da sessão carregar. Espera o auth resolver.
+  // Enquanto o /auth/me/ inicial não resolve, não há lista de permissões e a
+  // resposta é não. SEM este guard, um reload duro de /admin redirecionava a
+  // equipe pra home antes da sessão carregar. Espera o auth resolver.
   if (isLoading) {
     return (
       <div
@@ -40,5 +39,5 @@ export function AdminRoute({ children }: AdminRouteProps) {
     );
   }
 
-  return canPublish ? <>{children}</> : <Navigate to="/" replace />;
+  return anyOf.some(can) ? <>{children}</> : <Navigate to="/" replace />;
 }

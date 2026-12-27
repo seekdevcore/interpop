@@ -11,7 +11,6 @@ import {
   charField,
   detail,
   errorBag,
-  isAdmin,
   json,
   MSG,
   noContent,
@@ -64,7 +63,7 @@ export const commentHandlers = [
     'post',
     '/articles/:slug/comments/',
     async ({ params, request }) => {
-      const auth = authenticate();
+      const auth = authenticate({ needs: 'comments.create' });
       if (auth.error) return auth.error;
       const article = publishedArticle(params.slug);
       if (!article) return articleNotFound();
@@ -112,14 +111,20 @@ export const commentHandlers = [
     if (auth.error) return auth.error;
     const comment = demoDb.state.comments.find((c) => c.id === params.id);
     if (!comment) return commentNotFound();
-    if (!isAdmin(auth.user) && comment.author_id !== auth.user.id)
+    const own = comment.author_id === auth.user.id;
+    if (
+      !demoDb.can(
+        auth.user,
+        own ? 'comments.delete_own' : 'comments.delete_others',
+      )
+    )
       return detail(MSG.forbidden, 403);
     comment.is_deleted = true;
     return noContent();
   }),
 
   route<{ id: string }>('post', '/comments/:id/like/', ({ params }) => {
-    const auth = authenticate();
+    const auth = authenticate({ needs: 'comments.create' });
     if (auth.error) return auth.error;
     const comment = demoDb.state.comments.find(
       (c) => c.id === params.id && !c.is_deleted,

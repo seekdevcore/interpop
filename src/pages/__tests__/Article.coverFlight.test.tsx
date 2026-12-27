@@ -32,7 +32,7 @@ vi.mock('@/components/layout/PageLayout', () => ({
   ),
 }));
 vi.mock('@/contexts/AuthContext', () => ({
-  useAuth: () => ({ currentUser: null, isAdmin: false }),
+  useAuth: () => ({ currentUser: null, can: () => false }),
 }));
 vi.mock('@/components/article/ArticleComments', () => ({
   ArticleComments: () => null,
