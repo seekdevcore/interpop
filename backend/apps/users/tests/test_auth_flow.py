@@ -13,10 +13,14 @@ jar do APIClient persiste entre requests, simulando o browser).
 """
 from __future__ import annotations
 
+from datetime import timedelta
+
+import jwt
+import pytest
 from rest_framework.test import APIClient
 
 from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken
-from rest_framework_simplejwt.tokens import RefreshToken
+from rest_framework_simplejwt.tokens import AccessToken, RefreshToken
 
 REFRESH_COOKIE = 'refresh_token'
 ACCESS_COOKIE  = 'access_token'
@@ -170,3 +174,73 @@ def test_register_creates_user_with_role_user(db, client):
     assert u.role == User.Role.USER
     assert u.is_staff is False
     assert u.is_superuser is False
+
+
+# ── Cookie de acesso inválido ─────────────────────────────────────────────────
+
+def _access_vencido(user) -> str:
+    token = AccessToken.for_user(user)
+    token.set_exp(lifetime=-timedelta(minutes=1))
+    return str(token)
+
+
+def _access_de_outra_chave(user) -> str:
+    return jwt.encode(AccessToken.for_user(user).payload, 'x' * 64, algorithm='HS256')
+
+
+def _access_sem_assinatura(user) -> str:
+    return jwt.encode(AccessToken.for_user(user).payload, None, algorithm='none')
+
+
+def _access_adulterado(user) -> str:
+    cabecalho, corpo, assinatura = str(AccessToken.for_user(user)).split('.')
+    trocada = ('B' if assinatura[0] == 'A' else 'A') + assinatura[1:]
+    return f'{cabecalho}.{corpo}.{trocada}'
+
+
+ACCESS_INVALIDOS = [
+    _access_vencido, _access_de_outra_chave, _access_sem_assinatura, _access_adulterado,
+]
+
+
+def test_me_aceita_access_valido_no_cookie(reader_user, client):
+    """Controle dos testes abaixo: o mesmo caminho, com token bom, dá 200."""
+    client.cookies[ACCESS_COOKIE] = str(AccessToken.for_user(reader_user))
+    assert client.get(ME_URL).status_code == 200
+
+
+@pytest.mark.parametrize('fabrica', ACCESS_INVALIDOS)
+def test_me_recusa_access_invalido_no_cookie(fabrica, reader_user, client):
+    client.cookies[ACCESS_COOKIE] = fabrica(reader_user)
+    assert client.get(ME_URL).status_code == 401
+
+
+@pytest.mark.parametrize('fabrica', ACCESS_INVALIDOS)
+def test_pagina_publica_abre_com_access_invalido(fabrica, reader_user, client):
+    """Cookie vencido não pode fechar o site para quem só lê: a rota pública
+    trata o visitante como anônimo e responde 200."""
+    client.cookies[ACCESS_COOKIE] = fabrica(reader_user)
+    assert client.get('/api/v1/articles/').status_code == 200
+
+
+# ── Trava do django-axes no login por senha ───────────────────────────────────
+
+def test_login_trava_depois_do_limite_de_erros(reader_user, client, settings):
+    settings.AXES_FAILURE_LIMIT = 3
+
+    def tenta(password):
+        return client.post(
+            LOGIN_URL,
+            data={'email': 'leitor@interpop.test', 'password': password},
+            content_type='application/json',
+        )
+
+    for _ in range(3):
+        assert tenta('errada').status_code == 400
+
+    # Com a trava ligada, nem a senha certa entra. A resposta é a mesma da
+    # senha errada: quem está tentando adivinhar não descobre que travou.
+    resp = tenta('SenhaForte!2026')
+    assert resp.status_code == 400
+    assert ACCESS_COOKIE not in resp.cookies
+    assert REFRESH_COOKIE not in resp.cookies

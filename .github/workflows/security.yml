@@ -4,8 +4,9 @@
 # - SAST + secret-scan + dependency-audit em todo PR pra develop/main.
 # - Schedule semanal pega CVEs novas em deps já no main (antes do próximo PR).
 # - Workflow separado do CI principal pra falha isolada e fácil triagem.
-# - Hoje vários scans rodam com `continue-on-error: true` — fase de baseline.
-#   Quando primeira limpeza for feita, trocar pra hard-gate (sem continue-on-error).
+# - gitleaks e pip-audit bloqueiam (ADR-055). npm audit, bandit e semgrep ainda
+#   rodam com `continue-on-error: true` — fase de baseline. Quando a primeira
+#   limpeza de cada um for feita, trocar pra hard-gate (sem continue-on-error).
 #
 # Itens S15+S16 do Improvement-system §11.6.
 
@@ -76,11 +77,15 @@ jobs:
           enable-cache: true
           cache-dependency-glob: 'backend/uv.lock'
       - run: uv sync --frozen
+      # Aviso sem correção publicada: ignorar pelo código, com motivo e data
+      # (ADR-055). Nunca desligar a auditoria inteira.
+      # - CVE-2026-137940 (2026-12-27): Pillow até a 13.0.0, no ImageMath, que o
+      #   projeto não usa. Remover quando sair a versão corrigida.
       - name: pip-audit (vulnerabilidades em deps Python)
         run: |
           uv pip install pip-audit
-          uv run pip-audit --requirement requirements.txt --strict
-        continue-on-error: true # baseline — remover após primeira limpeza
+          uv run pip-audit --requirement requirements.txt --strict \
+            --ignore-vuln CVE-2026-137940
 
   npm-audit:
     name: Node deps audit (npm audit)
