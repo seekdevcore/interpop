@@ -98,7 +98,7 @@
 - **Status**: Ativo.
 - **Workflows**:
   1. **`ci.yml`** — backend (pytest + `--cov-fail-under=40`) + frontend (tsc + eslint + prettier + vitest + build). `concurrency` cancela runs anteriores em PR. Caches: `uv` via `astral-sh/setup-uv@v3` + `actions/setup-node@v4` (npm cache).
-  2. **`security.yml`** — gitleaks (full history), pip-audit, npm audit, bandit, semgrep. Todos em `continue-on-error: true` (baseline). Cron domingo 06:00 UTC.
+  2. **`security.yml`** — gitleaks (full history, binário oficial; falha o workflow se achar segredo), pip-audit, npm audit, bandit, semgrep. Os quatro últimos em `continue-on-error: true` (baseline). Cron domingo 06:00 UTC.
   3. **`branch-gate.yml`** — required status check em PRs para `main`: head_ref deve ser `develop`.
 - **Deploy**: workflow `deploy.yml` planejado, **não existe** (HOSTING-DEPLOY-PLAN §A.3). Deploy hoje é manual via SSH no VPS futuro.
 - **Dependabot**: weekly Monday 06:00 BRT em 3 ecossistemas (pip / npm / github-actions), target `develop`. Ignores listados na §STACK §Dependabot.

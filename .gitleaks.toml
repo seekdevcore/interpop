@@ -1,0 +1,14 @@
+# Configuração do gitleaks (job "Secret scan" em .github/workflows/security.yml).
+# Usa as regras padrão. Aqui entram só valores fictícios de teste, um a um:
+# nunca liberar um arquivo ou uma pasta inteira.
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Tokens inventados em backend/apps/audit/tests/test_sentry.py"
+regexTarget = "secret"
+regexes = [
+  '''^eyJhbGciOiJSUzI1NiJ9\.corpo\.assinatura$''',
+  '''^mfa-desafio-123$''',
+]
