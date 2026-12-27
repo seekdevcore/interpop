@@ -68,7 +68,7 @@ CI bloqueia merge se:
   - `npm run test:cov` (vitest c/ thresholds em `vitest.config.ts`: `lines/functions/branches/statements: 30`) ≠ 0 → falha.
   - `npm run build` (`tsc -b && vite build`) ≠ 0 → falha.
 - **`security` workflow** ([`.github/workflows/security.yml`](../../../.github/workflows/security.yml)):
-  - `gitleaks` — **hard-gate hoje** (sem `continue-on-error`). Push com secret bloqueia merge.
+  - `gitleaks` — **hard-gate hoje** (sem `continue-on-error`). Segredo no histórico deixa o PR vermelho. Valor fictício de teste é liberado um a um em [`.gitleaks.toml`](../../../.gitleaks.toml).
   - `pip-audit` / `npm-audit` / `bandit` / `semgrep` — **baseline com `continue-on-error: true`**. Não bloqueiam hoje; viram hard-gate após primeira limpeza (S15/S16 do Improvement-system §11.6).
 - **`branch-gate` workflow** ([`.github/workflows/branch-gate.yml`](../../../.github/workflows/branch-gate.yml)):
   - PR para `main` exige `head_ref == develop`. PR de feature direto pra `main` → bloqueado.
