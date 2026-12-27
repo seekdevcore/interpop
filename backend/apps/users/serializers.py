@@ -6,6 +6,7 @@ from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
 from rest_framework import serializers
 
+from .access import user_can
 from .avatar import process_avatar
 from .models import PasswordResetToken, User
 from .permission_catalog import PERMISSIONS
@@ -48,15 +49,23 @@ class UserPublicSerializer(serializers.ModelSerializer):
 # ── O próprio usuário (/me, login, cadastro) ─────────────────────────────────
 
 class UserMeSerializer(UserPublicSerializer):
-    """Público + o próprio e-mail. Só para respostas ao dono da conta.
+    """Público + o próprio e-mail + o que a pessoa pode. Só para respostas ao
+    dono da conta.
 
     Nunca usar aninhado: UserPublicSerializer aparece como autor em artigos,
-    comentários e moderação, e lá o e-mail não pode sair.
+    comentários e moderação, e lá o e-mail e as permissões não podem sair.
+
+    `permissions` só diz ao site quais botões mostrar. Quem decide é o
+    endpoint, que pergunta de novo a `user_can` (ADR-054).
     """
+    permissions = serializers.SerializerMethodField()
 
     class Meta(UserPublicSerializer.Meta):
-        fields = UserPublicSerializer.Meta.fields + ['email']
+        fields = UserPublicSerializer.Meta.fields + ['email', 'permissions']
         read_only_fields = ['email']
+
+    def get_permissions(self, user) -> list[str]:
+        return [code for code in PERMISSIONS if user_can(user, code)]
 
 
 # ── Usuários no Painel ───────────────────────────────────────────────────────

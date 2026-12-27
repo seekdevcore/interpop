@@ -489,76 +489,6 @@
   overflow: hidden;
 }
 
-/* ─── Papéis e permissões (só leitura) ─── */
-.admin__roles {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: var(--text-sm);
-}
-
-.admin__roles th,
-.admin__roles td {
-  padding: var(--sp-3) var(--sp-5);
-  text-align: left;
-}
-
-.admin__roles tr {
-  border-bottom: 1px solid var(--clr-border);
-}
-
-.admin__roles tbody:last-child tr:last-child {
-  border-bottom: none;
-}
-
-.admin__roles thead th {
-  font-size: var(--text-xs);
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--clr-subtle);
-}
-
-.admin__roles tbody th {
-  font-weight: 500;
-  color: var(--clr-text);
-}
-
-.admin__roles td,
-.admin__roles thead th + th {
-  width: 88px;
-  padding-inline: var(--sp-2);
-  text-align: center;
-}
-
-.admin__roles-group {
-  background: var(--clr-bg);
-}
-
-.admin__roles .admin__roles-group th {
-  font-weight: 700;
-}
-
-.admin__roles-group span {
-  display: block;
-  font-size: var(--text-xs);
-  font-weight: 400;
-  color: var(--clr-muted);
-}
-
-.admin__roles-mark {
-  display: inline-grid;
-  place-items: center;
-  width: 26px;
-  height: 26px;
-  border-radius: var(--radius-full);
-  color: var(--clr-subtle);
-}
-
-.admin__roles-mark--yes {
-  background: var(--clr-success-soft);
-  color: #047857;
-}
-
 .admin__table {
   width: 100%;
   border-collapse: collapse;
@@ -1688,6 +1618,12 @@
   font-size: var(--text-sm);
 }
 
+.admin__empty-title {
+  margin-bottom: var(--sp-1);
+  font-weight: 600;
+  color: var(--clr-text);
+}
+
 /* ─── Ban modal ─── */
 .admin__ban-modal-body {
   display: flex;
@@ -2162,16 +2098,6 @@
   }
   .admin__subtab svg {
     display: none;
-  }
-  .admin__roles th,
-  .admin__roles td {
-    padding: var(--sp-2) var(--sp-3);
-  }
-  .admin__roles td,
-  .admin__roles thead th + th {
-    width: auto;
-    padding-inline: var(--sp-1);
-    letter-spacing: 0;
   }
   .admin-posts__status-segmented {
     width: 100%;

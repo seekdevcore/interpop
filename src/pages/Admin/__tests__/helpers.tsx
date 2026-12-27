@@ -9,7 +9,9 @@ import {
   useNavigate,
 } from 'react-router-dom';
 import type { ApiUser } from '@/services/authService';
+import type { PermissionCode } from '@/services/permissionService';
 import { useAuth } from '@/contexts/AuthContext';
+import { fakeAuth, initialPermissions } from '@/test/auth';
 import { Admin } from '../index';
 
 export type Role = ApiUser['role'];
@@ -85,20 +87,33 @@ export const summary = (data: {
   banned?: number;
 }) => Promise.resolve({ data }) as never;
 
-export function mockAuth(role: Role) {
-  const isDev = role === 'dev';
-  const isAdmin = isDev || role === 'admin';
-  vi.mocked(useAuth).mockReturnValue({
-    currentUser: makeUser('1', role, 'Ana Souza'),
-    isDev,
-    isAdmin,
-    canPublish: isAdmin || role === 'editor',
-    isLoading: false,
-    login: vi.fn(),
-    logout: vi.fn().mockResolvedValue(undefined),
-    refreshUser: vi.fn(),
-  } as unknown as ReturnType<typeof useAuth>);
+/** Entra como Ana Souza. Sem lista, valem as permissões iniciais do cargo. */
+export function mockAuth(role: Role, permissions?: PermissionCode[]) {
+  const auth = fakeAuth({
+    user: makeUser('1', role, 'Ana Souza'),
+    permissions,
+  });
+  vi.mocked(useAuth).mockReturnValue(auth);
+  return auth;
 }
+
+/** As permissões iniciais do cargo, com algumas a mais ou a menos. */
+export const permissionsOf = (
+  role: Role,
+  {
+    plus = [],
+    minus = [],
+  }: { plus?: PermissionCode[]; minus?: PermissionCode[] },
+) =>
+  [...initialPermissions(role), ...plus].filter(
+    (code) => !minus.includes(code),
+  );
+
+/** Recusa da API com o motivo, como o DRF manda. */
+export const refusal = (detail: string, status = 403) =>
+  Object.assign(new Error(String(status)), {
+    response: { status, data: { detail } },
+  });
 
 /** Mostra o endereço atual e faz as vezes do botão Voltar do navegador. */
 function BrowserBar() {

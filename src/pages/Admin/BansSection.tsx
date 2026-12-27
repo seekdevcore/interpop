@@ -1,7 +1,11 @@
-/** Aba Banimentos (admin e dev): contas banidas e pedidos a decidir. */
+/**
+ * Aba Banimentos: contas banidas (`bans.apply`) e pedidos a decidir
+ * (`bans.review`). Quem tem só uma das duas vê só a parte dela, sem abas.
+ */
 import { useRef, type RefObject } from 'react';
 import { Avatar } from '@/components/ui/Avatar';
 import { Button } from '@/components/ui/Button';
+import { useAuth } from '@/contexts/AuthContext';
 import moderationService, {
   type ApiBan,
   type ApiBanRequest,
@@ -32,45 +36,67 @@ export function BansSection({
   onDecide,
   submitting,
 }: BansSectionProps) {
+  const { can } = useAuth();
   const query = useListQuery();
   const headingRef = useRef<HTMLHeadingElement>(null);
   const view = query.showRequests ? 'solicitacoes' : 'ativos';
   const shared = { query, version, headingRef };
 
+  const banned = <BannedList {...shared} onUnban={onUnban} />;
+  const requests = (
+    <RequestList {...shared} onDecide={onDecide} submitting={submitting} />
+  );
+  const both = can('bans.apply') && can('bans.review');
+
   return (
     <>
-      <ListSearch value={query.search} onSearch={query.setSearch} byEmail />
+      <ListSearch
+        value={query.search}
+        onSearch={query.setSearch}
+        byEmail={can('users.view_email')}
+      />
 
       <section className="admin__section" aria-labelledby="bans-heading">
         <h2 id="bans-heading" ref={headingRef} tabIndex={-1}>
           Banimentos
         </h2>
 
-        <TabList
-          id="bans"
-          label="Visão de banimentos"
-          selected={view}
-          onSelect={(key) => query.setShowRequests(key === 'solicitacoes')}
-          items={[
-            { key: 'ativos', label: 'Usuários banidos', count: bannedCount },
-            {
-              key: 'solicitacoes',
-              label: 'Solicitações de banimento',
-              count: pendingCount,
-            },
-          ]}
-        />
-
-        <TabPanel id="bans" tab="ativos" active={view === 'ativos'}>
-          <BannedList {...shared} onUnban={onUnban} />
-        </TabPanel>
-        <TabPanel id="bans" tab="solicitacoes" active={view === 'solicitacoes'}>
-          <RequestList
-            {...shared}
-            onDecide={onDecide}
-            submitting={submitting}
-          />
-        </TabPanel>
+        {both ? (
+          <>
+            <TabList
+              id="bans"
+              label="Visão de banimentos"
+              selected={view}
+              onSelect={(key) => query.setShowRequests(key === 'solicitacoes')}
+              items={[
+                {
+                  key: 'ativos',
+                  label: 'Usuários banidos',
+                  count: bannedCount,
+                },
+                {
+                  key: 'solicitacoes',
+                  label: 'Solicitações de banimento',
+                  count: pendingCount,
+                },
+              ]}
+            />
+            <TabPanel id="bans" tab="ativos" active={view === 'ativos'}>
+              {banned}
+            </TabPanel>
+            <TabPanel
+              id="bans"
+              tab="solicitacoes"
+              active={view === 'solicitacoes'}
+            >
+              {requests}
+            </TabPanel>
+          </>
+        ) : can('bans.apply') ? (
+          banned
+        ) : (
+          requests
+        )}
       </section>
     </>
   );
@@ -181,6 +207,7 @@ function RequestList({
   onDecide,
   submitting,
 }: ListProps & Pick<BansSectionProps, 'onDecide' | 'submitting'>) {
+  const { currentUser, can } = useAuth();
   const list = usePagedList(
     moderationService.listBanRequests,
     { status: 'pending', ...searchParam(query.search) },
@@ -244,14 +271,18 @@ function RequestList({
                   </p>
                 </div>
                 <div style={{ display: 'flex', gap: 'var(--sp-2)' }}>
-                  <Button
-                    variant="primary"
-                    size="sm"
-                    onClick={() => onDecide(r, 'approve')}
-                    disabled={submitting}
-                  >
-                    Aprovar
-                  </Button>
+                  {/* Quem não bane não aprova o pedido que fez (ADR-054). */}
+                  {(can('bans.apply') ||
+                    r.requested_by?.id !== currentUser?.id) && (
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      onClick={() => onDecide(r, 'approve')}
+                      disabled={submitting}
+                    >
+                      Aprovar
+                    </Button>
+                  )}
                   <Button
                     variant="ghost"
                     size="sm"

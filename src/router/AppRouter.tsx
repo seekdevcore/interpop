@@ -99,7 +99,7 @@ export function AppRouter() {
           <Route
             path="/admin/*"
             element={
-              <AdminRoute>
+              <AdminRoute anyOf={['panel.access']}>
                 <Suspense fallback={<RouteLoader />}>
                   <Admin />
                 </Suspense>
@@ -109,7 +109,7 @@ export function AppRouter() {
           <Route
             path="/criar-publicacao"
             element={
-              <AdminRoute>
+              <AdminRoute anyOf={['articles.create']}>
                 <Suspense fallback={<RouteLoader />}>
                   <CreatePost />
                 </Suspense>
@@ -119,7 +119,9 @@ export function AppRouter() {
           <Route
             path="/editar-publicacao/:slug"
             element={
-              <AdminRoute>
+              <AdminRoute
+                anyOf={['articles.manage_own', 'articles.edit_others']}
+              >
                 <Suspense fallback={<RouteLoader />}>
                   <EditPost />
                 </Suspense>

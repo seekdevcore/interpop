@@ -1,7 +1,7 @@
 /**
- * Ações administrativas do artigo (Editar / Excluir) — visíveis apenas
- * para o autor da publicação ou para um admin. Editor pode mexer só nos
- * próprios; admin tem poder total.
+ * Ações administrativas do artigo (Editar / Excluir). Cada botão depende da
+ * própria permissão: editar e excluir a matéria de outra pessoa são
+ * permissões diferentes (`articleAccess`).
  *
  * Padrão de UX: inline-confirm (sem modal). Clicar "Excluir" troca o
  * botão por um trio "Sim, excluir / Cancelar" — menos cerimônia que
@@ -16,9 +16,15 @@ import articleService from '@/services/articleService';
 
 interface ArticleAdminActionsProps {
   slug: string;
+  canEdit: boolean;
+  canDelete: boolean;
 }
 
-export function ArticleAdminActions({ slug }: ArticleAdminActionsProps) {
+export function ArticleAdminActions({
+  slug,
+  canEdit,
+  canDelete,
+}: ArticleAdminActionsProps) {
   const navigate = useNavigate();
   const [confirming, setConfirming] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -41,19 +47,23 @@ export function ArticleAdminActions({ slug }: ArticleAdminActionsProps) {
     }
   }, [slug, deleting, navigate]);
 
+  if (!canEdit && !canDelete) return null;
+
   return (
     <div
       className="article-admin-actions"
       role="group"
       aria-label="Ações da publicação"
     >
-      <Link
-        to={`/editar-publicacao/${slug}`}
-        className="article-admin-actions__btn"
-      >
-        Editar
-      </Link>
-      {!confirming ? (
+      {canEdit && (
+        <Link
+          to={`/editar-publicacao/${slug}`}
+          className="article-admin-actions__btn"
+        >
+          Editar
+        </Link>
+      )}
+      {!canDelete ? null : !confirming ? (
         <button
           type="button"
           className="article-admin-actions__btn article-admin-actions__btn--danger"

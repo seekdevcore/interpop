@@ -1,19 +1,20 @@
 /** Cartões de Usuários, com as contagens do banco inteiro. */
 import { Ban, Shield, UserCheck, Users } from 'lucide-react';
+import { useAuth } from '@/contexts/AuthContext';
 import type { UserSummary } from '@/services/moderationService';
 
 interface UserStatsProps {
   summary: UserSummary | null;
   failed: boolean;
-  isAdmin: boolean;
 }
 
-export function UserStats({ summary, failed, isAdmin }: UserStatsProps) {
+export function UserStats({ summary, failed }: UserStatsProps) {
+  const seesBanned = useAuth().can('bans.apply');
   const cards = [
     { key: 'total', label: 'Total de usuários', Icon: Users },
     { key: 'active', label: 'Usuários ativos', Icon: UserCheck },
-    // A API só manda `banned` para admin e dev.
-    ...(isAdmin
+    // A API só manda `banned` para quem vê a lista de banidos.
+    ...(seesBanned
       ? [{ key: 'banned', label: 'Contas suspensas', Icon: Ban } as const]
       : []),
     // Dev e Admin contam juntos; o selo na coluna Cargo diferencia.
@@ -28,7 +29,7 @@ export function UserStats({ summary, failed, isAdmin }: UserStatsProps) {
         </p>
       )}
       <div
-        className={`admin__stats ${isAdmin ? '' : 'admin__stats--three'}`.trim()}
+        className={`admin__stats ${seesBanned ? '' : 'admin__stats--three'}`.trim()}
       >
         {cards.map(({ key, label, Icon }) => (
           <div

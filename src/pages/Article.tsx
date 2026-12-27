@@ -6,6 +6,7 @@ import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
 import { ArticleShareBar } from '../components/article/ArticleShareBar';
 import { ArticleAdminActions } from '../components/article/ArticleAdminActions';
+import { articleAccess } from '../utils/contentAccess';
 import { formatDateLong } from '../utils/formatDate';
 import { ArticleComments } from '../components/article/ArticleComments';
 import { ReadingProgress } from '../components/article/ReadingProgress';
@@ -61,7 +62,7 @@ function readingTime(body: string): number {
 export function Article() {
   const { slug } = useParams<{ slug: string }>();
   const navigate = useNavigate();
-  const { currentUser, isAdmin, isLoading } = useAuth();
+  const { currentUser, can, isLoading } = useAuth();
 
   const [article, setArticle] = useState<ApiArticle | null>(null);
   const [loadError, setLoadError] = useState<string>('');
@@ -186,8 +187,7 @@ export function Article() {
     );
   }
 
-  const canEditArticle =
-    !!currentUser && (isAdmin || currentUser.id === article.author.id);
+  const { canEdit, canDelete } = articleAccess(can, currentUser, article);
 
   return (
     <PageLayout>
@@ -246,7 +246,11 @@ export function Article() {
 
             <ArticleShareBar title={article.title} />
 
-            {canEditArticle && <ArticleAdminActions slug={article.slug} />}
+            <ArticleAdminActions
+              slug={article.slug}
+              canEdit={canEdit}
+              canDelete={canDelete}
+            />
           </header>
         </div>
 
@@ -310,7 +314,11 @@ export function Article() {
 
           <hr className="article-divider" />
 
-          <ArticleComments slug={article.slug} currentUser={currentUser} />
+          <ArticleComments
+            slug={article.slug}
+            currentUser={currentUser}
+            canComment={can('comments.create')}
+          />
         </div>
       </article>
     </PageLayout>

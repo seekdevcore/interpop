@@ -8,7 +8,7 @@
  *   - Esc ou click fora fecha.
  *   - Foco volta para o trigger ao fechar (a11y).
  *
- * 3 itens: Meu Perfil · (se canPublish) Painel Admin · Sair.
+ * 3 itens: Meu Perfil · (com `panel.access`) Painel Admin · Sair.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -23,7 +23,7 @@ interface NavbarUserMenuProps {
 
 export function NavbarUserMenu({ onAfterAction }: NavbarUserMenuProps = {}) {
   const navigate = useNavigate();
-  const { currentUser, canPublish, logout } = useAuth();
+  const { currentUser, can, logout } = useAuth();
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -136,7 +136,7 @@ export function NavbarUserMenu({ onAfterAction }: NavbarUserMenuProps = {}) {
           Meu perfil
         </Link>
 
-        {canPublish && (
+        {can('panel.access') && (
           <Link
             to="/admin"
             className="navbar-menu__item"

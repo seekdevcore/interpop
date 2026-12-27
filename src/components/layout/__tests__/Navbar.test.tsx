@@ -9,14 +9,12 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
+import type { PermissionCode } from '@/services/permissionService';
+import { fakeAuth } from '@/test/auth';
 import { Navbar } from '../Navbar';
 
 vi.mock('@/contexts/AuthContext', () => ({ useAuth: vi.fn() }));
-vi.mocked(useAuth).mockReturnValue({
-  currentUser: null,
-  canPublish: false,
-  logout: vi.fn(),
-} as unknown as ReturnType<typeof useAuth>);
+vi.mocked(useAuth).mockReturnValue(fakeAuth({ user: null }));
 
 function expectMotion(scope: HTMLElement) {
   const entrar = within(scope).getByRole('button', { name: 'Entrar' });
@@ -50,5 +48,27 @@ describe('Navbar — movimento dos botões de acesso', () => {
     );
     await user.click(screen.getByRole('button', { name: 'Abrir menu' }));
     expectMotion(screen.getByRole('dialog', { name: 'Menu mobile' }));
+  });
+});
+
+describe('Navbar — link do Painel', () => {
+  const open = (permissions: PermissionCode[]) => {
+    vi.mocked(useAuth).mockReturnValue(
+      fakeAuth({ user: { role: 'editor', full_name: 'Ana' }, permissions }),
+    );
+    render(
+      <MemoryRouter>
+        <Navbar />
+      </MemoryRouter>,
+    );
+    return screen.queryByRole('link', { name: 'Painel Admin' });
+  };
+
+  it('aparece com "Entrar no Painel"', () => {
+    expect(open(['panel.access'])).toBeInTheDocument();
+  });
+
+  it('não aparece sem ela, seja qual for o cargo', () => {
+    expect(open(['articles.create'])).toBeNull();
   });
 });

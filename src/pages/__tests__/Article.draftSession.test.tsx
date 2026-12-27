@@ -28,7 +28,7 @@ vi.mock('@/components/layout/PageLayout', () => ({
   ),
 }));
 vi.mock('@/contexts/AuthContext', () => ({
-  useAuth: () => ({ ...session.value, isAdmin: false }),
+  useAuth: () => ({ ...session.value, can: () => false }),
 }));
 vi.mock('@/components/article/ArticleComments', () => ({
   ArticleComments: () => null,

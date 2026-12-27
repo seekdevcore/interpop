@@ -3,7 +3,7 @@
  * novos posts, gerencia respostas aninhadas e likes opcionais.
  *
  * Mantém TODO o estado local (lista, contagem, form, erro). Article.tsx
- * só passa `slug` e `currentUser` — a integração com a API e a
+ * só passa `slug`, `currentUser` e `canComment` — a integração com a API e a
  * recursão de respostas/curtidas ficam encapsuladas aqui.
  *
  * Extraído de Article.tsx (Batch E) — esse bloco respondia por ~30%
@@ -21,9 +21,15 @@ import { extractApiError } from '@/utils/extractApiError';
 interface ArticleCommentsProps {
   slug: string;
   currentUser: ApiUser | null;
+  /** "Comentar e curtir" (`comments.create`). */
+  canComment: boolean;
 }
 
-export function ArticleComments({ slug, currentUser }: ArticleCommentsProps) {
+export function ArticleComments({
+  slug,
+  currentUser,
+  canComment,
+}: ArticleCommentsProps) {
   const [comments, setComments] = useState<ApiComment[]>([]);
   const [totalComments, setTotalComments] = useState(0);
   const [commentText, setCommentText] = useState('');
@@ -142,7 +148,7 @@ export function ArticleComments({ slug, currentUser }: ArticleCommentsProps) {
         Comentários <span>({totalComments})</span>
       </h2>
 
-      {currentUser ? (
+      {canComment ? (
         <div className="article-comment-form">
           <textarea
             value={commentText}
@@ -178,6 +184,12 @@ export function ArticleComments({ slug, currentUser }: ArticleCommentsProps) {
             </Button>
           </div>
         </div>
+      ) : currentUser ? (
+        <p className="article-comments__login-prompt">
+          {currentUser.is_banned
+            ? 'Sua conta está suspensa e não pode comentar nem curtir.'
+            : 'Seu cargo não pode comentar nem curtir agora.'}
+        </p>
       ) : (
         <p className="article-comments__login-prompt">
           <Link to="/login" className="auth-link auth-link--strong">

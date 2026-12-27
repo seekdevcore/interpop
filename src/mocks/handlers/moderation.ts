@@ -1,7 +1,8 @@
 /**
  * Demo: `/api/v1/moderation/*` (backend/apps/moderation/{views,serializers,
- * services}.py). Hierarquia igual à do backend: dev é imune; admin só é
- * banido/desbanido por dev; editor só solicita.
+ * services}.py). Cada rota pede a sua permissão. A hierarquia vai pelo cargo,
+ * como no backend: dev é imune; admin só é banido/desbanido por dev; ninguém
+ * bane a si mesmo.
  */
 import { demoDb } from '@/mocks/demo/db';
 import type { DemoBan, DemoUser } from '@/mocks/demo/fixtures';
@@ -10,8 +11,6 @@ import {
   charField,
   detail,
   errorBag,
-  isAdmin,
-  isStaff,
   json,
   matchesSearch,
   MSG,
@@ -41,10 +40,7 @@ function userPkField(
 ) {
   const raw = body[name];
   if (raw === undefined || raw === null || raw === '') {
-    bag.add(
-      name,
-      raw === undefined ? MSG.required : 'Este campo não pode ser nulo.',
-    );
+    bag.add(name, raw === undefined ? MSG.required : MSG.null);
     return undefined;
   }
   const id = String(raw);
@@ -57,6 +53,23 @@ function userPkField(
   }
   return user;
 }
+
+/** `is_within_reach_of`: a hierarquia, sem olhar a permissão. */
+const withinReach = (target: DemoUser, actor: DemoUser) =>
+  target.id !== actor.id &&
+  target.role !== 'dev' &&
+  (target.role !== 'admin' || actor.role === 'dev');
+
+/** `_person_search`: quem não vê e-mail não busca por ele (U11). */
+const matchesPerson = (request: Request, viewer: DemoUser, id: string) => {
+  const u = demoDb.findUser(id);
+  return matchesSearch(request, [
+    ...(demoDb.can(viewer, 'users.view_email') ? [u?.email] : []),
+    u?.username,
+    u?.first_name,
+    u?.last_name,
+  ]);
+};
 
 /** services.ban_user: reativa a linha de ban do usuário ou cria uma. */
 function banUser(
@@ -107,19 +120,11 @@ const REQUEST_STATUS_LABEL = {
 
 export const moderationHandlers = [
   route('get', '/moderation/bans/', ({ request }) => {
-    const auth = authenticate({ allow: isAdmin });
+    const auth = authenticate({ needs: 'bans.apply' });
     if (auth.error) return auth.error;
     const items = demoDb.state.bans
       .filter((b) => b.is_active)
-      .filter((b) => {
-        const u = demoDb.findUser(b.user_id);
-        return matchesSearch(request, [
-          u?.email,
-          u?.username,
-          u?.first_name,
-          u?.last_name,
-        ]);
-      })
+      .filter((b) => matchesPerson(request, auth.user, b.user_id))
       .sort(byCreatedDesc);
     const page = paginate(request, items);
     if (page.error) return page.error;
@@ -130,7 +135,7 @@ export const moderationHandlers = [
   }),
 
   route('post', '/moderation/bans/', async ({ request }) => {
-    const auth = authenticate({ allow: isAdmin });
+    const auth = authenticate({ needs: 'bans.apply' });
     if (auth.error) return auth.error;
     const actor = auth.user;
     const body = await readBody(request);
@@ -138,6 +143,11 @@ export const moderationHandlers = [
     const roles: DemoUser['role'][] =
       actor.role === 'dev' ? ['user', 'editor', 'admin'] : ['user', 'editor'];
     const target = userPkField(bag, body, 'user_id', roles);
+    if (target && !withinReach(target, actor))
+      bag.add(
+        'user_id',
+        'Você não pode banir este usuário: dev é imune a todos e admin só pode ser banido por um dev.',
+      );
     const reason = charField(bag, body, 'reason');
     const trigger = charField(bag, body, 'trigger_message', {
       required: false,
@@ -155,14 +165,14 @@ export const moderationHandlers = [
   }),
 
   route<{ id: string }>('delete', '/moderation/bans/:id/', ({ params }) => {
-    const auth = authenticate({ allow: isAdmin });
+    const auth = authenticate({ needs: 'bans.apply' });
     if (auth.error) return auth.error;
     const ban = demoDb.state.bans.find(
       (b) => b.id === params.id && b.is_active,
     );
     if (!ban) return detail(MSG.notFound('Ban'), 404);
     const target = demoDb.findUser(ban.user_id);
-    if (target && isAdmin(target) && auth.user.role !== 'dev')
+    if (target && !withinReach(target, auth.user))
       return detail('Hierarquia: apenas um dev pode desbanir um admin.', 403);
     ban.is_active = false;
     ban.unbanned_by_id = auth.user.id;
@@ -174,20 +184,16 @@ export const moderationHandlers = [
   route('get', '/moderation/ban-requests/', ({ request }) => {
     const auth = authenticate();
     if (auth.error) return auth.error;
+    const reviews = demoDb.can(auth.user, 'bans.review');
     const status = new URL(request.url).searchParams.get('status');
     const items = demoDb.state.banRequests
-      .filter((r) => isAdmin(auth.user) || r.requested_by_id === auth.user.id)
+      .filter((r) =>
+        reviews
+          ? r.target_id !== auth.user.id
+          : r.requested_by_id === auth.user.id,
+      )
       .filter((r) => !status || r.status === status)
-      .filter((r) => {
-        const u = demoDb.findUser(r.target_id);
-        return matchesSearch(request, [
-          // editor não busca por e-mail (U11)
-          ...(isAdmin(auth.user) ? [u?.email] : []),
-          u?.username,
-          u?.first_name,
-          u?.last_name,
-        ]);
-      })
+      .filter((r) => matchesPerson(request, auth.user, r.target_id))
       .sort(byCreatedDesc);
     const page = paginate(request, items);
     if (page.error) return page.error;
@@ -198,7 +204,7 @@ export const moderationHandlers = [
   }),
 
   route('post', '/moderation/ban-requests/', async ({ request }) => {
-    const auth = authenticate({ allow: isStaff });
+    const auth = authenticate({ needs: 'bans.request' });
     if (auth.error) return auth.error;
     const body = await readBody(request);
     const bag = errorBag();
@@ -236,7 +242,7 @@ export const moderationHandlers = [
     'post',
     '/moderation/ban-requests/:id/decide/',
     async ({ params, request }) => {
-      const auth = authenticate({ allow: isAdmin });
+      const auth = authenticate({ needs: 'bans.review' });
       if (auth.error) return auth.error;
       const req = demoDb.state.banRequests.find((r) => r.id === params.id);
       if (!req) return detail('Solicitação não encontrada.', 404);
@@ -249,8 +255,26 @@ export const moderationHandlers = [
       const action = str(body.action);
       if (action !== 'approve' && action !== 'reject')
         return detail("action deve ser 'approve' ou 'reject'.", 400);
+      if (req.target_id === auth.user.id)
+        return detail(
+          'Você não pode decidir um pedido de banimento contra você.',
+          403,
+        );
       if (action === 'approve') {
+        if (
+          req.requested_by_id === auth.user.id &&
+          !demoDb.can(auth.user, 'bans.apply')
+        )
+          return detail(
+            'Você não pode aprovar o próprio pedido sem a permissão de banir. Outra pessoa precisa aprovar.',
+            403,
+          );
         const target = demoDb.findUser(req.target_id);
+        if (target && !withinReach(target, auth.user))
+          return detail(
+            'Hierarquia de banimento: dev é imune; admin só pode ser banido por um dev.',
+            403,
+          );
         if (target)
           banUser(target, auth.user, req.reason, req.trigger_message, null);
       }

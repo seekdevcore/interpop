@@ -16,6 +16,7 @@ import {
 } from 'msw';
 import { demoDb } from './db';
 import type { DemoUser } from './fixtures';
+import type { PermissionCode } from '@/services/permissionService';
 
 export const MSG = {
   notAuthenticated: 'As credenciais de autenticação não foram fornecidas.',
@@ -29,6 +30,9 @@ export const MSG = {
   invalidEmail: 'Insira um endereço de email válido.',
   invalidUuid: 'Deve ser um UUID válido.',
   invalidPage: 'Página inválida.',
+  null: 'Este campo pode não ser nulo.',
+  invalidBoolean: 'Deve ser um valor booleano válido.',
+  invalidChoice: (value: string) => `"${value}" não é uma escolha válida.`,
   invalidPk: (id: string) => `Pk inválido "${id}" - objeto não existe.`,
   notFound: (model: string) => `No ${model} matches the given query.`,
   maxLength: (n: number) =>
@@ -65,32 +69,26 @@ export const fieldErrors = (errors: Record<string, string[]>) =>
   json(errors, 400);
 export const noContent = () => new HttpResponse(null, { status: 204 });
 
-export const isAdmin = (u: DemoUser) => u.role === 'admin' || u.role === 'dev';
-export const isStaff = (u: DemoUser) => isAdmin(u) || u.role === 'editor';
-
 type Auth = { user: DemoUser; error?: undefined } | { error: Response };
 
-/** Quem vê os rascunhos: a equipe, menos a conta suspensa (ADR-054). */
-export const seesDrafts = (u: DemoUser | null | undefined) =>
-  !!u && !u.is_banned && isStaff(u);
-
 /**
- * Espelha `IsAuthenticated + IsNotBanned` (default do projeto) e, opcional,
- * um teto de papel. `allowBanned` = o que a conta suspensa ainda faz na
- * própria conta (me, logout, troca de senha).
+ * Espelha `IsAuthenticated + IsNotBanned` (default do projeto) e, com
+ * `needs`, `Can(código)`: basta uma das permissões da lista. `allowBanned` =
+ * o que a conta suspensa ainda faz na própria conta (me, logout, troca de
+ * senha).
  */
 export function authenticate(
   opts: {
     allowBanned?: boolean;
-    allow?: (u: DemoUser) => boolean;
+    needs?: PermissionCode | PermissionCode[];
   } = {},
 ): Auth {
   const user = demoDb.currentUser();
   if (!user) return { error: detail(MSG.notAuthenticated, 401) };
-  // ordem das views: a suspensão vem antes do papel, para dizer o motivo
+  // ordem das views: a suspensão vem antes da permissão, para dizer o motivo
   if (user.is_banned && !opts.allowBanned)
     return { error: detail(MSG.banned, 403) };
-  if (opts.allow && !opts.allow(user))
+  if (opts.needs && ![opts.needs].flat().some((code) => demoDb.can(user, code)))
     return { error: detail(MSG.forbidden, 403) };
   return { user };
 }

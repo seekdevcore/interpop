@@ -1,4 +1,5 @@
 import api from './api';
+import type { PermissionCode } from './permissionService';
 
 export interface ApiUser {
   id: string;
@@ -21,6 +22,10 @@ export interface ApiUser {
    *  (`UserMeSerializer`). Ausente = o backend ainda não tem 2FA, e o /perfil
    *  mostra a linha "Em breve", sem ação. */
   mfa?: MfaStatus;
+  /** O que a pessoa pode, calculado pelo servidor. Só vem nas respostas ao
+   *  dono da conta; vazia para conta suspensa. Pergunte por `can(código)` do
+   *  `AuthContext`, não por esta lista nem pelo cargo. */
+  permissions?: PermissionCode[];
 }
 
 /** ADR-049, "Contrato da API (fixado pelo front)". */

@@ -1,10 +1,11 @@
-/** Aba Pessoas: usuários ativos, com banir (admin) ou solicitar (editor). */
+/** Aba Pessoas: usuários ativos, com banir ou solicitar, conforme a permissão. */
 import { useRef } from 'react';
 import { Clock } from 'lucide-react';
 import { Avatar } from '@/components/ui/Avatar';
 import { Button } from '@/components/ui/Button';
 import { RoleLabel } from '@/components/ui/RoleLabel';
 import { ROLE_META, type Role } from '@/components/ui/roleMeta';
+import { useAuth } from '@/contexts/AuthContext';
 import type { ApiUser } from '@/services/authService';
 import moderationService from '@/services/moderationService';
 import { ListSearch } from './ListSearch';
@@ -15,19 +16,15 @@ import { usePhoneLayout } from './usePhoneLayout';
 import { userHandle } from './userHandle';
 
 interface PeopleSectionProps {
-  isAdmin: boolean;
-  currentUserId?: string;
   /** Muda depois de uma ação, para a lista carregar de novo. */
   version: number;
   onBan: (user: ApiUser) => void;
 }
 
-export function PeopleSection({
-  isAdmin,
-  currentUserId,
-  version,
-  onBan,
-}: PeopleSectionProps) {
+export function PeopleSection({ version, onBan }: PeopleSectionProps) {
+  const { currentUser, can } = useAuth();
+  const canBan = can('bans.apply');
+  const canAct = canBan || can('bans.request');
   const query = useListQuery();
   const phone = usePhoneLayout();
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -43,11 +40,12 @@ export function PeopleSection({
   );
 
   function banAction(user: ApiUser) {
+    if (!canAct) return null;
     // Dev e Admin são imunes a ban (defense-in-depth no backend), e ninguém
     // pede o próprio banimento.
     if (user.role === 'admin' || user.role === 'dev') return null;
-    if (user.id === currentUserId) return null;
-    if (!isAdmin && user.ban_requested)
+    if (user.id === currentUser?.id) return null;
+    if (!canBan && user.ban_requested)
       return (
         <span className="admin__ban-requested">
           <Clock size={14} aria-hidden="true" />
@@ -61,7 +59,7 @@ export function PeopleSection({
         className="admin__ban-btn"
         onClick={() => onBan(user)}
       >
-        {isAdmin ? 'Banir' : 'Solicitar banimento'}
+        {canBan ? 'Banir' : 'Solicitar banimento'}
       </Button>
     );
   }
@@ -108,7 +106,7 @@ export function PeopleSection({
             <th>Cargo</th>
             <th>Membro desde</th>
             <th>Publicações</th>
-            <th>Ações</th>
+            {canAct && <th>Ações</th>}
           </tr>
         </thead>
         <tbody>
@@ -128,7 +126,7 @@ export function PeopleSection({
                 {new Date(user.date_joined).toLocaleDateString('pt-BR')}
               </td>
               <td className="admin__cell-muted">—</td>
-              <td>{banAction(user)}</td>
+              {canAct && <td>{banAction(user)}</td>}
             </tr>
           ))}
         </tbody>
@@ -142,7 +140,7 @@ export function PeopleSection({
         <ListSearch
           value={query.search}
           onSearch={query.setSearch}
-          byEmail={isAdmin}
+          byEmail={can('users.view_email')}
         />
         <div className="admin__filter">
           <label htmlFor="users-role">Cargo</label>

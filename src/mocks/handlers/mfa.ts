@@ -199,7 +199,7 @@ export const mfaHandlers = [
     if (!acceptCode(who.user, normalize(body.code))) return badCode(who.token);
     pending.delete(who.token!);
     openSession(who.user);
-    return json(meUser(who.user));
+    return json(meUser(demoDb, who.user));
   }),
 
   route('post', '/auth/2fa/setup/', async ({ request }) => {
@@ -240,7 +240,7 @@ export const mfaHandlers = [
     if (!token) return json({ recovery_codes });
     pending.delete(token);
     openSession(user);
-    return json({ recovery_codes, user: meUser(user) });
+    return json({ recovery_codes, user: meUser(demoDb, user) });
   }),
 
   route('post', '/auth/2fa/recovery/regenerate/', async ({ request }) => {

@@ -17,7 +17,7 @@ import './Navbar.css';
  */
 export function Navbar() {
   const navigate = useNavigate();
-  const { currentUser, canPublish, logout } = useAuth();
+  const { currentUser, can, logout } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
 
   async function handleLogout() {
@@ -60,7 +60,7 @@ export function Navbar() {
           <NavLink to="/sobre" className={linkClass}>
             Sobre
           </NavLink>
-          {canPublish && (
+          {can('panel.access') && (
             <NavLink
               to="/admin"
               className={({ isActive }) =>
@@ -142,7 +142,7 @@ export function Navbar() {
           >
             Sobre
           </NavLink>
-          {canPublish && (
+          {can('panel.access') && (
             <NavLink
               to="/admin"
               onClick={() => setMenuOpen(false)}

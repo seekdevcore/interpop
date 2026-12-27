@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { useLocation } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
+import type { PermissionCode } from '@/services/permissionService';
+import { fakeAuth } from '@/test/auth';
 import { AppRouter } from '../AppRouter';
 
 vi.mock('@/contexts/AuthContext', () => ({ useAuth: vi.fn() }));
@@ -13,6 +15,13 @@ vi.mock('@/pages/Admin', () => ({
   },
 }));
 
+vi.mock('@/pages/CreatePost', () => {
+  function Editor() {
+    return <p>Editor em {useLocation().pathname}</p>;
+  }
+  return { CreatePost: Editor, EditPost: Editor };
+});
+
 const PATHS = [
   '/admin',
   '/admin/usuarios',
@@ -22,11 +31,10 @@ const PATHS = [
   '/admin/metricas',
 ];
 
-function open(path: string, canPublish: boolean) {
-  vi.mocked(useAuth).mockReturnValue({
-    canPublish,
-    isLoading: false,
-  } as unknown as ReturnType<typeof useAuth>);
+function open(path: string, permissions: PermissionCode[]) {
+  vi.mocked(useAuth).mockReturnValue(
+    fakeAuth({ user: { role: 'editor' }, permissions }),
+  );
   window.history.pushState({}, '', path);
   render(<AppRouter />);
 }
@@ -37,13 +45,35 @@ beforeEach(() => {
 
 describe('AppRouter — Painel', () => {
   it.each(PATHS)('%s abre o Painel para a equipe', async (path) => {
-    open(path, true);
+    open(path, ['panel.access']);
     expect(await screen.findByText(`Painel em ${path}`)).toBeInTheDocument();
   });
 
-  it.each(PATHS)('%s manda o leitor para a página inicial', (path) => {
-    open(path, false);
+  it.each(PATHS)('%s manda para o início quem não entra no Painel', (path) => {
+    open(path, ['comments.create', 'articles.create']);
     expect(screen.getByText('Página inicial')).toBeInTheDocument();
     expect(window.location.pathname).toBe('/');
+  });
+});
+
+describe('AppRouter — criar e editar publicação', () => {
+  const CREATE = '/criar-publicacao';
+  const EDIT = '/editar-publicacao/materia';
+
+  it.each<[string, PermissionCode]>([
+    [CREATE, 'articles.create'],
+    [EDIT, 'articles.manage_own'],
+    [EDIT, 'articles.edit_others'],
+  ])('%s abre com %s', async (path, permission) => {
+    open(path, [permission]);
+    expect(await screen.findByText(`Editor em ${path}`)).toBeInTheDocument();
+  });
+
+  it.each<[string, PermissionCode[]]>([
+    [CREATE, ['panel.access', 'articles.manage_own', 'articles.edit_others']],
+    [EDIT, ['panel.access', 'articles.create', 'articles.delete_others']],
+  ])('%s não abre só com %s', (path, permissions) => {
+    open(path, permissions);
+    expect(screen.getByText('Página inicial')).toBeInTheDocument();
   });
 });

@@ -5,16 +5,16 @@ import { ChartNoAxesColumn, FileText, LogOut, Users, X } from 'lucide-react';
 import { ArrowLink } from '@/components/ui/ArrowLink';
 import { Avatar } from '@/components/ui/Avatar';
 import { ROLE_META } from '@/components/ui/roleMeta';
-import type { ApiUser } from '@/services/authService';
+import { useAuth } from '@/contexts/AuthContext';
 import interpopLogo from '@/assets/interpop-logo.svg';
-import { ADMIN_PATHS, type AdminSection } from './sections';
+import { ADMIN_PATHS, canOpen, type AdminSection } from './sections';
+
+const USER_SECTIONS: AdminSection[] = ['pessoas', 'permissoes', 'banimentos'];
 
 interface AdminSidebarProps {
   id: string;
-  section: AdminSection;
-  isAdmin: boolean;
-  currentUser: ApiUser | null;
-  /** Pedidos de banimento à espera de decisão (0 para o editor). */
+  section: AdminSection | null;
+  /** Pedidos de banimento à espera de decisão (0 para quem não decide). */
   pendingCount: number;
   open: boolean;
   onClose: () => void;
@@ -25,40 +25,38 @@ interface AdminSidebarProps {
 export function AdminSidebar({
   id,
   section,
-  isAdmin,
-  currentUser,
   pendingCount,
   open,
   onClose,
   closeButtonRef,
   onLogout,
 }: AdminSidebarProps) {
+  const { currentUser, can } = useAuth();
+  // Usuários abre na primeira aba liberada; sem nenhuma, o link some.
+  const users = USER_SECTIONS.find((key) => canOpen(key, can));
   const links = [
-    {
+    users && {
       label: 'Usuários',
-      to: ADMIN_PATHS.pessoas,
+      to: ADMIN_PATHS[users],
       Icon: Users,
-      active: section !== 'publicacoes' && section !== 'metricas',
+      active: section !== null && USER_SECTIONS.includes(section),
       pending: pendingCount,
     },
-    {
+    canOpen('publicacoes', can) && {
       label: 'Publicações',
       to: ADMIN_PATHS.publicacoes,
       Icon: FileText,
       active: section === 'publicacoes',
+      pending: 0,
     },
-    // Métricas é só de admin e dev (o endpoint exige IsAdminUser).
-    ...(isAdmin
-      ? [
-          {
-            label: 'Métricas',
-            to: ADMIN_PATHS.metricas,
-            Icon: ChartNoAxesColumn,
-            active: section === 'metricas',
-          },
-        ]
-      : []),
-  ];
+    canOpen('metricas', can) && {
+      label: 'Métricas',
+      to: ADMIN_PATHS.metricas,
+      Icon: ChartNoAxesColumn,
+      active: section === 'metricas',
+      pending: 0,
+    },
+  ].filter((link) => !!link);
 
   return (
     <aside
@@ -80,7 +78,7 @@ export function AdminSidebar({
       </div>
 
       <nav className="admin__nav" aria-label="Seções do Painel">
-        {links.map(({ label, to, Icon, active, pending = 0 }) => (
+        {links.map(({ label, to, Icon, active, pending }) => (
           <Link
             key={to}
             to={to}

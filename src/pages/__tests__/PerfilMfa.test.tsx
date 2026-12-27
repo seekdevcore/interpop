@@ -20,6 +20,7 @@ import type { ApiUser, MfaStatus } from '@/services/authService';
 import { authService } from '@/services/authService';
 import { mfaService } from '@/services/mfaService';
 import { useAuth } from '@/contexts/AuthContext';
+import { fakeAuth } from '@/test/auth';
 import { formatDateShort } from '@/utils/formatDate';
 import { Perfil } from '../Perfil';
 
@@ -94,17 +95,7 @@ function makeUser(mfa?: MfaStatus): ApiUser {
 const refreshUser = vi.fn().mockResolvedValue(undefined);
 
 function setup(user: ApiUser) {
-  vi.mocked(useAuth).mockReturnValue({
-    currentUser: user,
-    isLoading: false,
-    isDev: false,
-    isAdmin: false,
-    canPublish: false,
-    login: vi.fn(),
-    logout: vi.fn(),
-    refreshUser,
-    endSession: vi.fn(),
-  } as unknown as ReturnType<typeof useAuth>);
+  vi.mocked(useAuth).mockReturnValue({ ...fakeAuth({ user }), refreshUser });
   const ue = userEvent.setup();
   const utils = render(
     <MemoryRouter initialEntries={['/perfil']}>

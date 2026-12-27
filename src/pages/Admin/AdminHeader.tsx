@@ -9,11 +9,14 @@ const USERS_TEXT = {
   subtitle: 'Acompanhe a comunidade e gerencie os acessos da plataforma.',
 };
 
-/** `crumb` só existe nas abas de Usuários que têm endereço próprio. */
-const TEXTS: Record<
-  AdminSection,
-  { title: string; subtitle: string; crumb?: string }
-> = {
+interface HeaderText {
+  title: string;
+  subtitle: string;
+  /** Só nas abas de Usuários que têm endereço próprio. */
+  crumb?: string;
+}
+
+const TEXTS: Record<AdminSection, HeaderText> = {
   pessoas: USERS_TEXT,
   permissoes: { ...USERS_TEXT, crumb: 'Papéis e permissões' },
   banimentos: { ...USERS_TEXT, crumb: 'Banimentos' },
@@ -27,8 +30,14 @@ const TEXTS: Record<
   },
 };
 
+/** Cargo sem nenhuma seção liberada. */
+const NO_SECTION: HeaderText = {
+  title: 'Painel',
+  subtitle: 'Área da equipe editorial do Interpop.',
+};
+
 interface AdminHeaderProps {
-  section: AdminSection;
+  section: AdminSection | null;
   menuId: string;
   menuOpen: boolean;
   onOpenMenu: () => void;
@@ -44,7 +53,7 @@ export function AdminHeader({
   menuButtonRef,
   action,
 }: AdminHeaderProps) {
-  const { title, subtitle, crumb } = TEXTS[section];
+  const { title, subtitle, crumb } = section ? TEXTS[section] : NO_SECTION;
 
   return (
     <header className="admin__header">
@@ -63,9 +72,11 @@ export function AdminHeader({
       <div className="admin__heading">
         <nav aria-label="Trilha de navegação">
           <ol className="admin__crumbs">
-            <li>
-              <Link to={ADMIN_ROOT}>Painel</Link>
-            </li>
+            {section && (
+              <li>
+                <Link to={ADMIN_ROOT}>Painel</Link>
+              </li>
+            )}
             {crumb && (
               <li>
                 <Link to={ADMIN_PATHS.pessoas}>{title}</Link>

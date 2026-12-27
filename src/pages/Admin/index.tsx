@@ -25,8 +25,14 @@ import { RolesPermissions } from './RolesPermissions';
 import { TabList, TabPanel } from './Tabs';
 import { UserStats } from './UserStats';
 import { useUserSummary } from './useUserSummary';
-import { ADMIN_PATHS, resolveSection, type AdminSection } from './sections';
+import {
+  ADMIN_PATHS,
+  canOpen,
+  resolveSection,
+  type AdminSection,
+} from './sections';
 import { useAdminMenu } from './useAdminMenu';
+import { useRefusal } from './useRefusal';
 import { userHandle } from './userHandle';
 import { HeroKpi } from './_metrics/HeroKpi';
 import { SmallStat } from './_metrics/SmallStat';
@@ -58,19 +64,19 @@ interface UnbanModalState {
 
 const USER_TABS = [
   {
-    key: 'pessoas' as AdminSection,
+    key: 'pessoas' as const,
     label: 'Pessoas',
     to: ADMIN_PATHS.pessoas,
     Icon: Users,
   },
   {
-    key: 'permissoes' as AdminSection,
+    key: 'permissoes' as const,
     label: 'Papéis e permissões',
     to: ADMIN_PATHS.permissoes,
     Icon: Shield,
   },
   {
-    key: 'banimentos' as AdminSection,
+    key: 'banimentos' as const,
     label: 'Banimentos',
     to: ADMIN_PATHS.banimentos,
     Icon: Ban,
@@ -79,9 +85,9 @@ const USER_TABS = [
 
 /** Lê a seção no endereço. O painel não remonta ao trocar de seção. */
 export function Admin() {
-  const { isAdmin } = useAuth();
+  const { can } = useAuth();
   const { pathname } = useLocation();
-  const resolved = resolveSection(pathname, isAdmin);
+  const resolved = resolveSection(pathname, can);
 
   if (!resolved) return <NotFound />;
   return (
@@ -92,16 +98,16 @@ export function Admin() {
   );
 }
 
-function AdminPanel({ section }: { section: AdminSection }) {
-  // `isAdmin` vem do AuthContext e já trata dev como admin++ (dono/criador).
-  // NÃO recomputar localmente — antes recomputava só `role === 'admin'` e o
-  // dev perdia tab Métricas, ações de ban etc.
-  const { currentUser, isAdmin, logout } = useAuth();
+function AdminPanel({ section }: { section: AdminSection | null }) {
+  const { can, logout } = useAuth();
+  const canBan = can('bans.apply');
+  const canReview = can('bans.review');
+  const seesUsers = can('users.view');
+  const noteRefusal = useRefusal();
   const navigate = useNavigate();
   const menu = useAdminMenu(useLocation().key);
 
   const isMetrics = section === 'metricas';
-  const isUsers = !isMetrics && section !== 'publicacoes';
 
   // Sobe depois de cada ação: a lista à vista, os cartões e o número de
   // pedidos carregam de novo.
@@ -111,7 +117,7 @@ function AdminPanel({ section }: { section: AdminSection }) {
   // Total de pedidos pendentes (`count` da API), em qualquer seção.
   const [pendingCount, setPendingCount] = useState<number>();
   const userSummary = useUserSummary(
-    section === 'pessoas' || section === 'banimentos',
+    seesUsers && (section === 'pessoas' || section === 'banimentos'),
     version,
   );
 
@@ -150,8 +156,13 @@ function AdminPanel({ section }: { section: AdminSection }) {
       .then((r) => {
         if (!cancelled) setMetrics(r.data);
       })
-      .catch(() => {
-        if (!cancelled) setApiError('Erro ao carregar métricas.');
+      .catch((err: unknown) => {
+        if (cancelled) return;
+        setApiError(
+          noteRefusal(err)
+            ? extractApiError(err, 'Erro ao carregar métricas.')
+            : 'Erro ao carregar métricas.',
+        );
       })
       .finally(() => {
         if (!cancelled) setLoadingMetrics(false);
@@ -162,11 +173,11 @@ function AdminPanel({ section }: { section: AdminSection }) {
       // A próxima carga já começa como "carregando".
       setLoadingMetrics(true);
     };
-  }, [isMetrics, metricsPeriod]);
+  }, [isMetrics, metricsPeriod, noteRefusal]);
 
-  // Os pedidos são da aba Banimentos, que o editor não tem.
+  // O número de pedidos é de quem decide.
   useEffect(() => {
-    if (!isAdmin) return;
+    if (!canReview) return;
     let cancelled = false;
 
     moderationService
@@ -174,39 +185,43 @@ function AdminPanel({ section }: { section: AdminSection }) {
       .then((r) => {
         if (!cancelled) setPendingCount(r.data.count);
       })
-      .catch(() => {
-        if (!cancelled)
+      .catch((err: unknown) => {
+        // Recusa aqui não vira aviso: a sessão nova já tira o número da tela.
+        if (!cancelled && !noteRefusal(err))
           setApiError('Erro ao carregar o número de solicitações pendentes.');
       });
 
     return () => {
       cancelled = true;
     };
-  }, [isAdmin, version]);
+  }, [canReview, version, noteRefusal]);
 
   // ── Actions ──────────────────────────────────────────────────────────────
+
+  const closeBanModal = () =>
+    setBanModal({ open: false, user: null, reason: '', triggerMessage: '' });
+  const closeUnbanModal = () => setUnbanModal({ open: false, ban: null });
 
   async function confirmBan() {
     if (!banModal.user || !banModal.reason.trim()) return;
     setSubmitting(true);
     setApiError('');
     try {
-      if (isAdmin) {
-        // Admin bana direto
+      if (canBan) {
         await moderationService.ban({
           user_id: banModal.user.id,
           reason: banModal.reason.trim(),
           trigger_message: banModal.triggerMessage.trim(),
         });
       } else {
-        // Redator: só consegue solicitar (admin aprova depois)
+        // Sem a permissão de banir, só solicita: outra pessoa decide.
         await moderationService.createBanRequest({
           target_id: banModal.user.id,
           reason: banModal.reason.trim(),
           trigger_message: banModal.triggerMessage.trim(),
         });
       }
-      setBanModal({ open: false, user: null, reason: '', triggerMessage: '' });
+      closeBanModal();
       refresh();
     } catch (err: unknown) {
       // extractApiError surfa detail global OU primeiro field-error
@@ -214,9 +229,11 @@ function AdminPanel({ section }: { section: AdminSection }) {
       setApiError(
         extractApiError(
           err,
-          isAdmin ? 'Erro ao banir usuário.' : 'Erro ao enviar solicitação.',
+          canBan ? 'Erro ao banir usuário.' : 'Erro ao enviar solicitação.',
         ),
       );
+      // Recusado, insistir não adianta: fecha para o motivo aparecer.
+      if (noteRefusal(err)) closeBanModal();
     } finally {
       setSubmitting(false);
     }
@@ -231,8 +248,9 @@ function AdminPanel({ section }: { section: AdminSection }) {
     try {
       await moderationService.decideBanRequest(req.id, { action });
       refresh();
-    } catch {
-      setApiError('Erro ao decidir solicitação.');
+    } catch (err: unknown) {
+      setApiError(extractApiError(err, 'Erro ao decidir solicitação.'));
+      noteRefusal(err);
     } finally {
       setSubmitting(false);
     }
@@ -241,12 +259,14 @@ function AdminPanel({ section }: { section: AdminSection }) {
   async function confirmUnban() {
     if (!unbanModal.ban) return;
     setSubmitting(true);
+    setApiError('');
     try {
       await moderationService.unban(unbanModal.ban.id);
-      setUnbanModal({ open: false, ban: null });
+      closeUnbanModal();
       refresh();
-    } catch {
-      setApiError('Erro ao desbanir usuário.');
+    } catch (err: unknown) {
+      setApiError(extractApiError(err, 'Erro ao desbanir usuário.'));
+      if (noteRefusal(err)) closeUnbanModal();
     } finally {
       setSubmitting(false);
     }
@@ -260,30 +280,44 @@ function AdminPanel({ section }: { section: AdminSection }) {
   // ── Render ───────────────────────────────────────────────────────────────
 
   // Os mesmos cartões em Pessoas e Banimentos.
-  const stats = <UserStats {...userSummary} isAdmin={isAdmin} />;
+  const stats = seesUsers && <UserStats {...userSummary} />;
 
-  const people = (
-    <>
-      {stats}
-      <PeopleSection
-        isAdmin={isAdmin}
-        currentUserId={currentUser?.id}
-        version={version}
-        onBan={(user) =>
-          setBanModal({ open: true, user, reason: '', triggerMessage: '' })
-        }
-      />
-    </>
-  );
+  const userTabs = USER_TABS.filter(({ key }) => canOpen(key, can));
+  const userTab = userTabs.find(({ key }) => key === section)?.key;
+  const userViews = {
+    pessoas: (
+      <>
+        {stats}
+        <PeopleSection
+          version={version}
+          onBan={(user) =>
+            setBanModal({ open: true, user, reason: '', triggerMessage: '' })
+          }
+        />
+      </>
+    ),
+    permissoes: <RolesPermissions />,
+    banimentos: (
+      <>
+        {stats}
+        <BansSection
+          bannedCount={userSummary.summary?.banned}
+          pendingCount={pendingCount}
+          version={version}
+          onUnban={(ban) => setUnbanModal({ open: true, ban })}
+          onDecide={decideBanRequest}
+          submitting={submitting}
+        />
+      </>
+    ),
+  };
 
   return (
     <div className="admin">
       <AdminSidebar
         id="admin-menu"
         section={section}
-        isAdmin={isAdmin}
-        currentUser={currentUser}
-        pendingCount={pendingCount ?? 0}
+        pendingCount={canReview ? (pendingCount ?? 0) : 0}
         open={menu.open}
         onClose={menu.closeMenu}
         closeButtonRef={menu.closeButtonRef}
@@ -306,7 +340,8 @@ function AdminPanel({ section }: { section: AdminSection }) {
           onOpenMenu={menu.openMenu}
           menuButtonRef={menu.openButtonRef}
           action={
-            section === 'publicacoes' && (
+            section === 'publicacoes' &&
+            can('articles.create') && (
               <ButtonLink to="/criar-publicacao" size="lg">
                 <Plus size={18} strokeWidth={2.5} aria-hidden="true" />
                 Nova publicação
@@ -321,48 +356,35 @@ function AdminPanel({ section }: { section: AdminSection }) {
           </p>
         )}
 
-        {/* ── Usuários ── o editor só tem Pessoas, então não há abas. */}
-        {isUsers && !isAdmin && people}
-        {isUsers && isAdmin && (
+        {section === null && (
+          <div className="admin__empty" role="status">
+            <p className="admin__empty-title">
+              Nenhuma seção liberada para o seu cargo
+            </p>
+            <p>Peça a um administrador para liberar o que você precisa usar.</p>
+          </div>
+        )}
+
+        {/* ── Usuários ── com uma aba só (a do editor), não há barra de abas. */}
+        {userTab && userTabs.length === 1 && userViews[userTab]}
+        {userTab && userTabs.length > 1 && (
           <>
             <TabList
               id="users"
               label="Seções de usuários"
-              selected={section}
-              items={USER_TABS}
+              selected={userTab}
+              items={userTabs}
             />
-            <TabPanel id="users" tab="pessoas" active={section === 'pessoas'}>
-              {people}
-            </TabPanel>
-            <TabPanel
-              id="users"
-              tab="permissoes"
-              active={section === 'permissoes'}
-            >
-              <RolesPermissions />
-            </TabPanel>
-            <TabPanel
-              id="users"
-              tab="banimentos"
-              active={section === 'banimentos'}
-            >
-              {stats}
-              <BansSection
-                bannedCount={userSummary.summary?.banned}
-                pendingCount={pendingCount}
-                version={version}
-                onUnban={(ban) => setUnbanModal({ open: true, ban })}
-                onDecide={decideBanRequest}
-                submitting={submitting}
-              />
-            </TabPanel>
+            {userTabs.map(({ key }) => (
+              <TabPanel key={key} id="users" tab={key} active={userTab === key}>
+                {userViews[key]}
+              </TabPanel>
+            ))}
           </>
         )}
 
         {/* ── Publicações ── */}
-        {section === 'publicacoes' && (
-          <AdminPosts currentUser={currentUser} isAdmin={isAdmin} />
-        )}
+        {section === 'publicacoes' && <AdminPosts />}
 
         {/* ── Métricas ── */}
         {isMetrics && (
@@ -573,29 +595,12 @@ function AdminPanel({ section }: { section: AdminSection }) {
       {/* ── Modal: Banir ── */}
       <Modal
         open={banModal.open}
-        onClose={() =>
-          setBanModal({
-            open: false,
-            user: null,
-            reason: '',
-            triggerMessage: '',
-          })
-        }
-        title={`${isAdmin ? 'Banir' : 'Solicitar banimento de'} ${banModal.user?.full_name ?? ''}`}
+        onClose={closeBanModal}
+        title={`${canBan ? 'Banir' : 'Solicitar banimento de'} ${banModal.user?.full_name ?? ''}`}
         size="sm"
         footer={
           <>
-            <Button
-              variant="ghost"
-              onClick={() =>
-                setBanModal({
-                  open: false,
-                  user: null,
-                  reason: '',
-                  triggerMessage: '',
-                })
-              }
-            >
+            <Button variant="ghost" onClick={closeBanModal}>
               Cancelar
             </Button>
             <Button
@@ -606,7 +611,7 @@ function AdminPanel({ section }: { section: AdminSection }) {
             >
               {submitting
                 ? 'Processando…'
-                : isAdmin
+                : canBan
                   ? 'Confirmar banimento'
                   : 'Enviar solicitação'}
             </Button>
@@ -674,15 +679,12 @@ function AdminPanel({ section }: { section: AdminSection }) {
       {/* ── Modal: Desbanir ── */}
       <Modal
         open={unbanModal.open}
-        onClose={() => setUnbanModal({ open: false, ban: null })}
+        onClose={closeUnbanModal}
         title="Confirmar desbanimento"
         size="sm"
         footer={
           <>
-            <Button
-              variant="ghost"
-              onClick={() => setUnbanModal({ open: false, ban: null })}
-            >
+            <Button variant="ghost" onClick={closeUnbanModal}>
               Cancelar
             </Button>
             <Button

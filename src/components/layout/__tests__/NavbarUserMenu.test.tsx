@@ -10,7 +10,9 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import type { ApiUser } from '@/services/authService';
+import type { PermissionCode } from '@/services/permissionService';
 import { useAuth } from '@/contexts/AuthContext';
+import { fakeAuth } from '@/test/auth';
 import { NavbarUserMenu } from '../NavbarUserMenu';
 
 vi.mock('@/contexts/AuthContext', () => ({ useAuth: vi.fn() }));
@@ -20,7 +22,7 @@ const GLYPH = /\p{Extended_Pictographic}|[←↪✕]/u;
 
 type Role = ApiUser['role'];
 
-function mockAuth(role: Role) {
+function mockAuth(role: Role, permissions?: PermissionCode[]) {
   const currentUser: ApiUser = {
     id: '1',
     username: 'ana',
@@ -35,18 +37,9 @@ function mockAuth(role: Role) {
     date_joined: '2026-01-01T00:00:00Z',
     is_banned: false,
   };
-  const isDev = role === 'dev';
-  const isAdmin = isDev || role === 'admin';
-  vi.mocked(useAuth).mockReturnValue({
-    currentUser,
-    isDev,
-    isAdmin,
-    canPublish: isAdmin || role === 'editor',
-    isLoading: false,
-    login: vi.fn(),
-    logout: vi.fn().mockResolvedValue(undefined),
-    refreshUser: vi.fn(),
-  } as unknown as ReturnType<typeof useAuth>);
+  vi.mocked(useAuth).mockReturnValue(
+    fakeAuth({ user: currentUser, permissions }),
+  );
 }
 
 function renderMenu() {
@@ -101,5 +94,27 @@ describe('NavbarUserMenu — ícones', () => {
       screen.queryByRole('menuitem', { name: 'Painel administrativo' }),
     ).not.toBeInTheDocument();
     expect(screen.queryByText('Leitor')).not.toBeInTheDocument();
+  });
+});
+
+describe('NavbarUserMenu — entrada no Painel', () => {
+  const link = () =>
+    screen.queryByRole('menuitem', { name: 'Painel administrativo' });
+
+  it.each([
+    ['dev', true],
+    ['admin', true],
+    ['editor', true],
+    ['user', false],
+  ] as const)('valores iniciais: %s vê o Painel? %s', (role, shown) => {
+    mockAuth(role);
+    renderMenu();
+    expect(link() !== null).toBe(shown);
+  });
+
+  it('some para o editor quando "Entrar no Painel" é desligada', () => {
+    mockAuth('editor', ['articles.create', 'articles.manage_own']);
+    renderMenu();
+    expect(link()).toBeNull();
   });
 });

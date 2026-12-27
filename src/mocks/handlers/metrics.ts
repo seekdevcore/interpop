@@ -13,7 +13,7 @@
  * proporcional às visualizações. Artigos e visualizações são só os reais.
  */
 import { demoDb } from '@/mocks/demo/db';
-import { authenticate, isAdmin, json, route } from '@/mocks/demo/http';
+import { authenticate, json, route } from '@/mocks/demo/http';
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
@@ -176,7 +176,7 @@ function periodStats(since: number, until: number, step: Step) {
 
 export const metricsHandlers = [
   route('get', '/admin/metrics/', ({ request }) => {
-    const auth = authenticate({ allow: isAdmin });
+    const auth = authenticate({ needs: 'metrics.view' });
     if (auth.error) return auth.error;
     const period = new URL(request.url).searchParams.get('period') ?? 'week';
     const delta = PERIOD_DELTAS[period] ?? PERIOD_DELTAS.week;
