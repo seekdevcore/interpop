@@ -1,6 +1,6 @@
-/** Apoio dos testes do Painel: contas, sessão, listas da API e rota. */
+/** Apoio dos testes do Painel: contas, sessão, listas da API, rota e tela. */
 import { vi } from 'vitest';
-import { render } from '@testing-library/react';
+import { act, render } from '@testing-library/react';
 import {
   MemoryRouter,
   Route,
@@ -125,4 +125,53 @@ export function renderAdmin(...history: string[]) {
       </Routes>
     </MemoryRouter>,
   );
+}
+
+/**
+ * Largura de tela falsa: o jsdom não tem `matchMedia`, e sem ele o Painel
+ * mostra a versão de desktop. Responde a `min-width` e `max-width`; o resto
+ * fica no caminho seguro (movimento reduzido).
+ */
+export function stubViewport(initial: number) {
+  let width = initial;
+  const lists = new Set<{ media: string; notify: () => void }>();
+
+  const matches = (media: string) => {
+    const limit = /\((min|max)-width: (\d+)px\)/.exec(media);
+    if (!limit) return media.includes('prefers-reduced-motion: reduce');
+    return limit[1] === 'min' ? width >= +limit[2] : width <= +limit[2];
+  };
+
+  Object.defineProperty(window, 'matchMedia', {
+    configurable: true,
+    writable: true,
+    value: (media: string) => {
+      const target = new EventTarget();
+      lists.add({
+        media,
+        notify: () => target.dispatchEvent(new Event('change')),
+      });
+      return Object.defineProperties(target, {
+        media: { value: media },
+        matches: { get: () => matches(media) },
+      });
+    },
+  });
+
+  return {
+    /** Muda a largura e avisa só quem trocou de resposta, como o navegador. */
+    resize(next: number) {
+      const before = [...lists].map((list) => matches(list.media));
+      width = next;
+      act(() => {
+        [...lists].forEach((list, i) => {
+          if (matches(list.media) !== before[i]) list.notify();
+        });
+      });
+    },
+  };
+}
+
+export function unstubViewport() {
+  delete (window as { matchMedia?: unknown }).matchMedia;
 }

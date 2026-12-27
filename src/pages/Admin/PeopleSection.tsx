@@ -11,6 +11,7 @@ import { ListSearch } from './ListSearch';
 import { PagedList } from './PagedList';
 import { searchParam, useListQuery } from './useListQuery';
 import { usePagedList } from './usePagedList';
+import { usePhoneLayout } from './usePhoneLayout';
 import { userHandle } from './userHandle';
 
 interface PeopleSectionProps {
@@ -28,6 +29,7 @@ export function PeopleSection({
   onBan,
 }: PeopleSectionProps) {
   const query = useListQuery();
+  const phone = usePhoneLayout();
   const headingRef = useRef<HTMLHeadingElement>(null);
   const list = usePagedList(
     moderationService.listUsers,
@@ -63,6 +65,76 @@ export function PeopleSection({
       </Button>
     );
   }
+
+  const avatar = (user: ApiUser) => (
+    <Avatar
+      src={user.avatar}
+      initial={user.avatar_initial}
+      className="admin__avatar admin__avatar--sm"
+    />
+  );
+
+  const roleBadge = (role: Role) => (
+    <span className={`admin__role-badge admin__role-badge--${role}`}>
+      <RoleLabel role={role} />
+    </span>
+  );
+
+  // `role="list"`: sem marcador, o VoiceOver não anuncia a lista.
+  const blocks = (users: ApiUser[]) => (
+    <ul className="admin__blocks" role="list">
+      {users.map((user) => (
+        <li key={user.id} className="admin__block">
+          {avatar(user)}
+          <div className="admin__block-text">
+            <p className="admin__user-cell-name">{user.full_name}</p>
+            <div className="admin__block-support">
+              {roleBadge(user.role)}
+              <span>@{user.username}</span>
+            </div>
+          </div>
+          {banAction(user)}
+        </li>
+      ))}
+    </ul>
+  );
+
+  const table = (users: ApiUser[]) => (
+    <div className="admin__table-wrapper">
+      <table className="admin__table">
+        <thead>
+          <tr>
+            <th>Usuário</th>
+            <th>Cargo</th>
+            <th>Membro desde</th>
+            <th>Publicações</th>
+            <th>Ações</th>
+          </tr>
+        </thead>
+        <tbody>
+          {users.map((user) => (
+            <tr key={user.id}>
+              <td>
+                <div className="admin__user-cell">
+                  {avatar(user)}
+                  <div>
+                    <p className="admin__user-cell-name">{user.full_name}</p>
+                    <p className="admin__user-cell-email">{userHandle(user)}</p>
+                  </div>
+                </div>
+              </td>
+              <td>{roleBadge(user.role)}</td>
+              <td className="admin__cell-muted">
+                {new Date(user.date_joined).toLocaleDateString('pt-BR')}
+              </td>
+              <td className="admin__cell-muted">—</td>
+              <td>{banAction(user)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
 
   return (
     <>
@@ -104,56 +176,7 @@ export function PeopleSection({
           errorText="Erro ao carregar usuários."
           empty="Nenhum usuário encontrado."
         >
-          {(users) => (
-            <div className="admin__table-wrapper">
-              <table className="admin__table">
-                <thead>
-                  <tr>
-                    <th>Usuário</th>
-                    <th>Cargo</th>
-                    <th>Membro desde</th>
-                    <th>Publicações</th>
-                    <th>Ações</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {users.map((user) => (
-                    <tr key={user.id}>
-                      <td>
-                        <div className="admin__user-cell">
-                          <Avatar
-                            src={user.avatar}
-                            initial={user.avatar_initial}
-                            className="admin__avatar admin__avatar--sm"
-                          />
-                          <div>
-                            <p className="admin__user-cell-name">
-                              {user.full_name}
-                            </p>
-                            <p className="admin__user-cell-email">
-                              {userHandle(user)}
-                            </p>
-                          </div>
-                        </div>
-                      </td>
-                      <td>
-                        <span
-                          className={`admin__role-badge admin__role-badge--${user.role}`}
-                        >
-                          <RoleLabel role={user.role} />
-                        </span>
-                      </td>
-                      <td className="admin__cell-muted">
-                        {new Date(user.date_joined).toLocaleDateString('pt-BR')}
-                      </td>
-                      <td className="admin__cell-muted">—</td>
-                      <td>{banAction(user)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
+          {phone ? blocks : table}
         </PagedList>
       </section>
     </>
