@@ -161,3 +161,32 @@ def test_article_notification_uses_absolute_cover_url(
     assert relative_marker not in html_body, (
         f'cover_image NÃO deve estar como URL relativa. Found: {relative_marker}'
     )
+
+
+@pytest.mark.parametrize(
+    ('first_name', 'last_name', 'expected'),
+    [('Ana', 'Souza', 'Por Ana Souza'), ('', '', 'Por autora')],
+)
+def test_article_notification_shows_author_full_name(
+    subscriber, article_with_cover, first_name, last_name, expected
+):
+    """O e-mail assina com o nome; sem nome, com o nome de usuário.
+
+    Regressão: os templates chamavam `get_full_name`, que o User não tem. O
+    Django ignora o atributo ausente, e o e-mail saía sempre com o username.
+    """
+    from apps.newsletter.services import _dispatch_article_notification_sync
+
+    author = article_with_cover.author
+    author.first_name, author.last_name = first_name, last_name
+
+    with patch(
+        'apps.newsletter.services.EmailMultiAlternatives'
+    ) as mock_msg_cls:
+        _dispatch_article_notification_sync(
+            article_with_cover, subscribers=[subscriber],
+        )
+
+    html = mock_msg_cls.return_value.attach_alternative.call_args.args[0]
+    assert expected in html
+    assert expected in mock_msg_cls.call_args.kwargs['body']
