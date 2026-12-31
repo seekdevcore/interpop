@@ -5,7 +5,7 @@
  * testa aqui: o jsdom não calcula layout.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { screen, waitFor, within } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { axe } from 'vitest-axe';
 import { toHaveNoViolations } from 'vitest-axe/dist/matchers.js';
@@ -44,7 +44,12 @@ vi.mock('@/services/moderationService', () => ({
 }));
 vi.mock('@/services/metricsService', () => ({ default: { get: vi.fn() } }));
 vi.mock('@/services/articleService', () => ({
-  default: { list: vi.fn(), getCachedCategories: vi.fn(), remove: vi.fn() },
+  default: {
+    list: vi.fn(),
+    summary: vi.fn(),
+    getCachedCategories: vi.fn(),
+    remove: vi.fn(),
+  },
 }));
 
 const PEOPLE = '/admin/usuarios';
@@ -95,7 +100,7 @@ const blocks = async (sectionName: RegExp) =>
     'list',
   );
 const people = () => blocks(/^Usuários ativos/);
-const posts = () => blocks(/^Publicações/);
+const posts = () => blocks(/^Lista de publicações/);
 const block = (list: HTMLElement, text: string) => {
   const item = within(list)
     .getAllByRole('listitem')
@@ -114,6 +119,9 @@ beforeEach(() => {
   vi.mocked(moderationService.listBanRequests).mockReturnValue(page([]));
   vi.mocked(moderationService.ban).mockResolvedValue({} as never);
   vi.mocked(articleService.list).mockReturnValue(page(ARTICLES));
+  vi.mocked(articleService.summary).mockResolvedValue({
+    data: { total: 2, draft: 1, published: 1 },
+  } as never);
   vi.mocked(articleService.getCachedCategories).mockResolvedValue([]);
   vi.mocked(articleService.remove).mockResolvedValue({} as never);
 });
@@ -267,31 +275,10 @@ describe('Publicações no celular', () => {
     const list = await posts();
     expect(block(list, 'Funk na ONU').queryByRole('button')).toBeNull();
     const own = block(list, 'Anime e diplomacia');
-    expect(own.getByRole('button', { name: 'Editar' })).toBeEnabled();
-    expect(own.getByRole('button', { name: 'Excluir' })).toBeEnabled();
-  });
-
-  it('excluir pede confirmação no bloco e resiste a girar a tela', async () => {
-    const ue = userEvent.setup();
-    mockAuth('admin');
-    const viewport = stubViewport(PHONE);
-    renderAdmin(POSTS);
-
-    const funk = block(await posts(), 'Funk na ONU');
-    await ue.click(funk.getByRole('button', { name: 'Excluir' }));
-    await ue.click(funk.getByRole('button', { name: 'Cancelar' }));
-    expect(articleService.remove).not.toHaveBeenCalled();
-
-    await ue.click(funk.getByRole('button', { name: 'Excluir' }));
-    viewport.resize(FIRST_TABLE);
-    await ue.click(
-      within(screen.getByRole('table')).getByRole('button', {
-        name: 'Confirmar',
-      }),
-    );
-    await waitFor(() =>
-      expect(articleService.remove).toHaveBeenCalledWith('funk'),
-    );
+    await userEvent.click(own.getByRole('button', { name: /^Ações de/ }));
+    expect(
+      screen.getAllByRole('menuitem').map((item) => item.textContent),
+    ).toEqual(['Editar', 'Excluir']);
   });
 
   it('acima de 768 px continua a tabela de seis colunas', async () => {

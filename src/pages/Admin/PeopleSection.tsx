@@ -8,7 +8,7 @@ import { ROLE_META, type Role } from '@/components/ui/roleMeta';
 import { useAuth } from '@/contexts/AuthContext';
 import type { ApiUser } from '@/services/authService';
 import moderationService from '@/services/moderationService';
-import { ListSearch } from './ListSearch';
+import { UserSearch } from './ListSearch';
 import { PagedList } from './PagedList';
 import { searchParam, useListQuery } from './useListQuery';
 import { usePagedList } from './usePagedList';
@@ -111,7 +111,7 @@ export function PeopleSection({
             <th>Cargo</th>
             <th>Membro desde</th>
             <th>Publicações</th>
-            {canAct && <th>Ações</th>}
+            {canAct && <th className="admin__cell-actions">Ações</th>}
           </tr>
         </thead>
         <tbody>
@@ -131,7 +131,9 @@ export function PeopleSection({
                 {new Date(user.date_joined).toLocaleDateString('pt-BR')}
               </td>
               <td className="admin__cell-muted">—</td>
-              {canAct && <td>{banAction(user)}</td>}
+              {canAct && (
+                <td className="admin__cell-actions">{banAction(user)}</td>
+              )}
             </tr>
           ))}
         </tbody>
@@ -142,7 +144,7 @@ export function PeopleSection({
   return (
     <>
       <div className="admin__list-controls">
-        <ListSearch
+        <UserSearch
           value={query.search}
           onSearch={query.setSearch}
           byEmail={can('users.view_email')}

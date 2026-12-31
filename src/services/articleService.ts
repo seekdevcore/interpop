@@ -39,6 +39,13 @@ export interface ApiArticle {
 // is_liked, etc.). Versão simplificada que existia aqui era dead code —
 // nada importava dela. Removida em F2 do Improvement-system.md §11.3.
 
+/** Quantas matérias a pessoa vê no Painel, com ou sem filtro na lista. */
+export interface ArticleSummary {
+  total: number;
+  published: number;
+  draft: number;
+}
+
 export interface ArticleWritePayload {
   title: string;
   excerpt: string;
@@ -69,6 +76,9 @@ const articleService = {
     api.get<{ results: ApiArticle[]; count: number }>('/api/v1/articles/', {
       params,
     }),
+
+  /** Cartões de Publicações no Painel. */
+  summary: () => api.get<ArticleSummary>('/api/v1/article-summary/'),
 
   get: (slug: string) => api.get<ApiArticle>(`/api/v1/articles/${slug}/`),
 

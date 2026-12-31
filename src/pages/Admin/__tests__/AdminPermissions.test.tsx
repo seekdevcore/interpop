@@ -38,7 +38,12 @@ vi.mock('@/services/moderationService', () => ({
 }));
 vi.mock('@/services/metricsService', () => ({ default: { get: vi.fn() } }));
 vi.mock('@/services/articleService', () => ({
-  default: { list: vi.fn(), getCachedCategories: vi.fn(), remove: vi.fn() },
+  default: {
+    list: vi.fn(),
+    summary: vi.fn(),
+    getCachedCategories: vi.fn(),
+    remove: vi.fn(),
+  },
 }));
 vi.mock('@/services/permissionService', async (original) => ({
   ...(await original<typeof import('@/services/permissionService')>()),
@@ -110,6 +115,9 @@ beforeEach(() => {
   vi.mocked(articleService.list).mockReturnValue(
     page([article('minha', '1'), article('alheia', '12')]),
   );
+  vi.mocked(articleService.summary).mockResolvedValue({
+    data: { total: 2, draft: 1, published: 1 },
+  } as never);
   vi.mocked(articleService.getCachedCategories).mockResolvedValue([]);
 });
 
@@ -246,20 +254,6 @@ describe('Publicações', () => {
     expect(screen.queryByRole('link', { name: 'Nova publicação' })).toBeNull();
   });
 
-  it.each<[PermissionCode, string[]]>([
-    ['articles.edit_others', ['Editar']],
-    ['articles.delete_others', ['Excluir']],
-  ])('%s para o editor mostra só %j na matéria alheia', async (code, names) => {
-    enter('editor', { plus: [code] });
-    renderAdmin(POSTS);
-    const row = (await screen.findByText('Matéria alheia')).closest('tr')!;
-    expect(
-      within(row)
-        .getAllByRole('button')
-        .map((b) => b.textContent),
-    ).toEqual(names);
-  });
-
   it('articles.manage_own desligada tira as ações da própria matéria', async () => {
     enter('editor', { minus: ['articles.manage_own'] });
     renderAdmin(POSTS);
@@ -298,6 +292,19 @@ describe('Métricas e Papéis e permissões', () => {
 
 describe('permissão perdida com o site aberto (403)', () => {
   const LOST = refusal('Você não tem permissão para executar essa ação.');
+
+  /** Menu "…" da primeira matéria, Excluir e a confirmação. */
+  async function deleteFirst(user: ReturnType<typeof userEvent.setup>) {
+    await user.click(
+      (await screen.findAllByRole('button', { name: /^Ações de/ }))[0],
+    );
+    await user.click(screen.getByRole('menuitem', { name: 'Excluir' }));
+    await user.click(
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: 'Excluir',
+      }),
+    );
+  }
 
   it('banir recusado: fecha o aviso, mostra o motivo e busca a sessão', async () => {
     const user = userEvent.setup();
@@ -345,10 +352,7 @@ describe('permissão perdida com o site aberto (403)', () => {
     const { refreshUser } = mockAuth('admin');
     vi.mocked(articleService.remove).mockRejectedValue(LOST);
     renderAdmin(POSTS);
-    await user.click(
-      (await screen.findAllByRole('button', { name: 'Excluir' }))[0],
-    );
-    await user.click(button('Confirmar')!);
+    await deleteFirst(user);
     expect(await screen.findByRole('alert')).toHaveTextContent('Você não tem');
     expect(screen.getByRole('alert')).toHaveFocus();
     expect(refreshUser).toHaveBeenCalledOnce();
@@ -368,22 +372,23 @@ describe('permissão perdida com o site aberto (403)', () => {
     await waitFor(() => expect(refreshUser).toHaveBeenCalledOnce());
   });
 
-  it('a matéria perde o Excluir, e o aviso continua com o foco', async () => {
+  it('a matéria perde o menu, e o aviso continua com o foco', async () => {
     const user = userEvent.setup();
     mockAuthLosing(
       'admin',
       permissionsOf('admin', {
-        minus: ['articles.delete_others', 'articles.manage_own'],
+        minus: [
+          'articles.delete_others',
+          'articles.edit_others',
+          'articles.manage_own',
+        ],
       }),
     );
     vi.mocked(articleService.remove).mockRejectedValue(LOST);
     renderAdmin(POSTS);
-    await user.click(
-      (await screen.findAllByRole('button', { name: 'Excluir' }))[0],
-    );
-    await user.click(button('Confirmar')!);
+    await deleteFirst(user);
     const notice = await screen.findByRole('alert');
-    expect(button('Excluir')).toBeNull();
+    expect(button(/^Ações de/)).toBeNull();
     expect(notice).toHaveFocus();
   });
 

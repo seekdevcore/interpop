@@ -418,7 +418,15 @@ function AdminPanel({ section }: { section: AdminSection | null }) {
         )}
 
         {/* ── Publicações ── */}
-        {section === 'publicacoes' && <AdminPosts />}
+        {section === 'publicacoes' && (
+          <AdminPosts
+            headingRef={listHeadingRef}
+            onNotice={(message) => {
+              setApiError(message);
+              if (message) focusOn(noticeRef);
+            }}
+          />
+        )}
 
         {/* ── Métricas ── */}
         {isMetrics && (

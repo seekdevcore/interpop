@@ -16,20 +16,24 @@ from .permission_catalog import (
 )
 
 
-def Can(code: str) -> type[BasePermission]:
+def Can(*codes: str) -> type[BasePermission]:
     """`permission_classes = [Can(METRICS_VIEW)]`: vale também para ler.
+    Com mais de um código, basta a pessoa ter um deles.
 
     Código fora da lista quebra ao importar, e não em silêncio no primeiro
     acesso (`user_can` negaria a todos).
     """
-    if code not in PERMISSIONS:
-        raise ValueError(f'Permissão desconhecida: {code}')
+    if not codes:
+        raise ValueError('Can() precisa de ao menos uma permissão.')
+    for code in codes:
+        if code not in PERMISSIONS:
+            raise ValueError(f'Permissão desconhecida: {code}')
 
     class _Can(BasePermission):
         def has_permission(self, request, view):
-            return user_can(request.user, code)
+            return any(user_can(request.user, code) for code in codes)
 
-    _Can.__name__ = f'Can({code})'
+    _Can.__name__ = f'Can({", ".join(codes)})'
     return _Can
 
 

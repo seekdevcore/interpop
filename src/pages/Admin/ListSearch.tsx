@@ -8,11 +8,16 @@ interface ListSearchProps {
   /** Busca que está no endereço. */
   value: string;
   onSearch: (term: string) => void;
-  /** Só admin e dev buscam por e-mail (U11). */
-  byEmail: boolean;
+  label: string;
+  placeholder: string;
 }
 
-export function ListSearch({ value, onSearch, byEmail }: ListSearchProps) {
+export function ListSearch({
+  value,
+  onSearch,
+  label,
+  placeholder,
+}: ListSearchProps) {
   const [text, setText] = useState(value);
   const [sent, setSent] = useState(value);
   const [seen, setSeen] = useState(value);
@@ -44,13 +49,29 @@ export function ListSearch({ value, onSearch, byEmail }: ListSearchProps) {
       <Search size={16} aria-hidden="true" />
       <input
         type="search"
-        placeholder={
-          byEmail ? 'Buscar por nome ou e-mail...' : 'Buscar por nome ou @...'
-        }
+        placeholder={placeholder}
         value={text}
         onChange={(e) => setText(e.target.value)}
-        aria-label="Buscar usuário"
+        aria-label={label}
       />
     </div>
+  );
+}
+
+interface UserSearchProps extends Pick<ListSearchProps, 'value' | 'onSearch'> {
+  /** Só admin e dev buscam por e-mail (U11). */
+  byEmail: boolean;
+}
+
+/** A busca de Pessoas e de Banimentos. */
+export function UserSearch({ byEmail, ...search }: UserSearchProps) {
+  return (
+    <ListSearch
+      {...search}
+      label="Buscar usuário"
+      placeholder={
+        byEmail ? 'Buscar por nome ou e-mail...' : 'Buscar por nome ou @...'
+      }
+    />
   );
 }

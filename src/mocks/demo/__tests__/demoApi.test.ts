@@ -271,13 +271,32 @@ describe('artigos e categorias', () => {
     expect(data.results[0].body).toBeUndefined();
   });
 
-  it('editor vê rascunhos também (nulos primeiro, como no Postgres)', async () => {
+  it('editor vê rascunhos também, no topo; depois, da mais nova para a mais antiga', async () => {
     await loginAs(EDITOR);
+    // rascunho que já foi publicado: tem data antiga e continua no topo
+    const oldest = demoDb.state.articles
+      .filter((a) => a.status === 'published')
+      .sort((a, b) => a.published_at!.localeCompare(b.published_at!))[0];
+    oldest.status = 'draft';
+
     const { data } = await articleService.list({ page: '1' });
     expect(data.count).toBe(14);
-    expect(data.results[0].status).toBe('draft');
+    expect(data.results.map((a) => a.status)).toEqual([
+      ...Array(3).fill('draft'),
+      ...Array(11).fill('published'),
+    ]);
+    expect(data.results[2].slug).toBe(oldest.slug);
+    const dates = data.results.slice(3).map((a) => a.published_at!);
+    expect(dates).toEqual([...dates].sort().reverse());
+
     const drafts = await articleService.list({ status: 'draft' });
-    expect(drafts.data.count).toBe(2);
+    expect(drafts.data.count).toBe(3);
+  });
+
+  it('resumo de publicações: total e por status', async () => {
+    await loginAs(EDITOR);
+    const { data } = await articleService.summary();
+    expect(data).toEqual({ total: 14, draft: 2, published: 12 });
   });
 
   it('filtra por categoria e busca no texto', async () => {

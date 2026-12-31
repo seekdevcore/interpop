@@ -10,7 +10,7 @@ import moderationService, {
   type ApiBan,
   type ApiBanRequest,
 } from '@/services/moderationService';
-import { ListSearch } from './ListSearch';
+import { UserSearch } from './ListSearch';
 import { PagedList } from './PagedList';
 import { TabList, TabPanel } from './Tabs';
 import { searchParam, useListQuery, type ListQuery } from './useListQuery';
@@ -52,7 +52,7 @@ export function BansSection({
 
   return (
     <>
-      <ListSearch
+      <UserSearch
         value={query.search}
         onSearch={query.setSearch}
         byEmail={can('users.view_email')}

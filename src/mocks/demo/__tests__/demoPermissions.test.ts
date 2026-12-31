@@ -467,6 +467,38 @@ describe('Matérias', () => {
     expect(await open()).toEqual([404, 404]);
     expect(await drafts()).toEqual([]);
   });
+
+  it('o resumo abre com qualquer permissão de publicações e conta o que a pessoa vê', async () => {
+    expect(await status(articleService.summary())).toBe(401);
+    enter('user');
+    expect(await status(articleService.summary())).toBe(403);
+
+    const me = enter('editor');
+    article(me.id, true).status = 'draft';
+    article(me.id, false).status = 'draft';
+    const codes = [
+      'articles.create',
+      'articles.manage_own',
+      'articles.edit_others',
+      'articles.delete_others',
+    ] as const;
+    const only = (code?: PermissionCode) =>
+      codes.forEach((c) => set('editor', c, c === code));
+    const drafts = async () => (await articleService.summary()).data.draft;
+    const all = demoDb.state.articles.filter((a) => a.status === 'draft');
+    const own = all.filter((a) => a.author_id === me.id);
+
+    only('articles.create');
+    expect(await drafts()).toBe(all.length);
+    only('articles.manage_own');
+    expect(await drafts()).toBe(own.length);
+    only('articles.edit_others');
+    expect(await drafts()).toBe(0);
+    only('articles.delete_others');
+    expect(await drafts()).toBe(0);
+    only();
+    expect(await status(articleService.summary())).toBe(403);
+  });
 });
 
 describe('Comentários e métricas', () => {

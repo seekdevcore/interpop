@@ -35,7 +35,7 @@ vi.mock('@/services/permissionService', async (original) => ({
   permissionService: { table: vi.fn(() => new Promise(() => {})) },
 }));
 vi.mock('@/services/articleService', () => ({
-  default: { list: vi.fn(), getCachedCategories: vi.fn() },
+  default: { list: vi.fn(), summary: vi.fn(), getCachedCategories: vi.fn() },
 }));
 vi.mock('@/pages/NotFound', () => ({
   NotFound: () => <h1>Página não encontrada</h1>,
@@ -76,6 +76,9 @@ beforeEach(() => {
   vi.mocked(moderationService.decideBanRequest).mockResolvedValue({} as never);
   vi.mocked(metricsService.get).mockRejectedValue(new Error('sem métricas'));
   vi.mocked(articleService.list).mockReturnValue(page([]));
+  vi.mocked(articleService.summary).mockResolvedValue({
+    data: { total: 2, draft: 1, published: 1 },
+  } as never);
   vi.mocked(articleService.getCachedCategories).mockResolvedValue([]);
 });
 
