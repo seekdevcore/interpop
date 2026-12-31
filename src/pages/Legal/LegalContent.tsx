@@ -372,6 +372,17 @@ function PrivacyBody({ Heading }: BodyProps) {
           inteira sem o vídeo;
         </li>
         <li>
+          <strong>VLibras</strong> — o botão de tradução para Libras, em todas
+          as páginas. Ele vem do VLibras, serviço do governo federal, e da rede
+          de distribuição jsDelivr, que recebem seu endereço IP e os dados do
+          seu navegador quando a página abre. Se você usar o tradutor, o texto
+          em que você clicar também vai para o VLibras, para ser traduzido. O
+          jsDelivr pode tratar esses dados em servidores fora do Brasil, o que é
+          uma transferência internacional. Usamos o VLibras para cumprir o dever
+          de acessibilidade da Lei Brasileira de Inclusão (Lei 13.146/2015, art.
+          63), com base no Art. 7º, II, e no Art. 33, IX, da LGPD;
+        </li>
+        <li>
           <strong>Provedor de hospedagem</strong> — armazena os dados em
           servidores que serão divulgados conforme escolhidos;
         </li>
@@ -408,6 +419,11 @@ function PrivacyBody({ Heading }: BodyProps) {
         modo sem cookies: o tocador não gravou cookies na nossa medição, mas
         guarda preferências na memória do seu navegador (como as da legenda). O
         Interpop não lê essas informações.
+      </p>
+      <p>
+        Se você abrir o VLibras, ele guarda as próprias preferências (como a
+        velocidade e o avatar) na memória do seu navegador. Ele não gravou
+        cookies na nossa medição.
       </p>
       <p>
         Não usamos cookies analíticos nem publicitários. Não há banner de

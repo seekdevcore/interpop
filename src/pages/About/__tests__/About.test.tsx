@@ -2,13 +2,22 @@
  * Página Sobre (fatia 6 do site, F5): as seis seções do protótipo aprovado,
  * as duas fotos e o vídeo, que só fala com o YouTube depois do clique.
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { fakeAuth } from '@/test/auth';
 import { About } from '..';
+import aboutCss from '../About.css?raw';
 import { VIDEO } from '../video';
 
 vi.mock('@/contexts/AuthContext', () => ({ useAuth: vi.fn() }));
@@ -152,6 +161,23 @@ describe('Sobre: vídeo', () => {
     ).toBeNull();
     // O botão com o foco sumiu.
     await waitFor(() => expect(player).toHaveFocus());
+  });
+
+  it('com o vídeo aberto, o botão do VLibras sai de cima dele', async () => {
+    // O CSS alcança o botão pelo id que o script do VLibras cria. O jsdom não
+    // aplica a folha importada, então o teste confere quando o seletor pega.
+    const selector = /^\s*(\S.*#vlibras-access-wrapper) \{/m.exec(
+      aboutCss,
+    )?.[1];
+    const button = document.createElement('div');
+    button.id = 'vlibras-access-wrapper';
+    document.body.append(button);
+    onTestFinished(() => button.remove());
+
+    show();
+    expect(button.matches(selector!)).toBe(false);
+    await userEvent.click(play());
+    expect(button.matches(selector!)).toBe(true);
   });
 
   it('o crédito cita o vídeo e leva ao canal', () => {

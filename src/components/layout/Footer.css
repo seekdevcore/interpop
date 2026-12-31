@@ -4,6 +4,11 @@
   margin-top: auto;
 }
 
+/* O contorno padrão é da cor do fundo do rodapé e sumiria. */
+.footer :focus-visible {
+  outline-color: var(--clr-on-panel);
+}
+
 /* Top section */
 .footer__top {
   display: grid;

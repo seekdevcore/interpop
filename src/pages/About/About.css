@@ -232,6 +232,19 @@
   border: 0;
 }
 
+/* O botão do VLibras mora no meio da borda direita e, até 1252 px de largura,
+   fica sobre os controles do vídeo. Com o vídeo aberto, ele desce para perto do
+   canto. O `transform` faz do `div` dele a referência do botão, que é `fixed`
+   lá dentro. */
+@media (max-width: 1280px) {
+  body:has(.about-video__frame iframe) #vlibras-access-wrapper {
+    position: fixed;
+    top: 0;
+    right: 0;
+    transform: translateY(calc(100dvh - 50vh - 92px));
+  }
+}
+
 .about-video__cover {
   display: flex;
   flex-direction: column;

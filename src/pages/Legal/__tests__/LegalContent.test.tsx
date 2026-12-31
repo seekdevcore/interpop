@@ -1,7 +1,7 @@
 /**
  * Política de Privacidade: o que ela tem de dizer sobre o Entrar com Google
  * (revisão de segurança do PR #79, item LGPD; ADR-048), o vídeo do YouTube na
- * página Sobre e o tema guardado no navegador.
+ * página Sobre, o VLibras e o tema guardado no navegador.
  *
  * - Art. 33 da LGPD: usar o botão leva os dados ao Google, fora do Brasil.
  *   A política tem de dizer que há transferência internacional e com que base.
@@ -87,6 +87,30 @@ describe('Política de Privacidade e o vídeo do YouTube no Sobre (F5)', () => {
     const text = sectionText(/^6\. Cookies/);
     expect(text).toContain('o vídeo só carrega depois do clique');
     expect(text).toContain('guarda preferências na memória do seu navegador');
+  });
+});
+
+describe('Política de Privacidade e o VLibras', () => {
+  it('o item 5 diz quem recebe dados, quais e com que base', () => {
+    render(<LegalContent type="privacidade" />);
+    const sharing = sectionList(/5\. Compartilhamento com terceiros/);
+    const item = within(sharing).getByText('VLibras').closest('li');
+    expect(item).not.toBeNull();
+    expect(item).toHaveTextContent(/em todas as páginas/);
+    expect(item).toHaveTextContent(/jsDelivr/);
+    expect(item).toHaveTextContent(/endereço IP/);
+    expect(item).toHaveTextContent(/o texto em que você clicar/);
+    expect(item).toHaveTextContent(/transferência internacional/i);
+    expect(item).toHaveTextContent(/Lei 13\.146\/2015, art\. 63/);
+    expect(item).toHaveTextContent(/Art\. 33, IX/);
+    expect(item).toHaveTextContent(/Art\. 7º, II/);
+  });
+
+  it('o item 6 diz o que ele guarda no navegador', () => {
+    render(<LegalContent type="privacidade" />);
+    expect(sectionText(/^6\. Cookies/)).toContain(
+      'Se você abrir o VLibras, ele guarda as próprias preferências',
+    );
   });
 });
 
