@@ -34,7 +34,7 @@
 
 .search-state__retry {
   background: var(--clr-primary);
-  color: var(--clr-white);
+  color: var(--clr-on-primary);
   padding: var(--sp-2) var(--sp-4);
   border-radius: var(--radius-md);
   font-weight: 500;
@@ -42,7 +42,7 @@
 }
 
 .search-state__retry:hover:not(:disabled) {
-  background: var(--clr-primary-dark);
+  background: var(--clr-primary-hover);
 }
 
 .search-state__retry:disabled {

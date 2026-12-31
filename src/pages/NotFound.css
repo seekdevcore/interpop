@@ -12,7 +12,7 @@
   text-transform: uppercase;
   letter-spacing: 0.12em;
   font-weight: 600;
-  color: var(--clr-primary);
+  color: var(--clr-primary-text);
   margin-bottom: var(--sp-3);
 }
 
@@ -63,7 +63,7 @@
 }
 
 .not-found__link {
-  color: var(--clr-primary);
+  color: var(--clr-primary-text);
   text-decoration: underline;
   text-underline-offset: 2px;
 }

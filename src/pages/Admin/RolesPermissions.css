@@ -5,7 +5,7 @@
   --perm-gutter: var(--sp-6);
   position: relative; /* prende o .admin__sr-only ao cartão */
   overflow: hidden;
-  background: var(--clr-white);
+  background: var(--clr-surface);
   border: 1px solid var(--clr-border);
   border-radius: var(--radius-lg);
 }
@@ -51,7 +51,7 @@
   display: grid;
   place-items: center;
   background: var(--clr-primary-50);
-  color: var(--clr-primary);
+  color: var(--clr-primary-text);
 }
 
 .admin-perms__mark {
@@ -65,7 +65,7 @@
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  color: var(--clr-primary);
+  color: var(--clr-primary-text);
 }
 
 .admin-perms__pill {
@@ -139,7 +139,7 @@
 
 .admin-perms__toggle[aria-pressed='true'] {
   background: var(--clr-success-soft);
-  color: #047857;
+  color: var(--clr-success-text);
 }
 
 .admin-perms__toggle:not([aria-disabled]):hover {
@@ -148,7 +148,7 @@
 }
 
 .admin-perms__toggle:focus-visible {
-  outline: 2px solid var(--clr-primary);
+  outline: 2px solid var(--clr-primary-text);
   outline-offset: 2px;
 }
 
@@ -166,7 +166,7 @@
   height: 16px;
   border: 1px solid var(--clr-border);
   border-radius: var(--radius-full);
-  background: var(--clr-white);
+  background: var(--clr-surface);
   color: var(--clr-muted);
 }
 
@@ -223,7 +223,7 @@
   border-radius: var(--radius-md);
   border-spacing: 0;
   overflow: hidden;
-  background: var(--clr-white);
+  background: var(--clr-surface);
   font-size: var(--text-sm);
 }
 
@@ -274,7 +274,7 @@
 
 .admin-perms__group-title svg {
   flex: none;
-  color: var(--clr-primary);
+  color: var(--clr-primary-text);
 }
 
 .admin-perms__group-title small {
@@ -295,7 +295,7 @@
   gap: var(--sp-4);
   align-items: center;
   padding: var(--sp-5);
-  background: var(--clr-white);
+  background: var(--clr-surface);
   border: 1px solid var(--clr-border);
   border-radius: var(--radius-md);
 }
@@ -327,7 +327,7 @@
 
 .admin-perms__card {
   padding: var(--sp-4);
-  background: var(--clr-white);
+  background: var(--clr-surface);
   border: 1px solid var(--clr-border);
   border-radius: var(--radius-md);
 }

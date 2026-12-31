@@ -274,7 +274,7 @@ export function MetricsDashboard({ metrics }: MetricsDashboardProps) {
                   paddingAngle={visibleCategories.length > 1 ? 3 : 0}
                   startAngle={90}
                   endAngle={-270}
-                  stroke="var(--clr-white)"
+                  stroke="var(--clr-surface)"
                   strokeWidth={2}
                   isAnimationActive={false}
                 />

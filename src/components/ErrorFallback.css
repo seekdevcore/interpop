@@ -16,7 +16,7 @@
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  color: var(--clr-primary);
+  color: var(--clr-primary-text);
   margin: 0 0 var(--sp-3);
 }
 
@@ -62,12 +62,12 @@
 
 .error-fallback__btn--primary {
   background: var(--clr-primary);
-  color: var(--clr-white);
+  color: var(--clr-on-primary);
   border-color: var(--clr-primary);
 }
 
 .error-fallback__btn--primary:hover {
-  background: var(--clr-primary-dark);
+  background: var(--clr-primary-hover);
 }
 
 .error-fallback__btn--ghost {
@@ -77,8 +77,8 @@
 }
 
 .error-fallback__btn--ghost:hover {
-  border-color: var(--clr-primary);
-  color: var(--clr-primary);
+  border-color: var(--clr-primary-text);
+  color: var(--clr-primary-text);
 }
 
 .error-fallback__details {

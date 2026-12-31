@@ -15,7 +15,7 @@
   font-weight: 700;
   letter-spacing: 0.18em;
   text-transform: uppercase;
-  color: var(--clr-primary);
+  color: var(--clr-primary-text);
 }
 
 .newsletter-page__title {
@@ -31,7 +31,7 @@
 
 .newsletter-page__title em {
   font-style: italic;
-  color: var(--clr-primary);
+  color: var(--clr-primary-text);
 }
 
 .newsletter-page__lede {
@@ -45,19 +45,19 @@
 
 /* ── Form ── */
 .newsletter-page__form {
-  background: var(--clr-primary);
+  background: var(--clr-panel-raised);
   border-radius: var(--radius-xl);
   padding: var(--sp-8);
   display: flex;
   flex-direction: column;
   gap: var(--sp-3);
-  color: var(--clr-white);
+  color: var(--clr-on-panel);
 }
 
 .newsletter-page__label {
   font-size: var(--text-sm);
   font-weight: 600;
-  color: rgba(255, 255, 255, 0.85);
+  color: var(--clr-on-panel-85);
 }
 
 .newsletter-page__field {
@@ -76,9 +76,9 @@
   min-width: 240px;
   padding: var(--sp-3) var(--sp-4);
   border-radius: var(--radius-md);
-  border: 1.5px solid rgba(255, 255, 255, 0.2);
-  background: rgba(255, 255, 255, 0.08);
-  color: var(--clr-white);
+  border: 1.5px solid var(--clr-on-panel-20);
+  background: var(--clr-on-panel-08);
+  color: var(--clr-on-panel);
   font-size: var(--text-base);
   outline: none;
   transition:
@@ -87,17 +87,17 @@
 }
 
 .newsletter-page__field input::placeholder {
-  color: rgba(255, 255, 255, 0.45);
+  color: var(--clr-on-panel-45);
 }
 
 .newsletter-page__field input:focus {
-  border-color: rgba(255, 255, 255, 0.6);
-  background: rgba(255, 255, 255, 0.14);
+  border-color: var(--clr-on-panel-60);
+  background: var(--clr-on-panel-14);
 }
 
 .newsletter-page__privacy {
   font-size: var(--text-xs);
-  color: rgba(255, 255, 255, 0.65);
+  color: var(--clr-on-panel-65);
   line-height: 1.6;
   margin-top: var(--sp-2);
 }
@@ -105,8 +105,8 @@
 .newsletter-page__error {
   font-size: var(--text-sm);
   font-weight: 500;
-  color: #fecaca;
-  background: rgba(220, 38, 38, 0.18);
+  color: var(--clr-on-panel-alert);
+  background: var(--clr-panel-alert);
   padding: var(--sp-2) var(--sp-3);
   border-radius: var(--radius-md);
   margin-top: var(--sp-2);
@@ -126,7 +126,7 @@
   height: 56px;
   border-radius: var(--radius-full);
   background: var(--clr-primary);
-  color: var(--clr-white);
+  color: var(--clr-on-primary);
   display: inline-flex;
   align-items: center;
   justify-content: center;

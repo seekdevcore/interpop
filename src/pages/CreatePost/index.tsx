@@ -354,8 +354,8 @@ export function CreatePost({ editingSlug }: CreatePostProps = {}) {
             margin: '0 var(--sp-6) var(--sp-4)',
             padding: 'var(--sp-3) var(--sp-4)',
             borderRadius: 'var(--radius-md)',
-            background: '#FEE2E2',
-            color: '#991B1B',
+            background: 'var(--clr-error-soft)',
+            color: 'var(--clr-error-text-strong)',
             fontSize: 'var(--text-sm)',
             fontWeight: 500,
           }}

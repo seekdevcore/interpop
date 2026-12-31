@@ -15,7 +15,7 @@
   gap: var(--sp-4);
   margin-bottom: var(--sp-10);
   padding-bottom: var(--sp-8);
-  border-bottom: 2px solid var(--clr-primary);
+  border-bottom: 2px solid var(--clr-primary-text);
 }
 
 .about-page__eyebrow {
@@ -24,7 +24,7 @@
   font-weight: 700;
   letter-spacing: 0.18em;
   text-transform: uppercase;
-  color: var(--clr-primary);
+  color: var(--clr-primary-text);
 }
 
 .about-page__title {
@@ -40,7 +40,7 @@
 
 .about-page__title em {
   font-style: italic;
-  color: var(--clr-primary);
+  color: var(--clr-primary-text);
 }
 
 /* ─── Conteúdo reutilizável (página + modal) ─── */
@@ -90,7 +90,7 @@
 
 .about-content__pillars li {
   padding: var(--sp-3) var(--sp-4);
-  border-left: 3px solid var(--clr-primary);
+  border-left: 3px solid var(--clr-primary-text);
   background: var(--clr-primary-50);
   border-radius: 0 var(--radius-md) var(--radius-md) 0;
   font-size: var(--text-base);
@@ -98,7 +98,7 @@
 }
 
 .about-content__pillars strong {
-  color: var(--clr-primary);
+  color: var(--clr-primary-text);
   font-weight: 700;
 }
 

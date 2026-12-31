@@ -48,7 +48,7 @@
   display: block;
   flex-shrink: 0;
   padding: var(--sp-2);
-  background: var(--clr-white);
+  background: var(--clr-qr);
   border: 1px solid var(--clr-border);
   border-radius: var(--radius-md);
 }
@@ -93,13 +93,13 @@
   font: inherit;
   font-size: var(--text-sm);
   font-weight: 500;
-  color: var(--clr-primary);
+  color: var(--clr-primary-text);
   text-decoration: underline;
   text-underline-offset: 2px;
   cursor: pointer;
 }
 .mfa-link:hover {
-  color: var(--clr-primary-dark);
+  color: var(--clr-primary-text-strong);
 }
 
 .mfa-campo {
@@ -126,7 +126,7 @@
 .mfa-status--linha:not(:empty) {
   margin-top: var(--sp-1);
   font-weight: 600;
-  color: var(--clr-primary-dark);
+  color: var(--clr-primary-text-strong);
 }
 
 /* Os 10 códigos em duas colunas, numerados. */

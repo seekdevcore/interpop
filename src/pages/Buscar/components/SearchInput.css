@@ -38,9 +38,9 @@
 }
 
 .search-input__field:focus-within {
-  border-color: var(--clr-primary);
+  border-color: var(--clr-primary-text);
   box-shadow:
-    0 0 0 3px color-mix(in srgb, var(--clr-primary) 18%, transparent),
+    0 0 0 3px color-mix(in srgb, var(--clr-primary-text) 18%, transparent),
     var(--shadow-sm);
 }
 
@@ -87,7 +87,7 @@
 .search-input__clear:hover,
 .search-input__clear:focus-visible {
   background: var(--clr-primary-50);
-  color: var(--clr-primary);
+  color: var(--clr-primary-text);
 }
 
 .search-input__hint {

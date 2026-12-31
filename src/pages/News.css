@@ -11,7 +11,7 @@
   gap: var(--sp-2);
   margin-bottom: var(--sp-8);
   padding-bottom: var(--sp-6);
-  border-bottom: 2px solid var(--clr-primary);
+  border-bottom: 2px solid var(--clr-primary-text);
 }
 
 .news-page__eyebrow {
@@ -20,7 +20,7 @@
   font-weight: 700;
   letter-spacing: 0.18em;
   text-transform: uppercase;
-  color: var(--clr-primary);
+  color: var(--clr-primary-text);
 }
 
 .news-page__title {

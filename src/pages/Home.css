@@ -27,7 +27,7 @@
   font-weight: 700;
   letter-spacing: 0.18em;
   text-transform: uppercase;
-  color: var(--clr-primary);
+  color: var(--clr-primary-text);
 }
 
 .home-hero__manifesto {
@@ -43,7 +43,7 @@
 
 .home-hero__manifesto em {
   font-style: italic;
-  color: var(--clr-primary);
+  color: var(--clr-primary-text);
 }
 
 .home-hero__lede {
@@ -90,7 +90,7 @@
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.1em;
-  color: var(--clr-primary);
+  color: var(--clr-primary-text);
 }
 
 .home-featured__note {
@@ -141,7 +141,7 @@
   gap: 5px var(--sp-3);
   margin-bottom: var(--sp-6);
   padding-top: var(--sp-2);
-  border-top: 2px solid var(--clr-primary);
+  border-top: 2px solid var(--clr-primary-text);
 }
 
 .home-news__header h2 {
@@ -209,7 +209,7 @@
   border: 1.5px solid var(--clr-border);
   border-radius: var(--radius-full);
   font-size: var(--text-sm);
-  background: var(--clr-white);
+  background: var(--clr-surface);
   color: var(--clr-text);
   outline: none;
   transition:
@@ -218,7 +218,7 @@
 }
 
 .home-filters__search input:focus {
-  border-color: var(--clr-primary);
+  border-color: var(--clr-primary-text);
   box-shadow: 0 0 0 3px var(--clr-primary-100);
 }
 
@@ -234,7 +234,7 @@
   padding: var(--sp-2) var(--sp-4);
   border-radius: var(--radius-full);
   border: 1.5px solid var(--clr-border);
-  background: var(--clr-white);
+  background: var(--clr-surface);
   color: var(--clr-muted);
   cursor: pointer;
   transition: all var(--t-fast);
@@ -245,8 +245,8 @@
    (especificidade 0,2,0) vence .home-filters__cat--active (0,1,0) e pinta o
    TEXTO com a mesma cor do fundo ativo → palavra sumia ("botão todo escuro"). */
 .home-filters__cat:not(.home-filters__cat--active):hover {
-  border-color: var(--chip-color, var(--clr-primary));
-  color: var(--chip-color, var(--clr-primary));
+  border-color: var(--chip-color, var(--clr-primary-text));
+  color: var(--chip-color, var(--clr-primary-text));
 }
 
 /* Cor por categoria — espelha o sistema --clr-cat-* dos badges dos cards.
@@ -272,7 +272,7 @@
 .home-filters__cat--active {
   background: var(--chip-color, var(--clr-primary));
   border-color: var(--chip-color, var(--clr-primary));
-  color: var(--clr-white);
+  color: var(--clr-on-cat);
 }
 
 /* Feedback de hover no chip ativo: escurece levemente o fundo sólido sem
@@ -343,7 +343,12 @@
 .home-skeleton {
   height: 280px;
   border-radius: var(--radius-lg, 0.75rem);
-  background: linear-gradient(90deg, #f0f0f0 25%, #e0e0e0 50%, #f0f0f0 75%);
+  background: linear-gradient(
+    90deg,
+    var(--clr-skeleton-img) 25%,
+    var(--clr-skeleton-img-shimmer) 50%,
+    var(--clr-skeleton-img) 75%
+  );
   background-size: 200% 100%;
   animation: skeleton-shimmer 1.5s infinite;
 }

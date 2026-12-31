@@ -2,7 +2,7 @@
   position: sticky;
   top: 0;
   z-index: 200;
-  background: rgba(255, 255, 255, 0.92);
+  background: var(--clr-navbar-bg);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   border-bottom: 1px solid var(--clr-border);
@@ -55,7 +55,7 @@
   background: var(--clr-border);
 }
 .navbar__link--active {
-  color: var(--clr-primary);
+  color: var(--clr-primary-text);
   font-weight: 600;
   background: var(--clr-primary-50);
 }
@@ -97,7 +97,7 @@
   padding: var(--sp-4) var(--sp-6) var(--sp-6);
   gap: var(--sp-1);
   border-top: 1px solid var(--clr-border);
-  background: var(--clr-white);
+  background: var(--clr-surface);
   /* A barra é fixa no topo: em tela baixa (celular deitado, zoom alto) o menu
      passaria do fim da janela sem ter como rolar até "Sair". */
   max-height: calc(100dvh - var(--navbar-h));
@@ -116,7 +116,7 @@
 }
 
 .navbar__mobile-link:hover {
-  color: var(--clr-primary);
+  color: var(--clr-primary-text);
   background: var(--clr-primary-50);
 }
 
@@ -144,7 +144,7 @@
 
 /* Mobile admin link */
 .navbar__mobile-link--admin {
-  color: var(--clr-primary);
+  color: var(--clr-primary-text);
   font-weight: 600;
 }
 
@@ -195,8 +195,8 @@
 
 .navbar-menu__trigger:hover,
 .navbar-menu--open .navbar-menu__trigger {
-  background: var(--clr-white);
-  border-color: var(--clr-primary);
+  background: var(--clr-surface);
+  border-color: var(--clr-primary-text);
 }
 
 .navbar-menu__avatar {
@@ -204,7 +204,7 @@
   height: 28px;
   border-radius: var(--radius-full);
   background: var(--clr-primary);
-  color: var(--clr-white);
+  color: var(--clr-on-primary);
   font-weight: 700;
   font-size: var(--text-xs);
   display: flex;
@@ -233,12 +233,10 @@
   top: calc(100% + 8px);
   right: 0;
   min-width: 260px;
-  background: var(--clr-white);
+  background: var(--clr-surface);
   border: 1px solid var(--clr-border);
   border-radius: var(--radius-lg);
-  box-shadow:
-    0 4px 16px rgba(0, 0, 0, 0.08),
-    0 1px 3px rgba(0, 0, 0, 0.04);
+  box-shadow: var(--shadow-menu);
   padding: var(--sp-2);
   opacity: 0;
   visibility: hidden;
@@ -274,7 +272,7 @@
 .navbar-menu__header-username {
   font-size: var(--text-xs);
   font-weight: 600;
-  color: var(--clr-primary);
+  color: var(--clr-primary-text);
   margin: 2px 0 0;
 }
 
@@ -317,11 +315,11 @@
 }
 
 .navbar-menu__item--danger {
-  color: #b91c1c;
+  color: var(--clr-error-text);
 }
 
 .navbar-menu__item--danger:hover {
-  background: #fef2f2;
+  background: var(--clr-error-tint);
 }
 
 /* Ícone do item (lucide-react, 16px). Cinza para não competir com o texto;

@@ -9,7 +9,7 @@
 
 /* ─── Sidebar ─── */
 .admin__sidebar {
-  background: var(--clr-primary-dark);
+  background: var(--clr-panel);
   display: flex;
   flex-direction: column;
   padding: var(--sp-6) 0;
@@ -21,12 +21,12 @@
 
 /* O contorno padrão é da cor do fundo da barra e sumiria. */
 .admin__sidebar :focus-visible {
-  outline-color: var(--clr-white);
+  outline-color: var(--clr-on-panel);
 }
 
 .admin__brand {
   padding: 0 var(--sp-6) var(--sp-6);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  border-bottom: 1px solid var(--clr-on-panel-10);
   display: flex;
   align-items: center;
   gap: var(--sp-3);
@@ -45,8 +45,8 @@
 .admin__brand-badge {
   font-size: var(--text-xs);
   font-weight: 700;
-  background: rgba(255, 255, 255, 0.15);
-  color: rgba(255, 255, 255, 0.8);
+  background: var(--clr-on-panel-15);
+  color: var(--clr-on-panel-80);
   padding: 2px 8px;
   border-radius: var(--radius-full);
   text-transform: uppercase;
@@ -62,13 +62,13 @@
   height: 36px;
   margin-left: auto;
   border-radius: var(--radius-md);
-  background: rgba(255, 255, 255, 0.08);
-  color: var(--clr-white);
+  background: var(--clr-on-panel-08);
+  color: var(--clr-on-panel);
   cursor: pointer;
 }
 
 .admin__menu-close:hover {
-  background: rgba(255, 255, 255, 0.16);
+  background: var(--clr-on-panel-16);
 }
 
 /* Nav */
@@ -88,7 +88,7 @@
   border-radius: var(--radius-lg);
   font-size: var(--text-sm);
   font-weight: 600;
-  color: rgba(255, 255, 255, 0.65);
+  color: var(--clr-on-panel-65);
   background: none;
   border: none;
   cursor: pointer;
@@ -104,36 +104,36 @@
   flex-shrink: 0;
 }
 .admin__nav-item:hover {
-  background: rgba(255, 255, 255, 0.08);
-  color: var(--clr-white);
+  background: var(--clr-on-panel-08);
+  color: var(--clr-on-panel);
 }
 .admin__nav-item--active {
   /* Traço reto à esquerda: a cor de fundo sozinha não basta para marcar o item. */
   background:
-    linear-gradient(var(--clr-white), var(--clr-white)) left center / 3px 50%
-      no-repeat,
-    rgba(255, 255, 255, 0.14);
-  color: var(--clr-white);
+    linear-gradient(var(--clr-inverse), var(--clr-inverse)) left center / 3px
+      50% no-repeat,
+    var(--clr-on-panel-14);
+  color: var(--clr-on-panel);
 }
 
 .admin__nav-badge {
   margin-left: auto;
   font-size: var(--text-xs);
   font-weight: 700;
-  background: rgba(255, 255, 255, 0.18);
-  color: var(--clr-white);
+  background: var(--clr-on-panel-18);
+  color: var(--clr-on-panel);
   padding: 2px 8px;
   border-radius: var(--radius-full);
 }
 
 .admin__nav-badge--danger {
-  background: #dc2626;
+  background: var(--clr-danger);
 }
 
 /* Sidebar footer */
 .admin__sidebar-footer {
   padding: var(--sp-5) var(--sp-4);
-  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  border-top: 1px solid var(--clr-on-panel-10);
   display: flex;
   flex-direction: column;
   /* Os botões abaixo já têm 12px de padding vertical. */
@@ -149,11 +149,11 @@
 .admin__user-name {
   font-size: var(--text-sm);
   font-weight: 700;
-  color: var(--clr-white);
+  color: var(--clr-on-panel);
 }
 .admin__user-role {
   font-size: var(--text-xs);
-  color: rgba(255, 255, 255, 0.65);
+  color: var(--clr-on-panel-65);
 }
 
 .admin__footer-actions {
@@ -174,7 +174,7 @@
   border-radius: var(--radius-lg);
   font-size: var(--text-sm);
   font-weight: 600;
-  color: rgba(255, 255, 255, 0.65);
+  color: var(--clr-on-panel-65);
   background: none;
   border: none;
   cursor: pointer;
@@ -189,8 +189,8 @@
 }
 
 .admin__back-link:hover {
-  background: rgba(255, 255, 255, 0.08);
-  color: var(--clr-white);
+  background: var(--clr-on-panel-08);
+  color: var(--clr-on-panel);
 }
 
 /* ─── Main content ─── */
@@ -223,7 +223,7 @@
   height: 44px;
   border: 1px solid var(--clr-border);
   border-radius: var(--radius-md);
-  background: var(--clr-white);
+  background: var(--clr-surface);
   color: var(--clr-text);
   cursor: pointer;
 }
@@ -260,7 +260,7 @@
 }
 
 .admin__crumbs a:hover {
-  color: var(--clr-primary);
+  color: var(--clr-primary-text);
   text-decoration: underline;
 }
 
@@ -288,7 +288,7 @@
 }
 
 .admin__stat-card {
-  background: var(--clr-white);
+  background: var(--clr-surface);
   border: 1px solid var(--clr-border);
   border-radius: var(--radius-xl);
   padding: var(--sp-5);
@@ -303,8 +303,8 @@
 }
 
 .admin__stat-card--danger {
-  border-color: #fca5a5;
-  background: #fff5f5;
+  border-color: var(--clr-error-line);
+  background: var(--clr-error-wash);
 }
 
 /* Ícone de 20px num quadrado de 40px com fundo na cor do card. */
@@ -316,12 +316,12 @@
   height: 40px;
   border-radius: var(--radius-lg);
   background: var(--clr-primary-100);
-  color: var(--clr-primary);
+  color: var(--clr-primary-text);
 }
 
 .admin__stat-card--danger .admin__stat-icon {
-  background: #fee2e2;
-  color: #dc2626;
+  background: var(--clr-error-soft);
+  color: var(--clr-error);
 }
 
 /* dl semântico (dt=rótulo, dd=valor). column-reverse mantém o valor no topo
@@ -387,14 +387,14 @@
   border: 1.5px solid var(--clr-border);
   border-radius: var(--radius-full);
   font: inherit;
-  background: var(--clr-white);
+  background: var(--clr-surface);
   color: var(--clr-text);
   cursor: pointer;
 }
 
 .admin__filter select:focus-visible {
-  border-color: var(--clr-primary);
-  outline: 2px solid var(--clr-primary);
+  border-color: var(--clr-primary-text);
+  outline: 2px solid var(--clr-primary-text);
   outline-offset: 2px;
 }
 
@@ -438,7 +438,7 @@
   border: 1.5px solid var(--clr-border);
   border-radius: var(--radius-full);
   font-size: var(--text-sm);
-  background: var(--clr-white);
+  background: var(--clr-surface);
   outline: none;
   transition:
     border-color var(--t-fast),
@@ -447,7 +447,7 @@
 }
 
 .admin__search input:focus {
-  border-color: var(--clr-primary);
+  border-color: var(--clr-primary-text);
   box-shadow: 0 0 0 3px var(--clr-primary-100);
 }
 
@@ -483,7 +483,7 @@
 .admin__section h2 span {
   font-size: var(--text-sm);
   font-weight: 600;
-  color: var(--clr-white);
+  color: var(--clr-on-primary);
   background: var(--clr-primary);
   padding: 2px 10px;
   border-radius: var(--radius-full);
@@ -492,7 +492,7 @@
 /* Table */
 .admin__table-wrapper {
   position: relative; /* prende os .admin__sr-only à área que rola */
-  background: var(--clr-white);
+  background: var(--clr-surface);
   border: 1px solid var(--clr-border);
   border-radius: var(--radius-xl);
   /* Se as colunas não couberem, a tabela rola e "Ações" fica à vista. */
@@ -540,7 +540,7 @@
 .admin__table .admin__cell-actions {
   position: sticky;
   right: 0;
-  background: var(--clr-white);
+  background: var(--clr-surface);
 }
 .admin__table th.admin__cell-actions,
 .admin__table tr:hover .admin__cell-actions {
@@ -556,7 +556,7 @@
   list-style: none;
   margin: 0;
   padding: 0;
-  background: var(--clr-white);
+  background: var(--clr-surface);
   border: 1px solid var(--clr-border);
   border-radius: var(--radius-xl);
 }
@@ -608,7 +608,7 @@
 }
 .admin__row-menu-button:hover,
 .admin__row-menu-button[aria-expanded='true'] {
-  color: var(--clr-primary);
+  color: var(--clr-primary-text);
   background: var(--clr-primary-100);
 }
 
@@ -617,7 +617,7 @@
   z-index: var(--z-dropdown);
   min-width: 160px;
   padding: var(--sp-1);
-  background: var(--clr-white);
+  background: var(--clr-surface);
   border: 1px solid var(--clr-border);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-lg);
@@ -645,12 +645,12 @@
   background: var(--clr-bg);
 }
 .admin__row-menu-item--danger {
-  color: #b91c1c;
+  color: var(--clr-error-text);
 }
 
 .admin__row-menu-button:focus-visible,
 .admin__row-menu-item:focus-visible {
-  outline: 2px solid var(--clr-primary);
+  outline: 2px solid var(--clr-primary-text);
   outline-offset: -2px;
 }
 
@@ -677,7 +677,7 @@
   height: 40px;
   border-radius: var(--radius-full);
   background: var(--clr-primary);
-  color: var(--clr-white);
+  color: var(--clr-on-primary);
   font-weight: 700;
   font-size: var(--text-sm);
   display: flex;
@@ -692,7 +692,7 @@
   font-size: var(--text-xs);
 }
 .admin__avatar--banned {
-  background: #9ca3af;
+  background: var(--clr-avatar-off);
 }
 
 /* Role badge */
@@ -708,15 +708,15 @@
 
 /* Dev — dourado contido (hierarquia superior ao admin, mas sem grito visual). */
 .admin__role-badge--dev {
-  background: #fef3c7;
-  color: #92400e;
-  border: 1px solid #fcd34d;
+  background: var(--clr-amber-soft);
+  color: var(--clr-amber-text);
+  border: 1px solid var(--clr-amber-line);
   font-weight: 700;
 }
 
 .admin__role-badge--admin {
   background: var(--clr-primary-100);
-  color: var(--clr-primary-dark);
+  color: var(--clr-primary-text-strong);
 }
 
 .admin__role-badge--user {
@@ -727,8 +727,8 @@
 
 /* Redator — terracota suave (distinção visual de admin sem competir). */
 .admin__role-badge--editor {
-  background: #faeeeb;
-  color: #a8554c;
+  background: var(--clr-cat-moda-bg);
+  color: var(--clr-cat-moda);
 }
 
 /* Misc cells */
@@ -754,7 +754,7 @@
 }
 
 .admin__ban-card {
-  background: var(--clr-white);
+  background: var(--clr-surface);
   border: 1px solid var(--clr-border);
   border-radius: var(--radius-xl);
   overflow: hidden;
@@ -793,10 +793,10 @@
 /* ─── Trigger message highlight ─── */
 .admin__trigger-message {
   margin-top: var(--sp-2);
-  border: 1.5px solid #fca5a5;
-  border-left: 4px solid #dc2626;
+  border: 1.5px solid var(--clr-error-line);
+  border-left: 4px solid var(--clr-error);
   border-radius: 0 var(--radius-lg) var(--radius-lg) 0;
-  background: #fff5f5;
+  background: var(--clr-error-wash);
   padding: var(--sp-4);
 }
 
@@ -839,8 +839,8 @@
 }
 
 .admin__subtab--active {
-  color: var(--clr-primary);
-  border-bottom-color: var(--clr-primary);
+  color: var(--clr-primary-text);
+  border-bottom-color: var(--clr-primary-text);
 }
 
 .admin__subtab-count {
@@ -855,7 +855,7 @@
 
 .admin__subtab--active .admin__subtab-count {
   background: var(--clr-primary-100);
-  color: var(--clr-primary);
+  color: var(--clr-primary-text);
 }
 
 /* ──────────────────────────────────────────────────────────────────────
@@ -913,9 +913,9 @@
 }
 
 .metrics__view-btn--active {
-  background: var(--clr-white);
-  color: var(--clr-primary);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+  background: var(--clr-surface);
+  color: var(--clr-primary-text);
+  box-shadow: var(--shadow-xs);
 }
 
 /* ── Segmented period switcher (Linear) ── */
@@ -947,9 +947,9 @@
 }
 
 .metrics__period-btn--active {
-  background: var(--clr-white);
-  color: var(--clr-primary);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+  background: var(--clr-surface);
+  color: var(--clr-primary-text);
+  box-shadow: var(--shadow-xs);
 }
 
 /* ── Section eyebrows ── */
@@ -981,7 +981,7 @@
 }
 
 .metrics__hero-card {
-  background: var(--clr-white);
+  background: var(--clr-surface);
   border: 1px solid var(--clr-border);
   border-radius: var(--radius-lg);
   padding: var(--sp-5);
@@ -1074,7 +1074,7 @@
 }
 
 .metrics__small-card {
-  background: var(--clr-white);
+  background: var(--clr-surface);
   border: 1px solid var(--clr-border);
   border-radius: var(--radius-md);
   padding: var(--sp-4);
@@ -1105,7 +1105,7 @@
 /* ── Per-article ranking with inline bar chart (Plausible) ── */
 .metrics__ranking {
   container-type: inline-size; /* as colunas seguem a largura do cartão */
-  background: var(--clr-white);
+  background: var(--clr-surface);
   border: 1px solid var(--clr-border);
   border-radius: var(--radius-lg);
   overflow: hidden;
@@ -1144,7 +1144,7 @@
 }
 
 .metrics__ranking-row:hover {
-  background: rgba(25, 20, 76, 0.02);
+  background: var(--clr-row-hover);
 }
 
 /* Inline bar — proportional background to visualize view share */
@@ -1179,7 +1179,7 @@
   font-size: var(--text-xs);
   font-weight: 700;
   color: var(--clr-muted);
-  background: var(--clr-white);
+  background: var(--clr-surface);
   border: 1px solid var(--clr-border);
   width: 24px;
   height: 24px;
@@ -1225,7 +1225,7 @@
 
 .metrics__ranking-engagement {
   font-weight: 700;
-  color: var(--clr-primary);
+  color: var(--clr-primary-text);
 }
 
 /* Pela largura do cartão, não da tela: a 769px o menu lateral volta e sobra
@@ -1248,7 +1248,7 @@
 
 /* ── Empty state ── */
 .metrics__empty {
-  background: var(--clr-white);
+  background: var(--clr-surface);
   border: 1px dashed var(--clr-border);
   border-radius: var(--radius-lg);
   padding: var(--sp-10) var(--sp-6);
@@ -1283,7 +1283,12 @@
 .metrics__skeleton-card {
   height: 140px;
   border-radius: var(--radius-lg);
-  background: linear-gradient(90deg, #f0f0f0 25%, #e6e6e6 50%, #f0f0f0 75%);
+  background: linear-gradient(
+    90deg,
+    var(--clr-skeleton-img) 25%,
+    var(--clr-skeleton-kpi-shimmer) 50%,
+    var(--clr-skeleton-img) 75%
+  );
   background-size: 200% 100%;
   animation: skeleton-shimmer 1.5s infinite;
 }
@@ -1324,7 +1329,7 @@
 }
 
 .dash__card {
-  background: var(--clr-white);
+  background: var(--clr-surface);
   border: 1px solid var(--clr-border);
   border-radius: var(--radius-lg);
   padding: var(--sp-6) var(--sp-5) var(--sp-5);
@@ -1559,7 +1564,7 @@
   font-weight: 700;
   color: var(--clr-muted);
   border: 1px solid var(--clr-border);
-  background: var(--clr-white);
+  background: var(--clr-surface);
   width: 22px;
   height: 22px;
   border-radius: var(--radius-full);
@@ -1599,7 +1604,7 @@
   font-family: var(--font-display);
   font-variant-numeric: tabular-nums;
   font-weight: 700;
-  color: var(--clr-primary);
+  color: var(--clr-primary-text);
   font-size: var(--text-base);
   letter-spacing: -0.01em;
 }
@@ -1615,7 +1620,7 @@
 
 /* Soften the active-dot ring so it doesn't pop a hard circle on hover */
 .dash .recharts-active-dot {
-  filter: drop-shadow(0 1px 4px rgba(25, 20, 76, 0.18));
+  filter: drop-shadow(var(--shadow-chart-dot));
 }
 
 .admin__trigger-message-label {
@@ -1626,7 +1631,7 @@
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  color: #b91c1c;
+  color: var(--clr-error-text);
   margin-bottom: var(--sp-3);
 }
 
@@ -1634,7 +1639,7 @@
   font-family: var(--font-serif);
   font-size: var(--text-sm);
   font-optical-sizing: auto;
-  color: #7f1d1d;
+  color: var(--clr-error-text-deep);
   line-height: 1.65;
   margin: 0;
   padding: 0;
@@ -1644,11 +1649,11 @@
 
 /* Ban modal: trigger field */
 .admin__ban-trigger {
-  border-color: #fca5a5;
+  border-color: var(--clr-error-line);
 }
 .admin__ban-trigger:focus {
-  border-color: #dc2626;
-  box-shadow: 0 0 0 3px #fee2e2;
+  border-color: var(--clr-error);
+  box-shadow: 0 0 0 3px var(--clr-error-soft);
 }
 
 .admin__label-optional {
@@ -1659,58 +1664,59 @@
 
 /* API error */
 .admin__api-error {
-  background: #fff5f5;
-  border: 1px solid #fca5a5;
+  background: var(--clr-error-wash);
+  border: 1px solid var(--clr-error-line);
   border-radius: var(--radius-md);
   padding: var(--sp-3) var(--sp-4);
-  color: #b91c1c;
+  color: var(--clr-error-text);
   font-size: var(--text-sm);
 }
 
 /* Auth error (login page) */
 .auth-error {
-  background: #fff5f5;
-  border: 1px solid #fca5a5;
+  background: var(--clr-error-wash);
+  border: 1px solid var(--clr-error-line);
   border-radius: var(--radius-md);
   padding: var(--sp-3) var(--sp-4);
-  color: #b91c1c;
+  color: var(--clr-error-text);
   font-size: var(--text-sm);
 }
 
 /* Logout danger link */
 .admin__back-link--danger {
-  color: rgba(252, 165, 165, 0.8);
+  color: var(--clr-on-panel-error-80);
 }
 .admin__back-link--danger:hover {
-  background: rgba(252, 165, 165, 0.12);
-  color: #fca5a5;
+  background: var(--clr-on-panel-error-12);
+  color: var(--clr-on-panel-error);
 }
 
 /* Action buttons */
 .admin__ban-btn {
-  color: #dc2626 !important;
-  border-color: #dc2626 !important;
+  color: var(--clr-error) !important;
+  border-color: var(--clr-error) !important;
 }
 .admin__ban-btn:hover {
-  background: #fff5f5 !important;
+  background: var(--clr-error-wash) !important;
 }
 .admin__unban-btn {
   /* Tom do Auth.css: o --clr-success dá menos de 4,5:1 sobre --clr-bg. */
-  color: #047857 !important;
+  color: var(--clr-success-text) !important;
 }
 
 .admin__confirm-ban,
 .admin__danger-btn {
-  background: #dc2626 !important;
+  background: var(--clr-danger) !important;
+  color: var(--clr-on-danger) !important;
 }
 .admin__confirm-ban:hover,
 .admin__danger-btn:hover {
-  background: #b91c1c !important;
+  background: var(--clr-danger-hover) !important;
 }
 
 /* Empty */
 .admin__empty {
-  background: var(--clr-white);
+  background: var(--clr-surface);
   border: 1px solid var(--clr-border);
   border-radius: var(--radius-xl);
   padding: var(--sp-12);
@@ -1758,7 +1764,7 @@
 }
 
 .admin__ban-reason:focus {
-  border-color: var(--clr-primary);
+  border-color: var(--clr-primary-text);
   box-shadow: 0 0 0 3px var(--clr-primary-100);
 }
 
@@ -1767,9 +1773,9 @@
   align-items: flex-start;
   gap: var(--sp-2);
   font-size: var(--text-xs);
-  color: #92400e;
-  background: #fffbeb;
-  border: 1px solid #fcd34d;
+  color: var(--clr-amber-text);
+  background: var(--clr-amber-tint);
+  border: 1px solid var(--clr-amber-line);
   border-radius: var(--radius-md);
   padding: var(--sp-3) var(--sp-4);
   line-height: 1.6;
@@ -1798,7 +1804,7 @@
   border: 1.5px solid var(--clr-border);
   border-radius: var(--radius-md);
   overflow: hidden;
-  background: var(--clr-white);
+  background: var(--clr-surface);
 }
 
 .admin-posts__seg-btn {
@@ -1806,7 +1812,7 @@
   font-size: var(--text-sm);
   font-weight: 600;
   color: var(--clr-muted);
-  background: var(--clr-white);
+  background: var(--clr-surface);
   border: none;
   border-right: 1.5px solid var(--clr-border);
   cursor: pointer;
@@ -1824,7 +1830,7 @@
 
 .admin-posts__seg-btn--active {
   background: var(--clr-primary);
-  color: var(--clr-white);
+  color: var(--clr-on-primary);
 }
 
 /* Matéria excluída, antes de sair da lista (FADE_MS em usePostDeletion.ts). */
@@ -1906,7 +1912,7 @@
 }
 
 .admin-posts__title-link:hover {
-  color: var(--clr-primary);
+  color: var(--clr-primary-text);
 }
 
 .admin-posts__excerpt {
@@ -1944,13 +1950,13 @@
 }
 
 .admin-posts__status--published {
-  background: #ecfdf5;
-  color: #047857;
+  background: var(--clr-success-tint);
+  color: var(--clr-success-text);
 }
 
 .admin-posts__status--draft {
-  background: #fef3c7;
-  color: #92400e;
+  background: var(--clr-amber-soft);
+  color: var(--clr-amber-text);
 }
 
 /* ─── Responsive ─── */
@@ -1995,7 +2001,7 @@
     position: fixed;
     inset: 0;
     z-index: var(--z-navbar);
-    background: rgba(16, 13, 54, 0.45);
+    background: var(--clr-backdrop-navy);
   }
 
   /* Cartões de resumo compactos (P10): só rótulo e número, em 2×2; onde são

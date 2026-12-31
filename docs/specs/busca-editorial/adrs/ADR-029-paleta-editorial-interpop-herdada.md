@@ -6,6 +6,7 @@
 - **Stakeholders**: ui-ux-architect (autor), frontend-architect, code-implementer
 - **Layer**: UI/UX
 - **Supersedes**: nenhuma (v2 propunha paleta ardósia `#1e3a5f` + Lora — rejeitada)
+- **Superseded in part by**: [ADR-057](../../../planning/adrs/ADR-057-cores-por-papel-e-tema-escuro.md) (2026-12-31) — só os valores do bloco `html.dark`; o resto continua valendo
 
 ## Context
 

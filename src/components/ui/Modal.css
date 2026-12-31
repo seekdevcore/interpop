@@ -1,7 +1,7 @@
 .modal-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.55);
+  background: var(--clr-backdrop);
   backdrop-filter: blur(4px);
   z-index: 500;
   display: flex;
@@ -21,7 +21,7 @@
 }
 
 .modal {
-  background: var(--clr-white);
+  background: var(--clr-surface);
   border-radius: var(--radius-xl);
   box-shadow: var(--shadow-xl);
   width: 100%;

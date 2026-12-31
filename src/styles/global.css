@@ -15,12 +15,30 @@
 
 /* ─── Design Tokens ─── */
 :root {
+  /* ── Cores por papel (ADR-057) ─────────────────────────────────────────
+     Toda cor do site nasce aqui. Fora deste arquivo, só `var(--clr-*)`
+     (src/styles/__tests__/colorTokens.test.ts confere). Cada token tem um
+     sentido só, para o tema escuro trocar valores sem tocar em componente:
+       --clr-primary            preenchimento (botão, barra, marcador)
+       --clr-on-primary         texto e ícone sobre esse preenchimento
+       --clr-primary-text       navy como texto, linha, borda e foco
+       --clr-surface            fundo de cartão, menu, campo e janela
+       --clr-panel / -on-panel  painel navy nos dois temas, e o que vai nele
+       --clr-inverse            elemento branco sobre painel navy
+     `--clr-white` e `--clr-primary-dark` são só paleta: não os use fora
+     daqui. O sufixo numérico é a opacidade em %. */
+
   /* Brand */
   --clr-primary: #19144c;
   --clr-primary-dark: #100d36;
   --clr-primary-light: #2d2675;
   --clr-primary-50: #eef0f8;
   --clr-primary-100: #dde0f0;
+  --clr-primary-hover: var(--clr-primary-dark);
+  --clr-on-primary: var(--clr-white);
+  --clr-on-primary-35: rgba(255, 255, 255, 0.35);
+  --clr-primary-text: var(--clr-primary);
+  --clr-primary-text-strong: var(--clr-primary-dark);
 
   /* Neutrals */
   --clr-white: #ffffff;
@@ -37,6 +55,103 @@
   --clr-error: #dc2626;
   --clr-error-soft: #fee2e2; /* surface for error toasts/alerts (U14) */
   --clr-border-soft: #f1f3f5; /* mais clara que --clr-border, p/ chips/code */
+
+  /* Erro: texto (três forças), linha, fundos e preenchimento de botão */
+  --clr-error-text: #b91c1c;
+  --clr-error-text-strong: #991b1b;
+  --clr-error-text-deep: #7f1d1d;
+  --clr-error-line: #fca5a5;
+  --clr-error-tint: #fef2f2;
+  --clr-error-wash: #fff5f5;
+  --clr-error-ring: rgba(220, 38, 38, 0.1);
+  --clr-danger: #dc2626;
+  --clr-danger-hover: #b91c1c;
+  --clr-on-danger: var(--clr-white);
+
+  /* Sucesso: --clr-success preenche; como texto pequeno ele não dá 4,5:1 */
+  --clr-on-success: var(--clr-white);
+  --clr-success-text: #047857;
+  --clr-success-icon: #16a34a;
+  --clr-success-line: #a7f3d0;
+  --clr-success-tint: #ecfdf5;
+
+  /* Âmbar: selo de dev, rascunho e aviso de banimento */
+  --clr-amber-text: #92400e;
+  --clr-amber-line: #fcd34d;
+  --clr-amber-soft: #fef3c7;
+  --clr-amber-tint: #fffbeb;
+
+  /* Painéis navy: rodapé, menu do Painel, lateral do acesso e convite da
+     newsletter. Continuam escuros nos dois temas. Os véus brancos numerados
+     servem de texto, linha e fundo dentro deles. */
+  --clr-panel: var(--clr-primary-dark);
+  --clr-panel-raised: var(--clr-primary);
+  --clr-panel-raised-88: rgba(25, 20, 76, 0.88);
+  --clr-on-panel: var(--clr-white);
+  --clr-on-panel-90: rgba(255, 255, 255, 0.9);
+  --clr-on-panel-85: rgba(255, 255, 255, 0.85);
+  --clr-on-panel-80: rgba(255, 255, 255, 0.8);
+  --clr-on-panel-70: rgba(255, 255, 255, 0.7);
+  --clr-on-panel-65: rgba(255, 255, 255, 0.65);
+  --clr-on-panel-60: rgba(255, 255, 255, 0.6);
+  --clr-on-panel-50: rgba(255, 255, 255, 0.5);
+  --clr-on-panel-45: rgba(255, 255, 255, 0.45);
+  --clr-on-panel-35: rgba(255, 255, 255, 0.35);
+  --clr-on-panel-24: rgba(255, 255, 255, 0.24);
+  --clr-on-panel-20: rgba(255, 255, 255, 0.2);
+  --clr-on-panel-18: rgba(255, 255, 255, 0.18);
+  --clr-on-panel-16: rgba(255, 255, 255, 0.16);
+  --clr-on-panel-15: rgba(255, 255, 255, 0.15);
+  --clr-on-panel-14: rgba(255, 255, 255, 0.14);
+  --clr-on-panel-12: rgba(255, 255, 255, 0.12);
+  --clr-on-panel-10: rgba(255, 255, 255, 0.1);
+  --clr-on-panel-08: rgba(255, 255, 255, 0.08);
+  --clr-on-panel-success: #86efac;
+  --clr-on-panel-error: #fca5a5;
+  --clr-on-panel-error-80: rgba(252, 165, 165, 0.8);
+  --clr-on-panel-error-12: rgba(252, 165, 165, 0.12);
+  --clr-on-panel-alert: #fecaca;
+  --clr-panel-alert: rgba(220, 38, 38, 0.18);
+
+  /* Elemento branco sobre painel navy (botão "Inscreva-se", seta, marcador).
+     Valores fixos, e não apelidos do navy: não mudam com o tema. */
+  --clr-inverse: var(--clr-white);
+  --clr-inverse-hover: #eef0f8;
+  --clr-on-inverse: #19144c;
+  --clr-on-inverse-22: rgba(25, 20, 76, 0.22);
+
+  /* Barras translúcidas, véus e texto sobre foto */
+  --clr-navbar-bg: rgba(255, 255, 255, 0.92);
+  --clr-toolbar-bg: rgba(255, 255, 255, 0.95);
+  --clr-backdrop: rgba(0, 0, 0, 0.55);
+  --clr-backdrop-navy: rgba(16, 13, 54, 0.45);
+  --clr-on-media: var(--clr-white);
+  --clr-on-media-85: rgba(255, 255, 255, 0.85);
+  --clr-on-media-70: rgba(255, 255, 255, 0.7);
+  --clr-media-scrim-60: rgba(0, 0, 0, 0.6);
+  --clr-media-scrim-45: rgba(0, 0, 0, 0.45);
+  --clr-media-scrim-40: rgba(0, 0, 0, 0.4);
+  --clr-media-scrim-35: rgba(0, 0, 0, 0.35);
+  --clr-media-scrim-28: rgba(0, 0, 0, 0.28);
+
+  /* Comentários. Estes cinzas são os que já apareciam na tela: o CSS citava
+     variáveis --color-* que nunca existiram e caía no valor reserva. */
+  --clr-comment-text: #111;
+  --clr-comment-muted: #6b7280;
+  --clr-comment-faint: #9ca3af;
+  --clr-comment-avatar: #111;
+  --clr-comment-line: #e5e7eb;
+  --clr-comment-field-line: #d1d5db;
+  --clr-comment-hover: #f3f4f6;
+  --clr-like: #e11d48;
+
+  /* Detalhes neutros */
+  --clr-spinner-track: #e5e7eb;
+  --clr-avatar-off: #9ca3af;
+  --clr-step-off: #d5d8de;
+  --clr-row-hover: rgba(25, 20, 76, 0.02);
+  --clr-preview-text: #1f1f1f;
+  --clr-qr: var(--clr-white); /* branco nos dois temas: o leitor precisa */
 
   /* ── Z-index scale (U14) ──────────────────────────────────────────────
      Camadas explícitas evitam guerra de números mágicos (era comum
@@ -74,6 +189,17 @@
   --clr-cat-cultura-digital: #0e7490; /* teal — digital cool (kept) */
   --clr-cat-cultura-digital-bg: #e5f5fa;
   --clr-cat-default: #6b7280; /* editoria sem cor própria, no gráfico */
+  --clr-on-cat: var(--clr-white); /* texto sobre a cor da editoria */
+
+  /* Globo da Home (as cores do canvas estão em globe/geo.ts) */
+  --clr-globe-bg: #100d36;
+  --clr-globe-mid: #19144c;
+  --clr-globe-core: #2d2675;
+  --clr-globe-text: #eceaff;
+  --clr-globe-text-55: rgba(236, 234, 255, 0.55);
+  --clr-globe-line: #b3adf0;
+  --clr-globe-label-bg: rgba(16, 13, 54, 0.78);
+  --clr-globe-label-bg-hover: rgba(45, 38, 117, 0.9);
 
   /* Gráficos e variação de Métricas. O modo escuro só troca estes valores. */
   --clr-chart-1: var(--clr-primary);
@@ -133,6 +259,10 @@
   --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.08);
   --shadow-lg: 0 10px 32px rgba(0, 0, 0, 0.12);
   --shadow-xl: 0 24px 64px rgba(0, 0, 0, 0.18);
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.08);
+  --shadow-badge: 0 1px 2px rgba(0, 0, 0, 0.18);
+  --shadow-menu: 0 4px 16px rgba(0, 0, 0, 0.08), 0 1px 3px rgba(0, 0, 0, 0.04);
+  --shadow-chart-dot: 0 1px 4px rgba(25, 20, 76, 0.18); /* em drop-shadow() */
 
   /* Transitions */
   --ease: cubic-bezier(0.4, 0, 0.2, 1);
@@ -151,11 +281,11 @@
      ADR-029 anti-fork: NÃO redefinir `--clr-primary`, `--font-serif`,
      `--clr-accent` em nenhum lugar de src/pages/Buscar/. */
   --clr-highlight-bg: #ffe9b5;
-  --clr-highlight-on: var(--clr-primary);
+  --clr-highlight-on: var(--clr-primary-text);
   --clr-highlight-ring: var(--clr-accent);
 
   --clr-chip-bg: var(--clr-primary-50);
-  --clr-chip-on: var(--clr-primary);
+  --clr-chip-on: var(--clr-primary-text);
   --clr-chip-bg-hover: var(--clr-primary-100);
   --clr-chip-border: var(--clr-border);
 
@@ -163,6 +293,10 @@
      surface sem virar barra cinza-escura. Shimmer alterna com bg base. */
   --clr-skeleton: #ecedf0;
   --clr-skeleton-shimmer: #f6f7f9;
+  /* Carregamento da Home e dos números do Painel, mais escuro */
+  --clr-skeleton-img: #f0f0f0;
+  --clr-skeleton-img-shimmer: #e0e0e0;
+  --clr-skeleton-kpi-shimmer: #e6e6e6;
 }
 
 /* Dark mode tokens — herdam DNA navy (#19144c → #0f0f1a) em vez de
@@ -234,7 +368,7 @@ select {
 }
 
 :focus-visible {
-  outline: 2px solid var(--clr-primary);
+  outline: 2px solid var(--clr-primary-text);
   outline-offset: 2px;
   border-radius: var(--radius-sm);
 }
