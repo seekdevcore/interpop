@@ -87,6 +87,7 @@
      servem de texto, linha e fundo dentro deles. */
   --clr-panel: var(--clr-primary-dark);
   --clr-panel-raised: var(--clr-primary);
+  --clr-panel-band: #17132d; /* faixa "Como trabalhamos" do Sobre */
   --clr-panel-raised-88: rgba(25, 20, 76, 0.88);
   --clr-on-panel: var(--clr-white);
   --clr-on-panel-90: rgba(255, 255, 255, 0.9);
@@ -111,7 +112,7 @@
   --clr-on-panel-error-12: rgba(252, 165, 165, 0.12);
   --clr-on-panel-alert: #fecaca;
   --clr-panel-alert: rgba(220, 38, 38, 0.18);
-  --clr-panel-line: transparent; /* contorno do cartão da Newsletter, só no escuro */
+  --clr-panel-line: transparent; /* contorno do cartão da Newsletter e da faixa do Sobre, só no escuro */
   --clr-panel-placeholder: var(--clr-on-panel-45);
 
   /* Elemento branco sobre painel navy (botão "Assinar", seta, marcador).
@@ -371,6 +372,7 @@ html.dark {
   /* Painéis: no claro são apelidos do navy da marca, que aqui é amarelo */
   --clr-panel: #080f20;
   --clr-panel-raised: #17132d;
+  --clr-panel-band: #17132d;
   --clr-panel-raised-88: rgba(23, 19, 45, 0.88);
   --clr-panel-line: #3a2943;
   --clr-panel-placeholder: var(--clr-on-panel-60);

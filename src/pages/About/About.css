@@ -1,111 +1,399 @@
-/* ──────────────────────────────────────────────────────────────────────
-   Sobre — estilos compartilhados entre:
-     - .about-page    → wrapper da rota dedicada /sobre
-     - .about-content → corpo reutilizado em modal (auth footer)
-   ────────────────────────────────────────────────────────────────────── */
+/* Página Sobre (/sobre). O texto curto da janela "Sobre" das telas de acesso
+   tem o CSS dele, AboutContent.css. */
 
-/* ─── Página dedicada /sobre ─── */
-.about-page {
-  padding: var(--sp-12) 0 var(--sp-16);
-}
-
-.about-page__header {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-4);
-  margin-bottom: var(--sp-10);
-  padding-bottom: var(--sp-8);
-  border-bottom: 2px solid var(--clr-primary-text);
-}
-
-.about-page__eyebrow {
+/* ─── Comum às seções ─── */
+.about-eyebrow {
   font-family: var(--font-display);
   font-size: var(--text-xs);
   font-weight: 700;
-  letter-spacing: 0.18em;
+  letter-spacing: 0.2em;
   text-transform: uppercase;
   color: var(--clr-primary-text);
 }
 
-.about-page__title {
+.about-title {
+  margin-top: var(--sp-4);
   font-family: var(--font-serif);
   font-optical-sizing: auto;
-  font-size: clamp(2.25rem, 4.5vw, 3.25rem);
-  font-weight: 500;
-  line-height: 1.1;
-  letter-spacing: -0.02em;
-  color: var(--clr-text);
-  max-width: 18ch;
+  font-size: clamp(2.5rem, 4.4vw, 3.75rem);
+  font-weight: 400;
+  line-height: 1.04;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
 }
 
-.about-page__title em {
-  font-style: italic;
+.about-hero__title em,
+.about-title em {
   color: var(--clr-primary-text);
 }
 
-/* ─── Conteúdo reutilizável (página + modal) ─── */
-.about-content {
-  font-size: var(--text-base);
-  line-height: 1.65;
-  color: var(--clr-text);
-}
-
-.about-content__lede {
+.about-index {
   font-family: var(--font-serif);
-  font-optical-sizing: auto;
-  font-size: clamp(1.125rem, 1.8vw, 1.375rem);
-  line-height: 1.55;
-  color: var(--clr-muted);
-  max-width: 52ch;
-  margin-bottom: var(--sp-6);
+  color: var(--clr-primary-text);
 }
 
-.about-content__section {
-  margin: var(--sp-8) 0;
-}
-
-.about-content__section h3 {
-  font-family: var(--font-display);
-  font-size: var(--text-xl);
-  font-weight: 800;
-  letter-spacing: -0.015em;
-  color: var(--clr-text);
-  margin-bottom: var(--sp-3);
-}
-
-.about-content__section p {
-  font-size: var(--text-base);
-  line-height: 1.7;
-  color: var(--clr-text);
-  margin-bottom: var(--sp-3);
-  max-width: 65ch;
-}
-
-.about-content__pillars {
-  list-style: none;
+/* ─── 1. Abertura ─── */
+.about-hero {
   display: grid;
-  gap: var(--sp-3);
-  padding: 0;
-}
-
-.about-content__pillars li {
-  padding: var(--sp-3) var(--sp-4);
-  border-left: 3px solid var(--clr-primary-text);
-  background: var(--clr-primary-50);
-  border-radius: 0 var(--radius-md) var(--radius-md) 0;
-  font-size: var(--text-base);
-  line-height: 1.6;
-}
-
-.about-content__pillars strong {
-  color: var(--clr-primary-text);
-  font-weight: 700;
-}
-
-.about-content__cta {
-  display: flex;
+  grid-template-columns: 0.82fr 1.18fr;
+  gap: 4.5rem;
   align-items: center;
+  padding-block: 4.5rem 5.25rem;
+}
+
+.about-hero__title {
+  margin: var(--sp-5) 0 1.75rem;
+  font-family: var(--font-serif);
+  font-optical-sizing: auto;
+  font-size: clamp(3rem, 5.2vw, 4.625rem);
+  font-weight: 400;
+  line-height: 0.98;
+  letter-spacing: -0.04em;
+}
+
+.about-hero__lede {
+  max-width: 32.5rem;
+  margin-bottom: 1.75rem;
+  font-size: var(--text-lg);
+  line-height: 1.75;
+  color: var(--clr-muted);
+}
+
+.about-hero__photo {
+  position: relative;
+}
+
+/* Moldura deslocada para cima e para a esquerda, atrás da foto. */
+.about-hero__photo::before {
+  content: '';
+  position: absolute;
+  inset: -12px 12px 12px -12px;
+  border: 1px solid var(--clr-primary-text);
+}
+
+.about-hero__photo img {
+  position: relative;
+  width: 100%;
+  height: 520px;
+  object-fit: cover;
+  filter: saturate(0.82);
+}
+
+.about-hero__photo figcaption {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  padding: 0.625rem 0.875rem;
+  background: var(--clr-surface);
+  color: var(--clr-muted);
+  font-size: var(--text-xs);
+  line-height: 1.5;
+}
+
+/* ─── 2. Por que existimos ─── */
+.about-story {
+  display: grid;
+  /* Largura que deixa "O entretenimento" inteiro na primeira linha. */
+  grid-template-columns: 0.85fr 1.15fr;
+  gap: 7rem;
+  padding-block: 7.5rem;
+  /* O espaço de cima da seção já afasta o título do menu fixo. */
+  scroll-margin-top: var(--navbar-h);
+}
+
+.about-story__text p {
+  margin-bottom: 1.375rem;
+  line-height: 1.8;
+  color: var(--clr-muted);
+}
+
+.about-story__text .about-story__lead {
+  font-family: var(--font-serif);
+  font-size: var(--text-2xl);
+  line-height: 1.55;
+  color: var(--clr-text);
+}
+
+.about-story__text blockquote {
+  margin-top: 2.625rem;
+  padding: 0.25rem 0 0.25rem 1.75rem;
+  border-left: 3px solid var(--clr-primary-text);
+  font-family: var(--font-serif);
+  font-size: var(--text-2xl);
+  font-style: italic;
+  line-height: 1.45;
+}
+
+/* ─── 3. Nossos pilares editoriais ─── */
+.about-pillars {
+  padding-block: 6.25rem;
+  background: var(--clr-surface);
+  border-block: 1px solid var(--clr-border);
+}
+
+.about-pillars__header {
+  display: grid;
+  grid-template-columns: 1fr 0.75fr;
+  gap: 4.5rem;
+  align-items: end;
+  margin-bottom: var(--sp-12);
+}
+
+.about-pillars__header > p {
+  font-size: var(--text-sm);
+  line-height: 1.75;
+  color: var(--clr-muted);
+}
+
+/* Três em cima e duas embaixo. */
+.about-pillars__grid {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  border-top: 1px solid var(--clr-border);
+  border-left: 1px solid var(--clr-border);
+}
+
+.about-pillars__grid article {
+  grid-column: span 2;
+  min-height: 18rem;
+  padding: 1.75rem 1.5rem;
+  border-right: 1px solid var(--clr-border);
+  border-bottom: 1px solid var(--clr-border);
+}
+
+.about-pillars__grid article:nth-child(n + 4) {
+  grid-column: span 3;
+}
+
+.about-pillars__grid h3 {
+  margin: 2.625rem 0 var(--sp-3);
+  font-family: var(--font-serif);
+  font-optical-sizing: auto;
+  font-size: var(--text-2xl);
+  font-weight: 400;
+  line-height: 1.2;
+}
+
+.about-pillars__grid p {
+  max-width: 44ch;
+  font-size: var(--text-sm);
+  line-height: 1.65;
+  color: var(--clr-muted);
+}
+
+/* ─── 4. Vídeo ─── */
+.about-video {
+  display: grid;
+  grid-template-columns: 0.7fr 1.3fr;
+  gap: 4.75rem;
+  align-items: center;
+  padding-block: 7.5rem;
+}
+
+.about-video__text {
+  margin: var(--sp-6) 0;
+  font-size: var(--text-sm);
+  line-height: 1.75;
+  color: var(--clr-muted);
+}
+
+.about-video__credit {
+  font-size: var(--text-sm);
+  line-height: 1.6;
+  color: var(--clr-muted);
+}
+
+.about-video__credit a {
+  color: var(--clr-primary-text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  transition: text-decoration-thickness var(--t-fast);
+}
+.about-video__credit a:hover {
+  text-decoration-thickness: 2px;
+}
+
+/* `aspect-ratio` em vez de altura fixa: com o texto ampliado, o quadro
+   cresce e a capa não é cortada. */
+.about-video__frame {
+  position: relative;
+  display: grid;
+  aspect-ratio: 16 / 9;
+  background: var(--clr-panel);
+  border: 1px solid var(--clr-border);
+  box-shadow: var(--shadow-lg);
+}
+
+.about-video__frame iframe {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+.about-video__cover {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
   gap: var(--sp-5);
-  margin-top: var(--sp-5);
-  flex-wrap: wrap;
+  padding: var(--sp-5);
+  text-align: center;
+}
+
+.about-video__title {
+  max-width: 18ch;
+  font-family: var(--font-serif);
+  font-optical-sizing: auto;
+  font-size: clamp(1.25rem, 3vw, 2.25rem);
+  line-height: 1.2;
+  color: var(--clr-on-panel);
+}
+
+/* ─── 5. Como trabalhamos ─── */
+.about-method {
+  padding-block: 6.5rem;
+  background: var(--clr-panel-band);
+  /* No escuro, a faixa tem quase a mesma luz da página. */
+  border-block: 1px solid var(--clr-panel-line);
+  color: var(--clr-on-panel);
+}
+
+.about-method__inner {
+  display: grid;
+  grid-template-columns: 1.05fr 0.95fr;
+  gap: 5.5rem;
+  align-items: center;
+}
+
+.about-method__photo {
+  position: relative;
+}
+
+.about-method__photo img {
+  width: 100%;
+  height: 590px;
+  object-fit: cover;
+}
+
+.about-method__photo figcaption {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  padding: 0.875rem 1.25rem;
+  background: var(--clr-panel-band);
+  font-family: var(--font-serif);
+  font-size: var(--text-sm);
+  font-style: italic;
+}
+
+.about-method .about-eyebrow,
+.about-method .about-index {
+  color: var(--clr-accent);
+}
+
+.about-method__text {
+  margin: var(--sp-6) 0 2.375rem;
+  font-size: var(--text-sm);
+  line-height: 1.75;
+  color: var(--clr-on-panel-70);
+}
+
+.about-method ol {
+  list-style: none;
+}
+
+.about-method li {
+  display: flex;
+  gap: 1.375rem;
+  padding: var(--sp-5) 0;
+  border-top: 1px solid var(--clr-on-panel-12);
+}
+
+.about-method li strong {
+  display: block;
+  margin-bottom: var(--sp-1);
+}
+
+.about-method li p {
+  font-size: var(--text-sm);
+  color: var(--clr-on-panel-70);
+}
+
+/* ─── 6. Faça parte ─── */
+.about-cta {
+  padding-block: 6.875rem;
+  text-align: center;
+}
+
+.about-cta .about-title {
+  max-width: 43.75rem;
+  margin-inline: auto;
+}
+
+.about-cta__text {
+  max-width: 36.25rem;
+  margin: 1.375rem auto 1.875rem;
+  line-height: 1.7;
+  color: var(--clr-muted);
+}
+
+.about-cta__actions {
+  display: flex;
+  justify-content: center;
+}
+
+/* ─── Telas menores ─── */
+@media (max-width: 900px) {
+  .about-hero,
+  .about-story,
+  .about-video,
+  .about-method__inner {
+    grid-template-columns: 1fr;
+    gap: 3.125rem;
+  }
+  .about-pillars__header {
+    grid-template-columns: 1fr;
+    gap: 1.375rem;
+  }
+  .about-hero__photo img {
+    height: 470px;
+  }
+  .about-story {
+    padding-block: 5.625rem;
+  }
+}
+
+@media (max-width: 560px) {
+  .about-hero {
+    padding-block: 3.375rem 4.375rem;
+  }
+  .about-hero__title {
+    font-size: 2.9375rem;
+  }
+  .about-hero__photo img {
+    height: 330px;
+  }
+  .about-story,
+  .about-video,
+  .about-method {
+    padding-block: 4.75rem;
+  }
+  .about-pillars__grid {
+    grid-template-columns: 1fr;
+  }
+  .about-pillars__grid article:nth-child(n) {
+    grid-column: auto;
+    min-height: 15rem;
+  }
+  .about-method__photo img {
+    height: 370px;
+  }
+  .about-cta {
+    padding-block: 5rem;
+  }
+  .about-cta__actions {
+    flex-direction: column;
+  }
 }

@@ -25,7 +25,7 @@ type Ground = string | string[];
 
 const PAGE = ['--clr-bg', '--clr-surface'];
 const TINTS = ['--clr-primary-50', '--clr-primary-100'];
-const PANELS = ['--clr-panel', '--clr-panel-raised'];
+const PANELS = ['--clr-panel', '--clr-panel-raised', '--clr-panel-band'];
 const NAVBAR = ['--clr-navbar-bg', '--clr-bg'];
 /** Faixa do convite da newsletter, acima do rodapé. */
 const INVITE = '--clr-accent-soft';
@@ -68,6 +68,7 @@ const GROUNDS: Record<string, Ground[]> = {
   '--clr-on-panel-70': PANELS,
   '--clr-on-panel-65': PANELS,
   '--clr-on-panel-60': PANELS,
+  '--clr-accent': ['--clr-panel-band'],
   '--clr-panel-placeholder': [['--clr-on-panel-08', '--clr-panel-raised']],
   '--clr-on-panel-error': PANELS,
   '--clr-on-panel-error-80': PANELS,
@@ -307,6 +308,23 @@ describe('bloco html.dark', () => {
       /^--clr-(qr|on-danger|inverse|on-inverse|on-media|media-scrim|on-panel)/;
     expect([...darkTokens.keys()].filter((t) => fixed.test(t))).toEqual([]);
     expect(colorOf('--clr-qr', 'escuro')).toEqual([255, 255, 255, 1]);
+  });
+
+  it('a faixa "Como trabalhamos" tem valor nos dois temas', () => {
+    for (const tokens of [lightTokens, darkTokens])
+      expect(tokens.get('--clr-panel-band')).toBe('#17132d');
+    // No escuro ela quase tem a luz da página: quem separa é o contorno.
+    const edge = contrast(
+      colorOf('--clr-panel-line', 'escuro'),
+      colorOf('--clr-bg', 'escuro'),
+    );
+    expect(edge).toBeGreaterThan(1.25);
+    const lines = decls.filter(
+      (d) => d.selector === '.about-method' && d.prop === 'border-block',
+    );
+    expect(lines.map((d) => d.value)).toEqual([
+      '1px solid var(--clr-panel-line)',
+    ]);
   });
 
   it('nenhuma editoria usa a cor da marca, que marca o que se clica', () => {
