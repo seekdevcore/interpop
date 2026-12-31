@@ -2,7 +2,8 @@
 
 Por que HMAC e não JWT/Fernet:
 
-    - Cursor não tem PII; só estado (score, published_at, article_id, depth).
+    - Cursor não tem PII; só estado (score, published_at, article_id,
+      depth, as_of).
     - HMAC SHA256 é mais simples, sem expiração necessária no MVP
       (rotação de secret invalida tudo automaticamente — aceito).
     - ``hmac.compare_digest`` (timing-safe) evita oracle por tempo de
@@ -18,7 +19,8 @@ JSON payload schema::
         "s": <float>,            # score com ROUND(6) já aplicado
         "p": "2026-05-01T12:00:00+00:00",
         "i": "<uuid>",
-        "d": <int>               # depth (cap 50 — Inv #9)
+        "d": <int>,              # depth (cap 50 — Inv #9)
+        "t": "2026-05-02T09:30:15.123456+00:00"  # instante da 1ª página
     }
 
 Decisões:
@@ -80,6 +82,7 @@ def encode_cursor(payload: CursorPayload) -> str:
         'p': payload.published_at.isoformat(),
         'i': str(payload.article_id),
         'd': payload.depth,
+        't': payload.as_of.isoformat(),
     }
     # json.dumps com sort_keys → cursor determinístico.
     payload_json = json.dumps(body, sort_keys=True, separators=(',', ':'))
@@ -121,6 +124,7 @@ def decode_cursor(cursor: str) -> CursorPayload:
         published_at = datetime.fromisoformat(body['p'])
         article_id = uuid.UUID(body['i'])
         depth = int(body['d'])
+        as_of = datetime.fromisoformat(body['t'])
     except (KeyError, TypeError, ValueError) as exc:
         raise InvalidCursorError(f'schema inválido: {exc}') from exc
 
@@ -136,4 +140,5 @@ def decode_cursor(cursor: str) -> CursorPayload:
         published_at=published_at,
         article_id=article_id,
         depth=depth,
+        as_of=as_of,
     )

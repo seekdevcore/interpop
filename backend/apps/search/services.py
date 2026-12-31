@@ -12,7 +12,7 @@ Fluxo (algorithms §7):
     4. Empty-tsquery early-exit (Inv 7) — 0 hits Postgres.
     5. SQLite fallback: __icontains via Article queryset (ADR-020).
     6. Postgres: CTE candidates (LIMIT 500 M1) + scored (recency boost
-       Inv 10) + cursor tuple compare (Inv 6 ROUND 6).
+       Inv 10, no instante da 1ª página) + filtro do cursor (Inv 6 ROUND 6).
     7. SET LOCAL statement_timeout (Inv 12).
     8. plainto_tsquery (Inv 3) — operadores ignorados.
     9. Status filter sempre (Inv 4) — drafts/agendados nunca vazam.
@@ -43,6 +43,8 @@ from typing import Final
 
 from django.conf import settings
 from django.db import connection, transaction
+from django.db.models import Q
+from django.utils import timezone
 
 from apps.articles.models import Article
 
@@ -155,23 +157,36 @@ class SearchService:
                 took_ms=took_ms,
             )
 
+        # Todas as páginas de uma busca usam o instante da primeira.
+        as_of = cursor_payload.as_of if cursor_payload else timezone.now()
+
         # 5. Bifurca por vendor (ADR-020).
         if connection.vendor != 'postgresql':
-            return self._query_sqlite_fallback(spec, q_norm, t0)
+            return self._query_sqlite_fallback(
+                spec, q_norm, cursor_payload, as_of, t0,
+            )
 
         # 6. Postgres path — CTE + recency + cursor + side-fetch.
-        return self._query_postgres(spec, q_norm, sig_tokens, cursor_payload, t0)
+        return self._query_postgres(
+            spec, q_norm, sig_tokens, cursor_payload, as_of, t0,
+        )
 
     # ── SQLite-dev fallback (ADR-020) ──────────────────────────────────────
 
     def _query_sqlite_fallback(
-        self, spec: QuerySpec, q_norm: str, t0: float,
+        self,
+        spec: QuerySpec,
+        q_norm: str,
+        cursor: CursorPayload | None,
+        as_of: datetime,
+        t0: float,
     ) -> SearchResultPage:
         """Fallback __icontains para SQLite-dev. Sem FTS real, sem ranking
         sofisticado — apenas garante que o pipeline roda end-to-end em dev.
 
         Mantém Inv #4 (status filter), Inv #1 (determinismo via ORDER BY).
         """
+        page_count = (cursor.depth + 1) if cursor else 1
         qs = (
             Article.objects.filter(
                 status=Article.Status.PUBLISHED,
@@ -179,9 +194,14 @@ class SearchService:
             )
             .filter(title__icontains=spec.q)
             .select_related('author', 'category')
-            .order_by('-published_at', 'id')[: spec.per_page + 1]
+            .order_by('-published_at', 'id')
         )
-        rows = list(qs)
+        if cursor:
+            qs = qs.filter(
+                Q(published_at__lt=cursor.published_at)
+                | Q(published_at=cursor.published_at, id__gt=cursor.article_id)
+            )
+        rows = list(qs[: spec.per_page + 1])
         has_more = len(rows) > spec.per_page
         rows = rows[: spec.per_page]
 
@@ -195,7 +215,8 @@ class SearchService:
                 score=0.0,
                 published_at=last.published_at,
                 article_id=last.id,
-                depth=1,
+                depth=page_count,
+                as_of=as_of,
             ))
 
         return SearchResultPage(
@@ -205,7 +226,7 @@ class SearchService:
                 results_len=len(items),
                 per_page=spec.per_page,
                 plan_rows=len(items),  # SQLite — sem EXPLAIN ROWS
-                page_count=1,
+                page_count=page_count,
             ),
             query_terms_expanded=tuple(q_norm.split()),
             took_ms=took_ms,
@@ -220,9 +241,10 @@ class SearchService:
         q_norm: str,
         sig_tokens: list[str],
         cursor: CursorPayload | None,
+        as_of: datetime,
         t0: float,
     ) -> SearchResultPage:  # pragma: no cover — exercitado em integration
-        """Path Postgres: CTE candidates + scored + cursor tuple compare.
+        """Path Postgres: CTE candidates + scored + filtro do cursor.
 
         Fix F2-B-01 do REVIEW-PHASE-2: o método inteiro está dentro de
         `@transaction.atomic` para que o `SET LOCAL statement_timeout`
@@ -262,7 +284,7 @@ class SearchService:
         scored AS (
             SELECT article_id, published_at,
                    ROUND(
-                     (rank_raw * exp(-EXTRACT(EPOCH FROM (NOW() - published_at))
+                     (rank_raw * exp(-EXTRACT(EPOCH FROM (%(as_of)s::timestamptz - published_at))
                                       / (86400.0 * %(half_life)s)))::numeric, 6
                    )::float AS score
             FROM candidates
@@ -271,10 +293,11 @@ class SearchService:
         FROM scored
         WHERE
             %(cursor_score)s::float IS NULL
-            OR (score, published_at, article_id)
-               < (%(cursor_score)s::float,
-                  %(cursor_pub)s::timestamptz,
-                  %(cursor_id)s::uuid)
+            OR (score, published_at)
+               < (%(cursor_score)s::float, %(cursor_pub)s::timestamptz)
+            OR ((score, published_at)
+                = (%(cursor_score)s::float, %(cursor_pub)s::timestamptz)
+                AND article_id > %(cursor_id)s::uuid)
         ORDER BY score DESC, published_at DESC, article_id ASC
         LIMIT %(limit)s;
         """
@@ -286,6 +309,7 @@ class SearchService:
             'de': spec.de,
             'ate': spec.ate,
             'candidates_limit': settings.SEARCH_CANDIDATES_LIMIT,
+            'as_of': as_of,
             'half_life': settings.SEARCH_RECENCY_HALF_LIFE_DAYS,
             'cursor_score': cursor.score if cursor else None,
             'cursor_pub': cursor.published_at if cursor else None,
@@ -327,6 +351,7 @@ class SearchService:
                 published_at=last_pub,
                 article_id=uuid.UUID(str(last_id)),
                 depth=page_count,
+                as_of=as_of,
             ))
 
         # ADR-025 — total_estimate
@@ -410,9 +435,7 @@ def _article_to_result(article: Article, *, score: float) -> ResultItem:
     """
     author = {
         'id': str(article.author_id),
-        'display_name': (
-            article.author.get_full_name() or article.author.username
-        ),
+        'display_name': article.author.full_name or article.author.username,
         'slug': getattr(article.author, 'username', ''),
     }
     category = None
