@@ -27,6 +27,8 @@ const PAGE = ['--clr-bg', '--clr-surface'];
 const TINTS = ['--clr-primary-50', '--clr-primary-100'];
 const PANELS = ['--clr-panel', '--clr-panel-raised'];
 const NAVBAR = ['--clr-navbar-bg', '--clr-bg'];
+/** Faixa do convite da newsletter, acima do rodapé. */
+const INVITE = '--clr-accent-soft';
 
 /** Onde cada cor de texto aparece sem fundo na mesma regra. */
 const GROUNDS: Record<string, Ground[]> = {
@@ -39,11 +41,14 @@ const GROUNDS: Record<string, Ground[]> = {
   '--clr-on-cat': ['--clr-primary-text'],
 
   '--clr-error': PAGE,
-  '--clr-error-text': PAGE,
+  '--clr-error-text': [...PAGE, INVITE],
   '--clr-error-text-strong': PAGE,
   '--clr-error-text-deep': [...PAGE, '--clr-error-tint', '--clr-error-wash'],
   '--clr-success-text': PAGE,
   '--clr-preview-text': ['--clr-surface'],
+
+  '--clr-invite-text': [INVITE],
+  '--clr-invite-success': [INVITE],
 
   '--clr-comment-text': PAGE,
   '--clr-comment-muted': PAGE,
@@ -63,9 +68,7 @@ const GROUNDS: Record<string, Ground[]> = {
   '--clr-on-panel-70': PANELS,
   '--clr-on-panel-65': PANELS,
   '--clr-on-panel-60': PANELS,
-  '--clr-on-panel-50': PANELS,
   '--clr-panel-placeholder': [['--clr-on-panel-08', '--clr-panel-raised']],
-  '--clr-on-panel-success': PANELS,
   '--clr-on-panel-error': PANELS,
   '--clr-on-panel-error-80': PANELS,
   '--clr-on-panel-alert': PANELS,
@@ -106,6 +109,12 @@ const NON_TEXT: [string, Ground][] = [
   ['--clr-error', '--clr-surface'],
   // foco e campo ativo
   ...[...PAGE, NAVBAR].map((g): [string, Ground] => ['--clr-primary-text', g]),
+  // convite da newsletter: contorno do campo (por fora e por dentro), foco e
+  // botão
+  ['--clr-invite-line', INVITE],
+  ['--clr-invite-line', '--clr-surface'],
+  ['--clr-primary-text', INVITE],
+  ['--clr-primary', INVITE],
   // preenchimentos
   ...PAGE.map((g): [string, Ground] => ['--clr-primary', g]),
   ...PAGE.map((g): [string, Ground] => ['--clr-success', g]),
@@ -136,7 +145,7 @@ const LIGHT_DEBT = new Set<string>([
   '--clr-error em --clr-error-tint (4.5:1)',
   '--clr-comment-faint em --clr-bg (4.5:1)',
   '--clr-comment-faint em --clr-surface (4.5:1)',
-  // texto de exemplo do convite da newsletter (4,0:1)
+  // texto de exemplo do campo da página Newsletter (4,0:1)
   '--clr-panel-placeholder em --clr-on-panel-08 sobre --clr-panel-raised (4.5:1)',
   // contorno de campo (1,1 a 1,5:1)
   '--clr-field-line em --clr-bg (3:1)',

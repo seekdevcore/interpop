@@ -516,6 +516,9 @@
   justify-content: center;
   align-items: center;
   min-height: 50vh;
+  /* Completa a altura da tela: o convite e o rodapé começam abaixo dela e não
+     são empurrados quando a matéria chega (CLS). */
+  margin-bottom: calc(50vh - var(--navbar-h));
 }
 
 .article-loading__spinner {

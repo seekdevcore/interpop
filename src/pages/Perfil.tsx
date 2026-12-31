@@ -94,7 +94,7 @@ export function Perfil() {
 
   if (isLoading) {
     return (
-      <PageLayout>
+      <PageLayout invite={false}>
         <div className="container-sm perfil-loading">Carregando…</div>
       </PageLayout>
     );
@@ -110,7 +110,7 @@ export function Perfil() {
   }
 
   return (
-    <PageLayout>
+    <PageLayout invite={false}>
       <PerfilConteudo
         key={currentUser.id}
         user={currentUser}

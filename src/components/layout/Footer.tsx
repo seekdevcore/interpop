@@ -1,9 +1,7 @@
-import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Button } from '../ui/Button';
 import { DevelopedBy } from '../ui/DevelopedBy';
-import newsletterService from '@/services/newsletterService';
 import interpopLogo from '@/assets/interpop-logo.svg';
+import { SocialLinks } from './SocialLinks';
 import './Footer.css';
 
 // Single contact mailbox for the project — kept in one place so it can be
@@ -36,7 +34,7 @@ const NAV_COLUMNS: { heading: string; links: LinkSpec[] }[] = [
   {
     heading: 'Interpop',
     links: [
-      { label: 'Sobre nós', to: '/#sobre-o-projeto' },
+      { label: 'Sobre nós', to: '/sobre' },
       {
         label: 'Redação',
         to: `mailto:${CONTACT_EMAIL}?subject=Redação`,
@@ -69,88 +67,30 @@ const NAV_COLUMNS: { heading: string; links: LinkSpec[] }[] = [
 ];
 
 export function Footer() {
-  const [email, setEmail] = useState('');
-  // loading → done (✓ no botão) → success (a mensagem troca o formulário)
-  const [status, setStatus] = useState<
-    'idle' | 'loading' | 'done' | 'success' | 'error'
-  >('idle');
-  const [message, setMessage] = useState('');
-  const sending = status === 'loading' || status === 'done';
-
-  const handleSubscribe = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!email.trim()) return;
-    setStatus('loading');
-    try {
-      const { data } = await newsletterService.subscribe(email.trim());
-      setMessage(data.detail);
-      setStatus('done');
-    } catch {
-      setMessage('Não foi possível realizar a inscrição. Tente novamente.');
-      setStatus('error');
-    }
-  };
-
   return (
     <footer className="footer">
       <div className="footer__top container">
-        <div className="footer__newsletter">
-          <h3>Fique por dentro</h3>
-          <p>As melhores histórias do mundo, direto na sua caixa de entrada.</p>
-
-          {status === 'success' ? (
-            <p className="footer__newsletter-success" role="status">
-              {message}
-            </p>
-          ) : (
-            <form
-              className="footer__newsletter-form"
-              onSubmit={handleSubscribe}
-              noValidate
-            >
-              <input
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="seu@email.com"
-                aria-label="Endereço de e-mail para newsletter"
-                required
-                disabled={sending}
-              />
-              <Button
-                type="submit"
-                variant="inverse"
-                size="md"
-                spring
-                feedback={
-                  status === 'loading'
-                    ? 'busy'
-                    : status === 'done'
-                      ? 'done'
-                      : 'idle'
-                }
-                onFeedbackEnd={() => {
-                  setStatus('success');
-                  setEmail('');
-                }}
-                disabled={sending}
-              >
-                {sending ? 'Inscrevendo…' : 'Inscreva-se'}
-              </Button>
-            </form>
-          )}
-
-          {status === 'error' && (
-            <p className="footer__newsletter-error" role="alert">
-              {message}
-            </p>
-          )}
+        <div className="footer__brand">
+          <Link
+            to="/"
+            className="footer__logo"
+            aria-label="Interpop — voltar ao início"
+          >
+            {/* alt="" porque o <Link> pai já tem aria-label. WAVE Redundant alt. */}
+            <img src={interpopLogo} alt="" />
+          </Link>
+          <p className="footer__motto">O mundo acontece aqui.</p>
+          <p className="footer__about">
+            Jornalismo independente sobre cultura pop, poder e relações
+            internacionais.
+          </p>
+          <SocialLinks />
         </div>
 
         <nav className="footer__links" aria-label="Links do rodapé">
           {NAV_COLUMNS.map((col) => (
             <div key={col.heading} className="footer__col">
-              <h4>{col.heading}</h4>
+              <h2>{col.heading}</h2>
               <ul>
                 {col.links.map((l) => (
                   <li key={l.label}>
@@ -172,14 +112,6 @@ export function Footer() {
       </div>
 
       <div className="footer__bottom container">
-        <Link
-          to="/"
-          className="footer__logo"
-          aria-label="Interpop — voltar ao início"
-        >
-          {/* alt="" porque o <Link> pai já tem aria-label. WAVE Redundant alt. */}
-          <img src={interpopLogo} alt="" />
-        </Link>
         <p className="footer__copy">
           © {new Date().getFullYear()} Interpop. Todos os direitos reservados.
         </p>

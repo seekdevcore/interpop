@@ -28,16 +28,27 @@ const CONTACT_EMAIL = 'interpop.cc@gmail.com';
 
 interface LegalContentProps {
   type: 'termos' | 'privacidade';
+  /** Nível dos títulos: 3 no diálogo (abaixo do h2 dele), 2 nas páginas. */
+  headingLevel?: 2 | 3;
 }
 
-export function LegalContent({ type }: LegalContentProps) {
+interface BodyProps {
+  Heading: 'h2' | 'h3';
+}
+
+export function LegalContent({ type, headingLevel = 3 }: LegalContentProps) {
+  const Heading = headingLevel === 2 ? 'h2' : 'h3';
   return (
     <div className="legal">
       <p className="legal__last-update">
         Última atualização: <strong>{LAST_UPDATE}</strong>
       </p>
 
-      {type === 'termos' ? <TermsBody /> : <PrivacyBody />}
+      {type === 'termos' ? (
+        <TermsBody Heading={Heading} />
+      ) : (
+        <PrivacyBody Heading={Heading} />
+      )}
 
       <p className="legal__disclaimer">
         Em caso de dúvidas, entre em contato com a redação pelo e-mail{' '}
@@ -49,7 +60,7 @@ export function LegalContent({ type }: LegalContentProps) {
 
 /* ─── Termos de Uso ─────────────────────────────────────────────────── */
 
-function TermsBody() {
+function TermsBody({ Heading }: BodyProps) {
   return (
     <>
       <p className="legal__lede">
@@ -59,7 +70,7 @@ function TermsBody() {
         Plataforma, você concorda com estes Termos.
       </p>
 
-      <h3>1. Aceitação dos Termos</h3>
+      <Heading>1. Aceitação dos Termos</Heading>
       <p>
         Ao marcar a caixa "Aceito os Termos de uso e a Política de privacidade"
         no momento do cadastro, você declara ter lido, compreendido e concordado
@@ -67,7 +78,7 @@ function TermsBody() {
         criar uma conta.
       </p>
 
-      <h3>2. Quem pode se cadastrar</h3>
+      <Heading>2. Quem pode se cadastrar</Heading>
       <p>
         O cadastro é destinado a pessoas com <strong>18 anos ou mais</strong>.
         Menores de idade só podem utilizar a Plataforma com supervisão e
@@ -76,7 +87,7 @@ function TermsBody() {
         LGPD (Lei nº 13.709/2018).
       </p>
 
-      <h3>3. Conta de usuário</h3>
+      <Heading>3. Conta de usuário</Heading>
       <ul>
         <li>
           Você é responsável pela veracidade dos dados informados no cadastro
@@ -98,7 +109,7 @@ function TermsBody() {
         </li>
       </ul>
 
-      <h3>4. Uso aceitável</h3>
+      <Heading>4. Uso aceitável</Heading>
       <p>É vedado utilizar a Plataforma para:</p>
       <ul>
         <li>
@@ -124,7 +135,7 @@ function TermsBody() {
         </li>
       </ul>
 
-      <h3>5. Conteúdo gerado pelo usuário</h3>
+      <Heading>5. Conteúdo gerado pelo usuário</Heading>
       <p>
         Comentários publicados na Plataforma são de responsabilidade exclusiva
         de quem os escreve. Ao publicar um comentário, você concede ao Interpop
@@ -132,7 +143,7 @@ function TermsBody() {
         nome de usuário no contexto do artigo correspondente.
       </p>
 
-      <h3>6. Moderação e banimento</h3>
+      <Heading>6. Moderação e banimento</Heading>
       <p>
         A redação do Interpop pode, a seu critério editorial e em conformidade
         com estes Termos:
@@ -147,7 +158,7 @@ function TermsBody() {
         e-mail de contato.
       </p>
 
-      <h3>7. Propriedade intelectual</h3>
+      <Heading>7. Propriedade intelectual</Heading>
       <p>
         Todo o conteúdo editorial (artigos, ilustrações, edições da newsletter)
         é de titularidade do Interpop e de seus respectivos autores, protegido
@@ -156,7 +167,7 @@ function TermsBody() {
         integral exige autorização escrita.
       </p>
 
-      <h3>8. Encerramento da conta</h3>
+      <Heading>8. Encerramento da conta</Heading>
       <p>
         Você pode encerrar sua conta a qualquer momento solicitando por e-mail.
         O encerramento implica a eliminação de seus dados pessoais conforme
@@ -165,7 +176,7 @@ function TermsBody() {
         Civil da Internet, Lei nº 12.965/2014).
       </p>
 
-      <h3>9. Limitação de responsabilidade</h3>
+      <Heading>9. Limitação de responsabilidade</Heading>
       <p>
         O Interpop é um projeto independente sem fins lucrativos imediatos. O
         conteúdo é publicado em regime de melhor esforço editorial. O Interpop
@@ -177,7 +188,7 @@ function TermsBody() {
         <li>Danos decorrentes do uso indevido da Plataforma por terceiros.</li>
       </ul>
 
-      <h3>10. Alterações nos Termos</h3>
+      <Heading>10. Alterações nos Termos</Heading>
       <p>
         Estes Termos podem ser alterados a qualquer momento. Alterações
         materiais serão comunicadas por e-mail aos usuários cadastrados com
@@ -185,7 +196,7 @@ function TermsBody() {
         prazo implica aceitação das novas condições.
       </p>
 
-      <h3>11. Lei aplicável e foro</h3>
+      <Heading>11. Lei aplicável e foro</Heading>
       <p>
         Estes Termos são regidos pela legislação brasileira, em especial pela
         LGPD (Lei nº 13.709/2018), pelo Marco Civil da Internet (Lei nº
@@ -199,7 +210,7 @@ function TermsBody() {
 
 /* ─── Política de Privacidade ───────────────────────────────────────── */
 
-function PrivacyBody() {
+function PrivacyBody({ Heading }: BodyProps) {
   return (
     <>
       <p className="legal__lede">
@@ -210,7 +221,7 @@ function PrivacyBody() {
         12.965/2014).
       </p>
 
-      <h3>1. Quem somos</h3>
+      <Heading>1. Quem somos</Heading>
       <p>
         O Interpop é um projeto editorial independente. Para fins desta
         Política, atuamos como <strong>controlador</strong> dos seus dados
@@ -218,7 +229,7 @@ function PrivacyBody() {
         <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.
       </p>
 
-      <h3>2. Quais dados coletamos</h3>
+      <Heading>2. Quais dados coletamos</Heading>
       <table className="legal__table">
         <thead>
           <tr>
@@ -294,7 +305,7 @@ function PrivacyBody() {
         </tbody>
       </table>
 
-      <h3>3. O que NÃO coletamos</h3>
+      <Heading>3. O que NÃO coletamos</Heading>
       <ul>
         <li>
           Dados sensíveis (origem racial, convicção religiosa, opinião política,
@@ -308,7 +319,7 @@ function PrivacyBody() {
         </li>
       </ul>
 
-      <h3>4. Como usamos seus dados</h3>
+      <Heading>4. Como usamos seus dados</Heading>
       <ul>
         <li>
           <strong>Operar a Plataforma:</strong> autenticar, exibir seus
@@ -328,7 +339,7 @@ function PrivacyBody() {
         </li>
       </ul>
 
-      <h3>5. Compartilhamento com terceiros</h3>
+      <Heading>5. Compartilhamento com terceiros</Heading>
       <p>Compartilhamos o mínimo necessário, apenas com:</p>
       <ul>
         <li>
@@ -362,7 +373,7 @@ function PrivacyBody() {
         marketing de terceiros.
       </p>
 
-      <h3>6. Cookies</h3>
+      <Heading>6. Cookies</Heading>
       <p>
         Usamos apenas <strong>cookies essenciais</strong> ao funcionamento:
       </p>
@@ -391,7 +402,7 @@ function PrivacyBody() {
         seu navegador (armazenamento local). Ela não é enviada para nós.
       </p>
 
-      <h3>7. Por quanto tempo guardamos seus dados</h3>
+      <Heading>7. Por quanto tempo guardamos seus dados</Heading>
       <ul>
         <li>
           <strong>Conta ativa:</strong> enquanto sua conta existir;
@@ -412,7 +423,7 @@ function PrivacyBody() {
         </li>
       </ul>
 
-      <h3>8. Seus direitos (Art. 18 da LGPD)</h3>
+      <Heading>8. Seus direitos (Art. 18 da LGPD)</Heading>
       <p>Você tem direito a:</p>
       <ul>
         <li>
@@ -459,7 +470,7 @@ function PrivacyBody() {
         </li>
       </ul>
 
-      <h3>9. Como exercer seus direitos</h3>
+      <Heading>9. Como exercer seus direitos</Heading>
       <p>
         Envie e-mail para{' '}
         <a
@@ -472,7 +483,7 @@ function PrivacyBody() {
         é gratuita.
       </p>
 
-      <h3>10. Segurança</h3>
+      <Heading>10. Segurança</Heading>
       <p>Adotamos medidas técnicas e administrativas razoáveis:</p>
       <ul>
         <li>
@@ -494,7 +505,7 @@ function PrivacyBody() {
         prazo razoável, nos termos do Art. 48 da LGPD.
       </p>
 
-      <h3>11. Alterações nesta Política</h3>
+      <Heading>11. Alterações nesta Política</Heading>
       <p>
         Alterações materiais serão comunicadas por e-mail com antecedência
         mínima de 15 dias. A versão sempre vigente é a publicada nesta página,

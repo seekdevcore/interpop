@@ -55,6 +55,23 @@ describe('Política de Privacidade e o Entrar com Google', () => {
   });
 });
 
+describe('Nível dos títulos (axe heading-order)', () => {
+  const levels = () =>
+    new Set(screen.getAllByRole('heading').map((h) => h.tagName));
+
+  it.each(['termos', 'privacidade'] as const)(
+    '"%s": h3 no diálogo, abaixo do h2 dele, e h2 na página, abaixo do h1',
+    (type) => {
+      const { unmount } = render(<LegalContent type={type} />);
+      expect(levels()).toEqual(new Set(['H3']));
+      unmount();
+
+      render(<LegalContent type={type} headingLevel={2} />);
+      expect(levels()).toEqual(new Set(['H2']));
+    },
+  );
+});
+
 describe('Política de Privacidade e o tema claro ou escuro (F1, ADR-057)', () => {
   it('o item 6 diz que a escolha fica só no navegador', () => {
     render(<LegalContent type="privacidade" />);

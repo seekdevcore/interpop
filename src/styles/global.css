@@ -82,8 +82,8 @@
   --clr-amber-soft: #fef3c7;
   --clr-amber-tint: #fffbeb;
 
-  /* Painéis navy: rodapé, menu do Painel, lateral do acesso e convite da
-     newsletter. Continuam escuros nos dois temas. Os véus brancos numerados
+  /* Painéis navy: rodapé, menu do Painel, lateral do acesso e cartão da
+     página Newsletter. Continuam escuros nos dois temas. Os véus brancos numerados
      servem de texto, linha e fundo dentro deles. */
   --clr-panel: var(--clr-primary-dark);
   --clr-panel-raised: var(--clr-primary);
@@ -95,7 +95,6 @@
   --clr-on-panel-70: rgba(255, 255, 255, 0.7);
   --clr-on-panel-65: rgba(255, 255, 255, 0.65);
   --clr-on-panel-60: rgba(255, 255, 255, 0.6);
-  --clr-on-panel-50: rgba(255, 255, 255, 0.5);
   --clr-on-panel-45: rgba(255, 255, 255, 0.45);
   --clr-on-panel-35: rgba(255, 255, 255, 0.35);
   --clr-on-panel-24: rgba(255, 255, 255, 0.24);
@@ -107,16 +106,15 @@
   --clr-on-panel-12: rgba(255, 255, 255, 0.12);
   --clr-on-panel-10: rgba(255, 255, 255, 0.1);
   --clr-on-panel-08: rgba(255, 255, 255, 0.08);
-  --clr-on-panel-success: #86efac;
   --clr-on-panel-error: #fca5a5;
   --clr-on-panel-error-80: rgba(252, 165, 165, 0.8);
   --clr-on-panel-error-12: rgba(252, 165, 165, 0.12);
   --clr-on-panel-alert: #fecaca;
   --clr-panel-alert: rgba(220, 38, 38, 0.18);
-  --clr-panel-line: transparent; /* contorno do convite, só no escuro */
+  --clr-panel-line: transparent; /* contorno do cartão da Newsletter, só no escuro */
   --clr-panel-placeholder: var(--clr-on-panel-45);
 
-  /* Elemento branco sobre painel navy (botão "Inscreva-se", seta, marcador).
+  /* Elemento branco sobre painel navy (botão "Assinar", seta, marcador).
      Valores fixos, e não apelidos do navy: não mudam com o tema. */
   --clr-inverse: var(--clr-white);
   --clr-inverse-hover: #eef0f8;
@@ -174,6 +172,13 @@
      non-category brand surfaces (toasts, callouts, banners). */
   --clr-accent: #f8b046; /* warm yellow signature */
   --clr-accent-soft: #ffefd9; /* beige surface */
+
+  /* Convite da newsletter, a faixa sobre --clr-accent-soft. Papéis só dela:
+     texto, contorno do campo e mensagem de sucesso. */
+  --clr-invite-text: #19144c;
+  --clr-invite-line: #19144c;
+  --clr-invite-success: #166534;
+
   --clr-neutral-2: #4e4d4d; /* secondary gray (rules / dividers) */
 
   /* Editorial accents — used only on category badges and card top border.
@@ -393,6 +398,9 @@ html.dark {
   --clr-row-hover: rgba(255, 255, 255, 0.04);
   --clr-preview-text: var(--clr-text);
   --clr-accent-soft: #3a3020;
+  --clr-invite-text: #f4f1f3;
+  --clr-invite-line: #b9a98a; /* o --clr-field-line daria 3,0:1 aqui */
+  --clr-invite-success: #86efac;
 
   /* Editorias: as cores que o globo já usa sobre navy. Música é a exceção: o
      amarelo do globo é o da marca, que aqui marca o que se clica. Fica a sépia

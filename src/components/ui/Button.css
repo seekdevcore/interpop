@@ -59,11 +59,11 @@
   color: var(--clr-text);
 }
 
-/* Para superfícies escuras: o "Inscreva-se" do rodapé (--clr-panel) e o
-   "Assinar" do cartão da Newsletter (--clr-panel-raised). Com primary, botão
-   e anel de foco ficavam azul-marinho sobre azul-marinho (1,1:1 e 1:1,
-   WCAG 1.4.11 e 2.4.7). Medidas no report da Fatia 1 (réplica animada).
-   O anel de foco global é azul-marinho, então aqui ele é branco. */
+/* Para superfícies escuras: o "Assinar" do cartão da página Newsletter
+   (--clr-panel-raised). Com primary, botão e anel de foco ficavam
+   azul-marinho sobre azul-marinho (1,1:1 e 1:1, WCAG 1.4.11 e 2.4.7).
+   Medidas no report da Fatia 1 (réplica animada). O anel de foco global é
+   azul-marinho, então aqui ele é branco. */
 .btn--inverse {
   background: var(--clr-inverse);
   color: var(--clr-on-inverse);

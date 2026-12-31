@@ -23,6 +23,7 @@
   margin-bottom: var(--sp-6);
 }
 
+.legal h2,
 .legal h3 {
   font-family: var(--font-display);
   font-size: var(--text-base);

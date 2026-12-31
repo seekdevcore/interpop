@@ -14,7 +14,7 @@ A newsletter é a **única feature do Interpop que faz fan-out de email baseado 
 
 ### Subseção §subscribe
 
-> Leitor digita apenas o email em formulário público (footer, modal). Sistema valida formato + normaliza (lower+strip), grava em `newsletter_subscribers` com `is_active=True` e dispara welcome email assíncrono. Cadastro NÃO exige conta no site — leitor anônimo é cidadão de primeira classe na newsletter.
+> Leitor digita apenas o email em formulário público (convite acima do rodapé e página `/newsletter`). Sistema valida formato + normaliza (lower+strip), grava em `newsletter_subscribers` com `is_active=True` e dispara welcome email assíncrono. Cadastro NÃO exige conta no site — leitor anônimo é cidadão de primeira classe na newsletter.
 
 ### Subseção §welcome
 
