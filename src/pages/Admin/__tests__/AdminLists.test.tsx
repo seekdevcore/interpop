@@ -46,6 +46,13 @@ const previous = () => footer().getByRole('button', { name: 'Anterior' });
 const searchBox = () =>
   screen.getByRole('searchbox', { name: 'Buscar usuário' });
 const back = () => screen.getByText('Voltar do navegador');
+
+/**
+ * A caixa só busca depois de uma pausa na digitação. Com a máquina ocupada, a
+ * pausa mais a lista nova passam do 1 s que a Testing Library espera.
+ */
+const AFTER_TYPING = { timeout: 3000 };
+
 const row = (name: string) =>
   within(screen.getByText(name).closest('tr') as HTMLElement);
 
@@ -258,7 +265,9 @@ describe('Pessoas — busca e cargo', () => {
     await screen.findByText('Pessoa17 Silva');
 
     await user.type(searchBox(), 'prado');
-    expect(await screen.findByText('Lia Prado')).toBeInTheDocument();
+    expect(
+      await screen.findByText('Lia Prado', {}, AFTER_TYPING),
+    ).toBeInTheDocument();
     expect(query()).toBe('?busca=prado');
     expect(api.listUsers).toHaveBeenCalledTimes(2);
     expect(api.listUsers).toHaveBeenLastCalledWith({
@@ -274,9 +283,9 @@ describe('Pessoas — busca e cargo', () => {
     await screen.findByText('Lia Prado');
 
     await user.type(searchBox(), 'li');
-    await waitFor(() => expect(query()).toBe('?busca=li'));
+    await waitFor(() => expect(query()).toBe('?busca=li'), AFTER_TYPING);
     await user.type(searchBox(), 'a');
-    await waitFor(() => expect(query()).toBe('?busca=lia'));
+    await waitFor(() => expect(query()).toBe('?busca=lia'), AFTER_TYPING);
     expect(searchBox()).toHaveValue('lia');
     expect(searchBox()).toHaveFocus();
 
@@ -291,7 +300,9 @@ describe('Pessoas — busca e cargo', () => {
     await screen.findByText('Lia Prado');
     expect(screen.queryByText('Pessoa01 Silva')).not.toBeInTheDocument();
     await user.clear(searchBox());
-    expect(await screen.findByText('Pessoa01 Silva')).toBeInTheDocument();
+    expect(
+      await screen.findByText('Pessoa01 Silva', {}, AFTER_TYPING),
+    ).toBeInTheDocument();
     expect(query()).toBe('');
   });
 
@@ -300,11 +311,13 @@ describe('Pessoas — busca e cargo', () => {
     renderAdmin(PEOPLE);
     await screen.findByText('Lia Prado');
     await user.type(searchBox(), '@caio');
-    await waitFor(() =>
-      expect(api.listUsers).toHaveBeenLastCalledWith({
-        is_banned: 'false',
-        search: 'caio',
-      }),
+    await waitFor(
+      () =>
+        expect(api.listUsers).toHaveBeenLastCalledWith({
+          is_banned: 'false',
+          search: 'caio',
+        }),
+      AFTER_TYPING,
     );
     expect(searchBox()).toHaveValue('@caio');
   });
@@ -363,11 +376,12 @@ describe('Pessoas — busca e cargo', () => {
     api.listUsers.mockReturnValueOnce(slow.promise as never);
 
     await user.type(searchBox(), 'bruna');
-    await waitFor(() => expect(query()).toBe('?busca=bruna'));
+    await waitFor(() => expect(query()).toBe('?busca=bruna'), AFTER_TYPING);
     await user.clear(searchBox());
     await user.type(searchBox(), 'caio');
-    await waitFor(() =>
-      expect(screen.queryByText('Lia Prado')).not.toBeInTheDocument(),
+    await waitFor(
+      () => expect(screen.queryByText('Lia Prado')).not.toBeInTheDocument(),
+      AFTER_TYPING,
     );
     expect(screen.getByText('Caio Melo')).toBeInTheDocument();
 
@@ -503,7 +517,9 @@ describe('Banimentos — banidos e pedidos', () => {
     expect(api.listBans).toHaveBeenLastCalledWith({ page: '2' });
 
     await user.type(searchBox(), 'pessoa03');
-    expect(await screen.findByText('Pessoa03 Silva')).toBeInTheDocument();
+    expect(
+      await screen.findByText('Pessoa03 Silva', {}, AFTER_TYPING),
+    ).toBeInTheDocument();
     expect(query()).toBe('?busca=pessoa03');
     expect(api.listBans).toHaveBeenLastCalledWith({ search: 'pessoa03' });
   });
