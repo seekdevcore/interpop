@@ -20,6 +20,8 @@ import {
   unstubIntersectionObserver,
   unstubMotionMedia,
 } from '@/test/motion';
+import { resetTheme } from '@/test/theme';
+import { setTheme } from '@/theme/theme';
 import { HeroGlobe } from '../HeroGlobe';
 
 const fake = vi.hoisted(() => {
@@ -369,5 +371,42 @@ describe('HeroGlobe — sair da home libera tudo', () => {
     await act(async () => {});
     expect(fake.createGlobeMotion).toHaveBeenCalledTimes(1);
     expect(fake.motion.dispose).not.toHaveBeenCalled();
+  });
+});
+
+describe('HeroGlobe — troca de tema com a página aberta (F1, ADR-057)', () => {
+  const root = document.documentElement;
+  afterEach(() => {
+    root.style.removeProperty('--clr-globe-bg');
+    resetTheme();
+  });
+  /** Cores de preenchimento, na ordem em que foram usadas. */
+  const fills = () => {
+    const seen: string[] = [];
+    ctx.fill.mockImplementation(() => void seen.push(ctx.fillStyle));
+    return seen;
+  };
+
+  it('o pôster é redesenhado com o oceano do tema novo', () => {
+    root.style.setProperty('--clr-globe-bg', 'oceano-claro');
+    const seen = fills();
+    render(<HeroGlobe />);
+    expect(seen[0]).toBe('oceano-claro');
+    seen.length = 0;
+    root.style.setProperty('--clr-globe-bg', 'oceano-escuro');
+    act(() => setTheme('dark'));
+    expect(seen[0]).toBe('oceano-escuro');
+  });
+
+  it('com o movimento no comando, quem redesenha é ele; ao sair, ninguém', async () => {
+    const { unmount } = render(<HeroGlobe />);
+    await loadChunk();
+    await waitFor(() => expect(fake.motion.redraw).toHaveBeenCalled());
+    fake.motion.redraw.mockClear();
+    act(() => setTheme('dark'));
+    expect(fake.motion.redraw).toHaveBeenCalledTimes(1);
+    unmount();
+    setTheme('light');
+    expect(fake.motion.redraw).toHaveBeenCalledTimes(1);
   });
 });

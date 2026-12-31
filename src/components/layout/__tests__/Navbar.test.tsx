@@ -8,13 +8,15 @@
  * Fatia 2 do site (F9): a navegação do topo é igual para todo mundo. O Painel
  * e o perfil ficam no menu do usuário e no menu do celular.
  */
-import { describe, it, expect, vi } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { afterEach, describe, it, expect, vi } from 'vitest';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import type { PermissionCode, RoleKey } from '@/services/permissionService';
 import { fakeAuth } from '@/test/auth';
+import { resetTheme, stubDevice } from '@/test/theme';
+import { THEME_KEY, getTheme, initTheme } from '@/theme/theme';
 import { Navbar } from '../Navbar';
 
 vi.mock('@/contexts/AuthContext', () => ({ useAuth: vi.fn() }));
@@ -134,11 +136,18 @@ describe('Navbar — menu do celular (F9)', () => {
         .map((button) => button.textContent);
 
     const visitor = await openMobileMenu({ user: null });
-    expect(buttons(visitor.account)).toEqual(['Entrar', 'Criar conta']);
+    expect(buttons(visitor.account)).toEqual([
+      'Ativar modo escuro',
+      'Entrar',
+      'Criar conta',
+    ]);
     visitor.unmount();
 
     const reader = await openMobileMenu(ana('user'));
-    expect(buttons(reader.account)).toEqual(['Sair (Ana Lima)']);
+    expect(buttons(reader.account)).toEqual([
+      'Ativar modo escuro',
+      'Sair (Ana Lima)',
+    ]);
   });
 
   it('nome completo: "Sair" leva só o primeiro e o segundo nome', async () => {
@@ -226,5 +235,57 @@ describe('Navbar — sair do menu do celular', () => {
     const { user, article } = await openWithPageBelow();
     await user.click(article);
     expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+});
+
+describe('Navbar — botão de tema (F1, ADR-057)', () => {
+  afterEach(resetTheme);
+
+  const topBar = (container: HTMLElement) =>
+    container.querySelector<HTMLElement>('.navbar__actions')!;
+  const toggle = (scope: HTMLElement) =>
+    within(scope).getByRole('button', { name: /^Ativar modo/ });
+
+  it.each(SESSIONS)(
+    '%s: aparece no topo e no menu do celular',
+    async (_who, session) => {
+      const { container, account } = await openMobileMenu(session);
+      for (const scope of [topBar(container), account])
+        expect(toggle(scope)).toHaveAccessibleName('Ativar modo escuro');
+    },
+  );
+
+  it('o clique troca o tema, guarda a escolha e o nome passa a dizer a volta', async () => {
+    const user = userEvent.setup();
+    const { container } = renderNavbar({ user: null });
+    const button = toggle(topBar(container));
+    await user.click(button);
+    expect(getTheme()).toBe('dark');
+    expect(localStorage.getItem(THEME_KEY)).toBe('dark');
+    expect(button).toHaveAccessibleName('Ativar modo claro');
+    await user.click(button);
+    expect(getTheme()).toBe('light');
+    expect(localStorage.getItem(THEME_KEY)).toBe('light');
+    expect(button).toHaveAccessibleName('Ativar modo escuro');
+  });
+
+  it('no celular o texto visível é o nome, e o menu continua aberto', async () => {
+    const { user, account, menu } = await openMobileMenu({ user: null });
+    const button = toggle(account);
+    expect(button).toHaveTextContent('Ativar modo escuro');
+    button.focus();
+    await user.keyboard('{Enter}');
+    expect(button).toHaveTextContent('Ativar modo claro');
+    expect(button).toHaveFocus();
+    expect(menu).toBeInTheDocument();
+  });
+
+  it('o botão acompanha o aparelho quando ele muda com a página aberta', () => {
+    const device = stubDevice(false);
+    const stop = initTheme();
+    const { container } = renderNavbar({ user: null });
+    act(() => device.change(true));
+    expect(toggle(topBar(container))).toHaveAccessibleName('Ativar modo claro');
+    stop();
   });
 });

@@ -46,6 +46,7 @@
 /* ── Form ── */
 .newsletter-page__form {
   background: var(--clr-panel-raised);
+  box-shadow: inset 0 0 0 1px var(--clr-panel-line);
   border-radius: var(--radius-xl);
   padding: var(--sp-8);
   display: flex;
@@ -87,7 +88,7 @@
 }
 
 .newsletter-page__field input::placeholder {
-  color: var(--clr-on-panel-45);
+  color: var(--clr-panel-placeholder);
 }
 
 .newsletter-page__field input:focus {

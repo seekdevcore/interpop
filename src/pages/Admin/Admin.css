@@ -384,7 +384,7 @@
 .admin__filter select {
   min-width: 128px;
   padding: var(--sp-3) var(--sp-4);
-  border: 1.5px solid var(--clr-border);
+  border: 1.5px solid var(--clr-field-line);
   border-radius: var(--radius-full);
   font: inherit;
   background: var(--clr-surface);
@@ -435,7 +435,7 @@
 .admin__search input {
   width: 100%;
   padding: var(--sp-3) var(--sp-4) var(--sp-3) calc(var(--sp-3) + 24px);
-  border: 1.5px solid var(--clr-border);
+  border: 1.5px solid var(--clr-field-line);
   border-radius: var(--radius-full);
   font-size: var(--text-sm);
   background: var(--clr-surface);
@@ -1751,11 +1751,12 @@
 .admin__ban-reason {
   width: 100%;
   padding: var(--sp-3) var(--sp-4);
-  border: 1.5px solid var(--clr-border);
+  border: 1.5px solid var(--clr-field-line);
   border-radius: var(--radius-md);
   font-size: var(--text-sm);
   font-family: var(--font-sans);
   color: var(--clr-text);
+  background: var(--clr-surface);
   resize: vertical;
   outline: none;
   transition:

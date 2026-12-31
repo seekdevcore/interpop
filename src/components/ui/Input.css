@@ -13,7 +13,7 @@
 .input-control {
   width: 100%;
   padding: var(--sp-3) var(--sp-4);
-  border: 1.5px solid var(--clr-border);
+  border: 1.5px solid var(--clr-field-line);
   border-radius: var(--radius-md);
   font-size: var(--text-sm);
   color: var(--clr-text);

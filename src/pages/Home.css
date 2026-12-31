@@ -206,7 +206,7 @@
 .home-filters__search input {
   width: 100%;
   padding: var(--sp-3) var(--sp-4) var(--sp-3) calc(var(--sp-3) + 26px);
-  border: 1.5px solid var(--clr-border);
+  border: 1.5px solid var(--clr-field-line);
   border-radius: var(--radius-full);
   font-size: var(--text-sm);
   background: var(--clr-surface);

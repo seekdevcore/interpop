@@ -45,6 +45,7 @@
   --clr-bg: #f7f8fa;
   --clr-surface: #ffffff;
   --clr-border: #e8eaed;
+  --clr-field-line: var(--clr-border); /* contorno de campo de formulário */
   --clr-text: #111827;
   --clr-muted: #4b5563;
   --clr-subtle: #5b6270; /* U5 §11.4: 4.69:1 → 5.21:1 em branco (folga AA) */
@@ -112,6 +113,8 @@
   --clr-on-panel-error-12: rgba(252, 165, 165, 0.12);
   --clr-on-panel-alert: #fecaca;
   --clr-panel-alert: rgba(220, 38, 38, 0.18);
+  --clr-panel-line: transparent; /* contorno do convite, só no escuro */
+  --clr-panel-placeholder: var(--clr-on-panel-45);
 
   /* Elemento branco sobre painel navy (botão "Inscreva-se", seta, marcador).
      Valores fixos, e não apelidos do navy: não mudam com o tema. */
@@ -191,7 +194,7 @@
   --clr-cat-default: #6b7280; /* editoria sem cor própria, no gráfico */
   --clr-on-cat: var(--clr-white); /* texto sobre a cor da editoria */
 
-  /* Globo da Home (as cores do canvas estão em globe/geo.ts) */
+  /* Globo da Home (as outras cores do canvas estão em globe/geo.ts) */
   --clr-globe-bg: #100d36;
   --clr-globe-mid: #19144c;
   --clr-globe-core: #2d2675;
@@ -200,6 +203,9 @@
   --clr-globe-line: #b3adf0;
   --clr-globe-label-bg: rgba(16, 13, 54, 0.78);
   --clr-globe-label-bg-hover: rgba(45, 38, 117, 0.9);
+
+  /* O logo é navy. No escuro o filtro o deixa branco, como no rodapé */
+  --logo-filter: none;
 
   /* Gráficos e variação de Métricas. O modo escuro só troca estes valores. */
   --clr-chart-1: var(--clr-primary);
@@ -299,21 +305,155 @@
   --clr-skeleton-kpi-shimmer: #e6e6e6;
 }
 
-/* Dark mode tokens — herdam DNA navy (#19144c → #0f0f1a) em vez de
-   migrar para ardósia (#14140f) que perderia a identidade do brand.
-   ADR-029 §"Tokens finais (light + dark, WCAG AA validados)". */
+/* ─── Tema escuro (F1, ADR-057) ───────────────────────────────────────────
+   Quem liga a classe é `public/theme.js`, antes de a página aparecer, e
+   depois `src/theme/theme.ts`. Aqui só se trocam valores: nenhum componente
+   tem regra própria para o escuro. A exceção é o texto de exemplo dos campos
+   que não têm cor para ele: o navegador usa um cinza que some no escuro.
+
+   Fundos, textos e bordas são os do protótipo aprovado no Make. Onde ele
+   tinha rosa, entra o amarelo da marca. Cada par de texto e fundo dá pelo
+   menos 4,5:1 (src/styles/__tests__/themeContrast.test.ts confere).
+
+   Não aparecem aqui, porque não mudam: o branco do QR, o texto sobre
+   vermelho, o texto sobre foto e tudo que fica em cima de painel navy. */
 html.dark {
+  color-scheme: dark;
+
+  /* Marca: o amarelo preenche, e o navy escreve por cima (9,1:1) */
+  --clr-primary: #f8b046;
+  --clr-primary-dark: #0a1223;
+  --clr-primary-light: #ffc56e;
+  --clr-primary-50: #282039;
+  --clr-primary-100: #35253e;
+  --clr-primary-hover: #ffc56e;
+  --clr-on-primary: #19144c;
+  --clr-on-primary-35: rgba(25, 20, 76, 0.35);
+  --clr-primary-text-strong: #ffc56e;
+
+  /* Neutros */
+  --clr-bg: #101a2f;
+  --clr-surface: #162139;
+  --clr-border: #2c3a55;
+  --clr-border-soft: #25344e;
+  --clr-field-line: #6b7a99; /* 3:1 pedidos no contorno de campo (1.4.11) */
+  --clr-text: #f4f1f3;
+  --clr-muted: #b6bcc8;
+  --clr-subtle: #9da7b8;
+
+  /* Erro, sucesso e âmbar */
+  --clr-error: #fca5a5;
+  --clr-error-soft: #48272f;
+  --clr-error-text: #fca5a5;
+  --clr-error-text-strong: #fecaca;
+  --clr-error-text-deep: #fecaca;
+  --clr-error-line: #7c3f49;
+  --clr-error-tint: #33222e;
+  --clr-error-wash: #2c2030;
+  --clr-error-ring: rgba(252, 165, 165, 0.25);
+  --clr-success: #86efac;
+  --clr-success-soft: #173d35;
+  --clr-on-success: #19144c;
+  --clr-success-text: #86efac;
+  --clr-success-icon: #86efac;
+  --clr-success-line: #2f6b57;
+  --clr-success-tint: #15302f;
+  --clr-amber-text: #fcd34d;
+  --clr-amber-line: #7a6226;
+  --clr-amber-soft: #3d3218;
+  --clr-amber-tint: #332b1c;
+
+  /* Painéis: no claro são apelidos do navy da marca, que aqui é amarelo */
+  --clr-panel: #080f20;
+  --clr-panel-raised: #17132d;
+  --clr-panel-raised-88: rgba(23, 19, 45, 0.88);
+  --clr-panel-line: #3a2943;
+  --clr-panel-placeholder: var(--clr-on-panel-60);
+
+  /* Barras translúcidas e véus */
+  --clr-navbar-bg: rgba(16, 26, 47, 0.92);
+  --clr-toolbar-bg: rgba(16, 26, 47, 0.95);
+  --clr-backdrop: rgba(0, 0, 0, 0.7);
+  --clr-backdrop-navy: rgba(4, 8, 18, 0.65);
+
+  /* Comentários */
+  --clr-comment-text: var(--clr-text);
+  --clr-comment-muted: var(--clr-muted);
+  --clr-comment-faint: var(--clr-subtle);
+  --clr-comment-avatar: var(--clr-primary);
+  --clr-comment-line: var(--clr-border);
+  --clr-comment-field-line: var(--clr-field-line);
+  --clr-comment-hover: var(--clr-border-soft);
+  --clr-like: #fb7185;
+
+  /* Detalhes neutros */
+  --clr-spinner-track: #2c3a55;
+  --clr-avatar-off: #9da7b8;
+  --clr-step-off: #3b4a68;
+  --clr-row-hover: rgba(255, 255, 255, 0.04);
+  --clr-preview-text: var(--clr-text);
+  --clr-accent-soft: #3a3020;
+
+  /* Editorias: as cores que o globo já usa sobre navy. Música é a exceção: o
+     amarelo do globo é o da marca, que aqui marca o que se clica. Fica a sépia
+     do tema claro, clareada. */
+  --clr-cat-musica: #d9bf9a;
+  --clr-cat-musica-bg: #332f33;
+  --clr-cat-moda: #f2937f;
+  --clr-cat-moda-bg: #3a2733;
+  --clr-cat-cinema: #c8c2ff;
+  --clr-cat-cinema-bg: #2a2a4a;
+  --clr-cat-literatura: #86dcaa;
+  --clr-cat-literatura-bg: #1b3a37;
+  --clr-cat-cultura-digital: #6fd6ec;
+  --clr-cat-cultura-digital-bg: #17394a;
+  --clr-cat-default: #9da7b8;
+  --clr-on-cat: #19144c;
+
+  /* Globo: o oceano do canvas acompanha --clr-globe-bg */
+  --clr-globe-bg: #070d18;
+  --clr-globe-mid: #101a2f;
+  --clr-globe-label-bg: rgba(7, 13, 24, 0.78);
+
+  --logo-filter: brightness(0) invert(1);
+
+  /* Gráficos e variação de Métricas */
+  --clr-chart-1: #a5b4fc;
+  --clr-chart-grid: #25344e;
+  --clr-chart-empty: #2c3a55;
+  --clr-chart-tooltip-bg: #2c3a55;
+  --clr-chart-tooltip-text: #f4f1f3;
+  --clr-delta-up: #86efac;
+  --clr-delta-up-bg: #15302f;
+  --clr-delta-down: #fca5a5;
+  --clr-delta-down-bg: #33222e;
+
+  /* Sombra preta quase some sobre navy: mais forte, e a borda separa */
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.35), 0 1px 2px rgba(0, 0, 0, 0.25);
+  --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.4);
+  --shadow-lg: 0 10px 32px rgba(0, 0, 0, 0.5);
+  --shadow-xl: 0 24px 64px rgba(0, 0, 0, 0.6);
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-badge: 0 1px 2px rgba(0, 0, 0, 0.45);
+  --shadow-menu: 0 4px 16px rgba(0, 0, 0, 0.45), 0 1px 3px rgba(0, 0, 0, 0.3);
+  --shadow-chart-dot: 0 1px 4px rgba(0, 0, 0, 0.5);
+
+  /* Busca editorial: grifo da ADR-029, chip e carregamento do Make */
   --clr-highlight-bg: #6b5b1f;
   --clr-highlight-on: #fff3a6;
-  --clr-highlight-ring: var(--clr-accent);
-
-  --clr-chip-bg: #2a2658;
-  --clr-chip-on: #d6d4ea;
-  --clr-chip-bg-hover: #322c66;
-  --clr-chip-border: #2a2658;
-
-  --clr-skeleton: #1f1f3a;
-  --clr-skeleton-shimmer: #292950;
+  --clr-chip-bg: #282039;
+  --clr-chip-on: #f0dbe7;
+  --clr-chip-bg-hover: #35253e;
+  --clr-chip-border: #3b2d45;
+  --clr-skeleton: #1c2943;
+  --clr-skeleton-shimmer: #263650;
+  --clr-skeleton-img: #1c2943;
+  --clr-skeleton-img-shimmer: #263650;
+  --clr-skeleton-kpi-shimmer: #263650;
+}
+/* :where não pesa: a regra do próprio campo, quando existe, continua valendo */
+:where(html.dark) ::placeholder {
+  color: var(--clr-subtle);
 }
 
 /* ─── Reset ─── */

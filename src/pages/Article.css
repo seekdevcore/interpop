@@ -391,11 +391,12 @@
 .article-comment-form textarea {
   width: 100%;
   padding: var(--sp-4);
-  border: 1.5px solid var(--clr-border);
+  border: 1.5px solid var(--clr-field-line);
   border-radius: var(--radius-lg);
   font-size: var(--text-sm);
   font-family: var(--font-sans);
   color: var(--clr-text);
+  background: var(--clr-surface);
   resize: vertical;
   outline: none;
   transition:

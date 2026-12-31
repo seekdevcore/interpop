@@ -205,7 +205,7 @@
 .perfil-prefixed {
   display: flex;
   align-items: stretch;
-  border: 1.5px solid var(--clr-border);
+  border: 1.5px solid var(--clr-field-line);
   border-radius: var(--radius-md);
   background: var(--clr-surface);
   transition:

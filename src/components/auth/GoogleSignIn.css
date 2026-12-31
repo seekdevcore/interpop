@@ -23,6 +23,9 @@
   display: flex;
   justify-content: center;
   max-width: 100%;
+  /* O botão é um iframe do Google, de página clara. Num site escuro o
+     navegador pintaria o fundo dele de branco, em volta da pílula. */
+  color-scheme: light;
 }
 
 .google-signin__fallback {

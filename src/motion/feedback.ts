@@ -14,6 +14,7 @@
 import { useEffect, useRef, type RefObject } from 'react';
 import type { GsapApi } from './gsap';
 import { gsapIfLoaded, loadGsap } from './gsap';
+import { tokenColor } from '@/theme/tokenColor';
 import { prefersReducedMotion } from './media';
 
 export type FeedbackPhase = 'idle' | 'busy' | 'done';
@@ -33,14 +34,6 @@ const SAFETY_MS = 3000;
 
 const CLEAR_BUTTON =
   'width,paddingLeft,paddingRight,borderRadius,marginLeft,marginRight,display,backgroundColor,borderColor,color';
-
-/** Valor do token no tema atual: o GSAP anima cor, não `var()`. */
-function tokenColor(name: string, fallback: string): string {
-  const v = getComputedStyle(document.documentElement)
-    .getPropertyValue(name)
-    .trim();
-  return v || fallback;
-}
 
 function grows(el: HTMLElement): boolean {
   const value = getComputedStyle(el).flexGrow || el.style.flexGrow || '0';

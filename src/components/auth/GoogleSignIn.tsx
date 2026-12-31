@@ -8,6 +8,7 @@ import {
   setCredentialHandler,
   type GoogleAccountsId,
 } from '@/services/googleIdentity';
+import { getTheme, onThemeChange } from '@/theme/theme';
 import './GoogleSignIn.css';
 
 interface GoogleSignInProps {
@@ -44,6 +45,7 @@ export function GoogleSignIn({
     if (!clientId) return;
     let cancelled = false;
     let observer: ResizeObserver | null = null;
+    let stopTheme = () => {};
     const release = setCredentialHandler((credential) =>
       onCredentialRef.current(credential),
     );
@@ -52,17 +54,18 @@ export function GoogleSignIn({
       .then((gis: GoogleAccountsId) => {
         if (cancelled) return;
         ensureInitialized(gis, clientId);
-        let lastWidth = -1;
+        let last = '';
         const draw = () => {
           const slot = slotRef.current;
           const target = targetRef.current;
           if (!slot || !target) return;
           const width = buttonWidth(slot.clientWidth);
-          if (width === lastWidth) return;
-          lastWidth = width;
+          const theme = getTheme() === 'dark' ? 'filled_black' : 'outline';
+          if (last === `${theme} ${width}`) return;
+          last = `${theme} ${width}`;
           gis.renderButton(target, {
             type: 'standard',
-            theme: 'outline',
+            theme,
             size: 'large',
             shape: 'pill',
             text: 'continue_with',
@@ -72,6 +75,7 @@ export function GoogleSignIn({
           });
         };
         draw();
+        stopTheme = onThemeChange(draw);
         if (typeof ResizeObserver === 'function' && slotRef.current) {
           observer = new ResizeObserver(draw);
           observer.observe(slotRef.current);
@@ -84,6 +88,7 @@ export function GoogleSignIn({
     return () => {
       cancelled = true;
       observer?.disconnect();
+      stopTheme();
       release();
     };
   }, [clientId]);

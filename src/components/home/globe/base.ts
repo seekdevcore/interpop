@@ -9,6 +9,7 @@
  * Sem `Path2D` (o jsdom não tem): os pontos de cada faixa de profundidade
  * vão num `beginPath` com vários `rect` e um `fill`, o mesmo custo.
  */
+import { tokenColor } from '@/theme/tokenColor';
 import {
   COLORS,
   CITY,
@@ -38,6 +39,8 @@ export interface GlobeBase {
   readonly py: number;
   /** Ajusta o buffer ao painel, com densidade de pixels limitada a 2. */
   resize(w: number, h: number, dpr: number): void;
+  /** Relê a cor do oceano, que muda com o tema. */
+  readTheme(): void;
   /** Prepara o quadro: rotação, escala e tela limpa. */
   beginFrame(): void;
   /** Projeta um ponto; devolve a profundidade dele (1 = de frente). */
@@ -73,6 +76,7 @@ export function createGlobeBase(canvas: HTMLCanvasElement): GlobeBase | null {
   }));
 
   const rot: Rotation = { ...START_ROTATION };
+  let ocean = '';
   let W = 0;
   let H = 0;
   let dpr = 1;
@@ -117,6 +121,12 @@ export function createGlobeBase(canvas: HTMLCanvasElement): GlobeBase | null {
     return (-b - Math.sqrt(disc)) / (2 * a) >= 0.999;
   }
 
+  // lida na criação e na troca de tema: a cada quadro custaria caro
+  function readTheme() {
+    ocean = tokenColor('--clr-globe-bg', COLORS.ocean);
+  }
+  readTheme();
+
   function beginFrame() {
     cy = Math.cos(rot.y);
     sy = Math.sin(rot.y);
@@ -129,7 +139,7 @@ export function createGlobeBase(canvas: HTMLCanvasElement): GlobeBase | null {
   function drawGlobe() {
     const R = Math.tan(Math.asin(1 / d)) * f;
     ctx.globalAlpha = 1;
-    ctx.fillStyle = COLORS.ocean;
+    ctx.fillStyle = ocean;
     ctx.beginPath();
     ctx.arc(W / 2, H / 2, R, 0, Math.PI * 2);
     ctx.fill();
@@ -210,6 +220,7 @@ export function createGlobeBase(canvas: HTMLCanvasElement): GlobeBase | null {
       d = camDist(w, h);
       f = H / 2 / T15;
     },
+    readTheme,
     beginFrame,
     project,
     visible,

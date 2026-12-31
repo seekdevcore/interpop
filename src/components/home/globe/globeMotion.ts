@@ -178,7 +178,7 @@ export function createGlobeMotion(
       const e = SEGMENTS * 3;
       base.project(p[e], p[e + 1], p[e + 2]);
       if (base.visible()) {
-        ctx.fillStyle = '#ffffff';
+        ctx.fillStyle = COLORS.point;
         ctx.globalAlpha = 0.8;
         ctx.beginPath();
         ctx.arc(base.px, base.py, (0.009 * f) / d, 0, Math.PI * 2);
@@ -197,7 +197,7 @@ export function createGlobeMotion(
           p[k0 * 3 + 2] + (p[k1 * 3 + 2] - p[k0 * 3 + 2]) * u,
         );
         if (base.visible()) {
-          ctx.fillStyle = '#ffffff';
+          ctx.fillStyle = COLORS.point;
           ctx.globalAlpha = 1;
           ctx.beginPath();
           ctx.arc(base.px, base.py, (0.0132 * f) / d, 0, Math.PI * 2);
