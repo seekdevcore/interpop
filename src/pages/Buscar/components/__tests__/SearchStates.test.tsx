@@ -93,6 +93,32 @@ describe('SearchErrorFallback', () => {
     expect(screen.getByText(/timeout do servidor/i)).toBeInTheDocument();
   });
 
+  it('erro do servidor aparece em português, sem o texto do axios', () => {
+    render(
+      <SearchErrorFallback
+        error={Object.assign(new Error('Request failed with status code 500'), {
+          response: { status: 500, data: null },
+        })}
+        resetErrorBoundary={() => {}}
+      />,
+    );
+    expect(screen.queryByText(/request failed/i)).not.toBeInTheDocument();
+    expect(
+      screen.getByText(/erro inesperado do servidor \(HTTP 500\)/i),
+    ).toBeInTheDocument();
+  });
+
+  it('sem resposta do servidor: fala da conexão', () => {
+    render(
+      <SearchErrorFallback
+        error={Object.assign(new Error('Network Error'), { request: {} })}
+        resetErrorBoundary={() => {}}
+      />,
+    );
+    expect(screen.queryByText(/network error/i)).not.toBeInTheDocument();
+    expect(screen.getByText(/verifique sua conexão/i)).toBeInTheDocument();
+  });
+
   it('botão Tentar novamente chama resetErrorBoundary', async () => {
     const reset = vi.fn();
     render(

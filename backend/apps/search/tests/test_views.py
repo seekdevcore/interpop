@@ -17,7 +17,10 @@ from __future__ import annotations
 import pytest
 from django.core.cache import cache
 from django.test import override_settings
+from django.utils import timezone
 from rest_framework.test import APIClient
+
+from apps.articles.models import Article
 
 
 URL = '/api/v1/search/articles/'
@@ -131,6 +134,21 @@ def test_happy_path_200(api_client: APIClient) -> None:
     assert 'query_terms_expanded' in resp.data
     assert 'took_ms' in resp.data
     assert isinstance(resp.data['results'], list)
+
+
+@override_settings(SEARCH_FEATURE_ENABLED=True)
+def test_result_shows_author_full_name(api_client: APIClient, editor_user) -> None:
+    """Busca que acha matéria responde 200, com o nome de quem escreveu."""
+    Article.objects.create(
+        title='O kpop e o soft power', excerpt='Resumo', body='Texto',
+        author=editor_user, status=Article.Status.PUBLISHED,
+        published_at=timezone.now(),
+    )
+    resp = api_client.get(f'{URL}?q=kpop')
+    assert resp.status_code == 200
+    [result] = resp.data['results']
+    assert result['title'] == 'O kpop e o soft power'
+    assert result['author']['display_name'] == 'Redator Teste'
 
 
 @override_settings(SEARCH_FEATURE_ENABLED=True)

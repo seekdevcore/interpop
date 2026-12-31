@@ -21,7 +21,9 @@ from unittest.mock import patch
 
 import pytest
 from django.test import override_settings
+from django.utils import timezone
 
+from apps.articles.models import Article
 from apps.search.dto import QuerySpec
 from apps.search.services import (
     SearchService,
@@ -147,6 +149,21 @@ def test_sqlite_fallback_used_when_vendor_not_postgres() -> None:
     # No SQLite dev sem fixtures, espera 0 resultados (sem crash).
     assert page.results == ()
     assert page.total_estimate == 0
+
+
+# ── Nome de quem escreveu ────────────────────────────────────────────────────
+
+
+def test_author_without_name_falls_back_to_username(editor_user) -> None:
+    """Conta sem nome preenchido aparece pelo nome de usuário, não em branco."""
+    editor_user.first_name = editor_user.last_name = ''
+    editor_user.save()
+    Article.objects.create(
+        title='O kpop', excerpt='Resumo', body='Texto', author=editor_user,
+        status=Article.Status.PUBLISHED, published_at=timezone.now(),
+    )
+    [item] = SearchService().query(QuerySpec(q='kpop')).results
+    assert item.author['display_name'] == 'redator.teste'
 
 
 # ── Cursor inválido propaga InvalidCursorError ───────────────────────────────

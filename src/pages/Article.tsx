@@ -163,7 +163,7 @@ export function Article() {
       <PageLayout>
         <div
           className="container-sm"
-          style={{ padding: '4rem 0', textAlign: 'center' }}
+          style={{ paddingBlock: '4rem', textAlign: 'center' }}
         >
           <h1
             style={{

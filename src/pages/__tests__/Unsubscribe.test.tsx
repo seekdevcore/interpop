@@ -100,6 +100,14 @@ describe('Unsubscribe', () => {
     expect(await axe(container)).toHaveNoViolations();
   });
 
+  it('o estilo da página não apaga o recuo lateral do container', () => {
+    unsubscribe.mockReturnValue(new Promise(() => {}));
+    const { container } = renderPage();
+    const box = container.querySelector<HTMLElement>('.container-sm');
+    expect(box?.style.paddingLeft).toBe('');
+    expect(box?.style.paddingRight).toBe('');
+  });
+
   it('link sem token: mesmo erro, sem chamar a API', async () => {
     renderPage('/newsletter/cancelar');
     await expectFocusedResult(

@@ -8,6 +8,7 @@ Round-trip property: encode(payload) → decode → same payload.
 """
 from __future__ import annotations
 
+import json
 import uuid
 from datetime import datetime, timezone
 
@@ -16,6 +17,8 @@ from django.test import override_settings
 
 from apps.search.cursors import (
     InvalidCursorError,
+    _b64encode,
+    _sign,
     decode_cursor,
     encode_cursor,
 )
@@ -29,6 +32,7 @@ def sample_payload() -> CursorPayload:
         published_at=datetime(2026, 5, 1, 12, 0, 0, tzinfo=timezone.utc),
         article_id=uuid.UUID('12345678-1234-1234-1234-123456789012'),
         depth=1,
+        as_of=datetime(2026, 5, 2, 9, 30, 15, 123456, tzinfo=timezone.utc),
     )
 
 
@@ -62,6 +66,7 @@ def test_score_rounded_to_6_decimals() -> None:
         published_at=datetime.now(timezone.utc),
         article_id=uuid.uuid4(),
         depth=0,
+        as_of=datetime.now(timezone.utc),
     )
     encoded = encode_cursor(payload)
     decoded = decode_cursor(encoded)
@@ -116,6 +121,20 @@ def test_decode_missing_separator_raises() -> None:
         decode_cursor('abc_no_dot')
 
 
+def test_decode_cursor_without_as_of_raises(sample_payload: CursorPayload) -> None:
+    """Cursor de antes do campo ``t``: assinatura boa, mas sem o instante da
+    primeira página não dá para continuar a mesma lista → 400, recomeçar."""
+    body = {
+        's': sample_payload.score,
+        'p': sample_payload.published_at.isoformat(),
+        'i': str(sample_payload.article_id),
+        'd': sample_payload.depth,
+    }
+    payload_b64 = _b64encode(json.dumps(body).encode('utf-8'))
+    with pytest.raises(InvalidCursorError):
+        decode_cursor(f'{payload_b64}.{_sign(payload_b64)}')
+
+
 # ── Inv #9: cap depth ────────────────────────────────────────────────────────
 
 
@@ -126,6 +145,7 @@ def test_decode_rejects_depth_over_cap() -> None:
         published_at=datetime.now(timezone.utc),
         article_id=uuid.uuid4(),
         depth=999,  # >> 50
+        as_of=datetime.now(timezone.utc),
     )
     encoded = encode_cursor(over_depth)
     with pytest.raises(InvalidCursorError):
@@ -138,6 +158,7 @@ def test_decode_accepts_depth_at_cap() -> None:
         published_at=datetime.now(timezone.utc),
         article_id=uuid.uuid4(),
         depth=50,
+        as_of=datetime.now(timezone.utc),
     )
     encoded = encode_cursor(at_cap)
     decoded = decode_cursor(encoded)

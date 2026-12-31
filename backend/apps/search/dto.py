@@ -61,10 +61,14 @@ class QuerySpec:
 class CursorPayload:
     """Tupla decodificada do cursor HMAC.
 
-    Carrega o ESTADO MÍNIMO necessário para tuple comparison estável na CTE
-    `scored` (algorithms §7):
+    Carrega o ESTADO MÍNIMO para a próxima página começar logo depois do
+    último item desta, na ordem da lista (algorithms §7):
 
-        (score, published_at, article_id) < (cursor_score, cursor_pub, cursor_id)
+        score DESC, published_at DESC, article_id ASC
+
+    ``as_of`` é o instante da primeira página. A nota cai com a idade da
+    matéria: calculada com a hora de cada pedido, ela mudaria entre uma página
+    e outra e a matéria já vista voltaria a aparecer.
 
     Inv #6 — ``score`` é o valor já com ``ROUND(6)`` aplicado, simétrico
     com o que sai do SELECT. Float drift na 15ª casa quebrava paginação.
@@ -77,6 +81,7 @@ class CursorPayload:
     published_at: datetime
     article_id: uuid.UUID
     depth: int
+    as_of: datetime
 
 
 # ── Result item / page ───────────────────────────────────────────────────────

@@ -68,7 +68,7 @@ const sampleItem: SearchResultItem = {
   slug: 'kpop-hoje',
   excerpt: 'Análise editorial sobre o cenário atual.',
   published_at: '2026-05-01T00:00:00Z',
-  author: { id: 'a', name: 'Ana' },
+  author: { id: 'a', display_name: 'Ana', slug: 'ana' },
   category: { id: 1, name: 'Música', slug: 'musica' },
   cover_url: null,
   score: 0.5,

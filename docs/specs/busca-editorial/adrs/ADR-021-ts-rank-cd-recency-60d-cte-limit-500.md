@@ -69,6 +69,15 @@ candidates AS (
 SELECT ... FROM scored WHERE (score, published_at, article_id) < (...) ORDER BY score DESC ... LIMIT :limit
 ```
 
+### Atualização de 2026-12-31: paginação estável
+
+Os dois trechos SQL acima mostram a versão original. O código mudou em dois pontos, porque a lista repetia e pulava matérias entre páginas:
+
+- **Instante fixo.** `NOW()` virou `:as_of`, o instante da primeira página, que segue no cursor (chave `t`). Com `NOW()`, a nota caía entre um pedido e outro e a última matéria da página voltava na seguinte. O determinismo passa a valer para `(q, filters, cursor)`.
+- **Desempate por id.** A ordem é `score DESC, published_at DESC, article_id ASC`. A comparação de tupla `(score, published_at, article_id) < (...)` inverte o último campo e pulava matérias empatadas. O filtro agora é `(score, published_at) < (...)`, ou os dois iguais e `article_id >` o do cursor.
+
+Um cursor emitido antes desta mudança não tem `t` e recebe 400 `cursor_invalid`. Testes: `backend/apps/search/tests/test_pagination.py`.
+
 ### `query_terms_expanded` na response
 
 Backend executa `SELECT ts_lexize('portuguese_stem', unnest(string_to_array(:q_norm, ' ')))` e adiciona `query_terms_expanded: string[]` ao payload. Frontend (`mark.js`) usa essa lista (não `q` cru) para destacar "cantor" quando query é "cantores".

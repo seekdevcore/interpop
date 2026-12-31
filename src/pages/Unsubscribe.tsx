@@ -63,7 +63,7 @@ export function Unsubscribe() {
     <PageLayout>
       <div
         className="container-sm"
-        style={{ padding: '4rem 0', minHeight: '50vh' }}
+        style={{ paddingBlock: '4rem', minHeight: '50vh' }}
       >
         {state === 'loading' && (
           <p role="status" style={{ color: 'var(--clr-muted)' }}>

@@ -2,7 +2,7 @@
 {% endif %}
 {{ article.title }}
 
-Por {{ article.author.get_full_name|default:article.author.username }}{% if article.published_at %} · {{ article.published_at|date:"d \d\e F \d\e Y" }}{% endif %}
+Por {{ article.author.full_name|default:article.author.username }}{% if article.published_at %} · {{ article.published_at|date:"d \d\e F \d\e Y" }}{% endif %}
 
 {{ article.excerpt }}
 

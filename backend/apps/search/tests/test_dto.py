@@ -71,11 +71,15 @@ def test_query_spec_equality_value_based() -> None:
 def test_cursor_payload_round_trip_immutable() -> None:
     pub = datetime(2026, 5, 1, 12, 0, tzinfo=timezone.utc)
     aid = uuid.uuid4()
-    cur = CursorPayload(score=0.123456, published_at=pub, article_id=aid, depth=1)
+    as_of = datetime(2026, 5, 2, 9, 30, tzinfo=timezone.utc)
+    cur = CursorPayload(
+        score=0.123456, published_at=pub, article_id=aid, depth=1, as_of=as_of,
+    )
     assert cur.score == 0.123456
     assert cur.published_at == pub
     assert cur.article_id == aid
     assert cur.depth == 1
+    assert cur.as_of == as_of
 
 
 def test_cursor_payload_frozen() -> None:
@@ -84,6 +88,7 @@ def test_cursor_payload_frozen() -> None:
         published_at=datetime.now(timezone.utc),
         article_id=uuid.uuid4(),
         depth=0,
+        as_of=datetime.now(timezone.utc),
     )
     with pytest.raises(FrozenInstanceError):
         cur.score = 0.9  # type: ignore[misc]

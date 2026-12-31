@@ -4,8 +4,9 @@
  * Estados (ordem de prioridade na renderização):
  *   1. Empty             — q < 2 chars (não chamou backend).
  *   2. Loading           — primeiro fetch ou fetchNextPage.
- *   3. RateLimited       — 429 do backend; mostra countdown + retry.
- *   4. Error             — outros 4xx/5xx: THROW para subir ao ErrorBoundary.
+ *   3. RateLimited       — 429 sem lista na tela; mostra countdown + retry.
+ *   4. Error             — outros 4xx/5xx sem lista na tela: THROW para subir
+ *                          ao ErrorBoundary.
  *   5. NoResults         — `total_estimate === 0`.
  *   6. Results           — render dos cards + "Carregar mais" se hasNextPage.
  *
@@ -17,6 +18,9 @@
  *
  * aria-live no cabeçalho "X resultados" permite que SR anuncie a
  * mudança de contagem sem mover foco — leitura editorial não-intrusiva.
+ *
+ * Com a lista na tela, uma falha não a apaga (o TanStack marca `isError` e
+ * mantém `data`): "Carregar mais" que falha mostra um aviso junto do botão.
  *
  * "Carregar mais" leva o foco ao primeiro resultado novo: na última página
  * o botão some, e o foco cairia no início da página.
@@ -32,12 +36,35 @@ import { EmptyState } from './EmptyState';
 import { EmptyResults } from './EmptyResults';
 import { RateLimitedState } from './RateLimitedState';
 
+/** Segundos de espera do 429: cabeçalho `Retry-After` ou corpo da resposta. */
+function retryAfterOf(error: unknown): number | undefined {
+  if (!isSearchError(error)) return undefined;
+  const header = error.response?.headers?.['retry-after'];
+  const seconds = typeof header === 'string' ? Number(header) : NaN;
+  return Number.isFinite(seconds) ? seconds : error.response?.data?.retry_after;
+}
+
+const isRateLimited = (error: unknown) =>
+  isSearchError(error) && error.response?.status === 429;
+
+function loadMoreErrorMessage(error: unknown): string {
+  if (!isRateLimited(error)) {
+    return 'Não foi possível carregar mais resultados. Tente de novo.';
+  }
+  const seconds = retryAfterOf(error);
+  const wait = seconds
+    ? `${seconds} segundo${seconds === 1 ? '' : 's'}`
+    : 'um pouco';
+  return `Muitas buscas em pouco tempo. Aguarde ${wait} e tente de novo.`;
+}
+
 export function SearchResults() {
   const {
     data,
     isLoading,
     isFetching,
     isFetchingNextPage,
+    isFetchNextPageError,
     fetchNextPage,
     hasNextPage,
     isEnabled,
@@ -77,23 +104,17 @@ export function SearchResults() {
   }
 
   // 3. RateLimited — capturamos 429 antes do throw para mostrar countdown.
-  if (isError && isSearchError(error) && error.response?.status === 429) {
-    const retryAfterHeader = error.response.headers?.['retry-after'];
-    const retryAfterBody = error.response.data?.retry_after;
-    const retryAfter =
-      (typeof retryAfterHeader === 'string'
-        ? Number(retryAfterHeader)
-        : undefined) ?? retryAfterBody;
+  if (isError && !data && isRateLimited(error)) {
     return (
       <RateLimitedState
-        retryAfterSeconds={retryAfter}
+        retryAfterSeconds={retryAfterOf(error)}
         onRetry={() => refetch()}
       />
     );
   }
 
   // 4. Erro genérico — lança para subir ao <ErrorBoundary>.
-  if (isError) {
+  if (isError && !data) {
     throw error instanceof Error
       ? error
       : new Error('Erro ao buscar artigos. Tente novamente.');
@@ -159,6 +180,12 @@ export function SearchResults() {
           >
             {isFetchingNextPage ? 'Carregando…' : 'Carregar mais'}
           </button>
+          {/* Sai durante a nova tentativa: se ela falhar, é lido de novo. */}
+          {isFetchNextPageError && !isFetchingNextPage && (
+            <p role="alert" className="search-results__more-error">
+              {loadMoreErrorMessage(error)}
+            </p>
+          )}
         </div>
       )}
     </section>

@@ -10,7 +10,8 @@
 
 export interface SearchAuthor {
   id: string;
-  name: string;
+  display_name: string;
+  slug: string;
 }
 
 export interface SearchCategory {
