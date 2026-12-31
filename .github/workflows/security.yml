@@ -4,9 +4,10 @@
 # - SAST + secret-scan + dependency-audit em todo PR pra develop/main.
 # - Schedule semanal pega CVEs novas em deps já no main (antes do próximo PR).
 # - Workflow separado do CI principal pra falha isolada e fácil triagem.
-# - gitleaks e pip-audit bloqueiam (ADR-055). npm audit, bandit e semgrep ainda
-#   rodam com `continue-on-error: true` — fase de baseline. Quando a primeira
-#   limpeza de cada um for feita, trocar pra hard-gate (sem continue-on-error).
+# - gitleaks, pip-audit (ADR-055) e npm audit de produção (ADR-056) bloqueiam.
+#   bandit e semgrep ainda rodam com `continue-on-error: true` — fase de
+#   baseline. Quando a primeira limpeza de cada um for feita, trocar pra
+#   hard-gate (sem continue-on-error).
 #
 # Itens S15+S16 do Improvement-system §11.6.
 
@@ -98,9 +99,10 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
+      # Só produção: é o que chega a quem visita o site (ADR-056). O npm audit
+      # não ignora aviso pelo código; se faltar correção, registrar no ADR.
       - name: npm audit (severity moderate ou maior)
         run: npm audit --omit=dev --audit-level=moderate
-        continue-on-error: true # baseline — remover após primeira limpeza
 
   bandit:
     name: Python SAST (bandit)
