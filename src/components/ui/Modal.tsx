@@ -1,4 +1,10 @@
-import { useEffect, useId, useRef, type ReactNode } from 'react';
+import {
+  useEffect,
+  useId,
+  useRef,
+  type ReactNode,
+  type RefObject,
+} from 'react';
 import { X } from 'lucide-react';
 import { Button } from './Button';
 import './Modal.css';
@@ -10,6 +16,8 @@ interface ModalProps {
   children: ReactNode;
   footer?: ReactNode;
   size?: 'sm' | 'md' | 'lg';
+  /** Recebe o foco ao abrir. Sem ele, é o primeiro focável (o "Fechar"). */
+  initialFocusRef?: RefObject<HTMLElement | null>;
 }
 
 const FOCUSABLE_SELECTOR =
@@ -22,6 +30,7 @@ export function Modal({
   children,
   footer,
   size = 'md',
+  initialFocusRef,
 }: ModalProps) {
   const modalRef = useRef<HTMLDivElement>(null);
   const previouslyFocused = useRef<HTMLElement | null>(null);
@@ -33,12 +42,15 @@ export function Modal({
   // quando o pai renderiza. Com onClose nas dependências, cada tecla digitada
   // num campo do modal levava o foco para o botão "Fechar" (U22).
   const onCloseRef = useRef(onClose);
+  const initialFocus = useRef(initialFocusRef);
   useEffect(() => {
     onCloseRef.current = onClose;
+    initialFocus.current = initialFocusRef;
   });
 
   // Focus management + Esc + scroll lock (C5 / WCAG 2.4.3 do Improvement-system §11.4).
-  // - Ao abrir: memoriza foco anterior + move foco pro primeiro focusable do modal.
+  // - Ao abrir: memoriza foco anterior + move foco pro `initialFocusRef` ou,
+  //   sem ele, pro primeiro focusable do modal.
   // - Tab/Shift+Tab fica preso dentro do modal (trap).
   // - Esc fecha.
   // - Ao fechar: foco volta pro elemento que abriu (a11y obrigatória).
@@ -52,8 +64,10 @@ export function Modal({
     const focusFirst = () => {
       const root = modalRef.current;
       if (!root) return;
-      const focusables = root.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR);
-      if (focusables.length > 0) focusables[0].focus();
+      const target =
+        initialFocus.current?.current ??
+        root.querySelector<HTMLElement>(FOCUSABLE_SELECTOR);
+      target?.focus();
     };
     const t = window.setTimeout(focusFirst, 0);
 

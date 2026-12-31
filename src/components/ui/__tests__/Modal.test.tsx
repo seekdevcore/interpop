@@ -10,7 +10,7 @@
  * duplicado no DOM e aria-labelledby ambíguo, quebrando leitores de tela.
  * Agora cada instância gera um id via useId().
  */
-import { useState } from 'react';
+import { createRef, useState } from 'react';
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -98,6 +98,30 @@ async function openForm(onClosed?: (reason: string) => void) {
   await waitFor(() => expect(close).toHaveFocus());
   return { user, trigger, close, field: screen.getByLabelText('Motivo') };
 }
+
+describe('Modal — foco inicial', () => {
+  it('vai para o elemento escolhido, e não para o "Fechar"', async () => {
+    const cancelRef = createRef<HTMLButtonElement>();
+    render(
+      <Modal
+        open
+        onClose={() => {}}
+        title="Excluir"
+        initialFocusRef={cancelRef}
+        footer={
+          <button type="button" ref={cancelRef}>
+            Cancelar
+          </button>
+        }
+      >
+        Tem certeza?
+      </Modal>,
+    );
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Cancelar' })).toHaveFocus(),
+    );
+  });
+});
 
 describe('Modal — foco ao digitar (U22)', () => {
   it('mantém o foco no campo e aceita o texto inteiro, com espaços', async () => {

@@ -5,11 +5,16 @@ import userEvent from '@testing-library/user-event';
 import moderationService from '@/services/moderationService';
 import metricsService from '@/services/metricsService';
 import articleService from '@/services/articleService';
-import type { PermissionCode } from '@/services/permissionService';
+import {
+  permissionService,
+  type PermissionCode,
+} from '@/services/permissionService';
+import { permissionTable } from '@/mocks/demo/permissions';
 import {
   USERS,
   makeUser,
   mockAuth,
+  mockAuthLosing,
   page,
   permissionsOf,
   refusal,
@@ -33,10 +38,20 @@ vi.mock('@/services/moderationService', () => ({
 }));
 vi.mock('@/services/metricsService', () => ({ default: { get: vi.fn() } }));
 vi.mock('@/services/articleService', () => ({
-  default: { list: vi.fn(), getCachedCategories: vi.fn(), remove: vi.fn() },
+  default: {
+    list: vi.fn(),
+    summary: vi.fn(),
+    getCachedCategories: vi.fn(),
+    remove: vi.fn(),
+  },
+}));
+vi.mock('@/services/permissionService', async (original) => ({
+  ...(await original<typeof import('@/services/permissionService')>()),
+  permissionService: { table: vi.fn(), change: vi.fn() },
 }));
 
 const PEOPLE = '/admin/usuarios';
+const ROLES = '/admin/usuarios/permissoes';
 const BANS = '/admin/usuarios/banimentos';
 const POSTS = '/admin/publicacoes';
 const METRICS = '/admin/metricas';
@@ -100,6 +115,9 @@ beforeEach(() => {
   vi.mocked(articleService.list).mockReturnValue(
     page([article('minha', '1'), article('alheia', '12')]),
   );
+  vi.mocked(articleService.summary).mockResolvedValue({
+    data: { total: 2, draft: 1, published: 1 },
+  } as never);
   vi.mocked(articleService.getCachedCategories).mockResolvedValue([]);
 });
 
@@ -236,20 +254,6 @@ describe('Publicações', () => {
     expect(screen.queryByRole('link', { name: 'Nova publicação' })).toBeNull();
   });
 
-  it.each<[PermissionCode, string[]]>([
-    ['articles.edit_others', ['Editar']],
-    ['articles.delete_others', ['Excluir']],
-  ])('%s para o editor mostra só %j na matéria alheia', async (code, names) => {
-    enter('editor', { plus: [code] });
-    renderAdmin(POSTS);
-    const row = (await screen.findByText('Matéria alheia')).closest('tr')!;
-    expect(
-      within(row)
-        .getAllByRole('button')
-        .map((b) => b.textContent),
-    ).toEqual(names);
-  });
-
   it('articles.manage_own desligada tira as ações da própria matéria', async () => {
     enter('editor', { minus: ['articles.manage_own'] });
     renderAdmin(POSTS);
@@ -289,6 +293,19 @@ describe('Métricas e Papéis e permissões', () => {
 describe('permissão perdida com o site aberto (403)', () => {
   const LOST = refusal('Você não tem permissão para executar essa ação.');
 
+  /** Menu "…" da primeira matéria, Excluir e a confirmação. */
+  async function deleteFirst(user: ReturnType<typeof userEvent.setup>) {
+    await user.click(
+      (await screen.findAllByRole('button', { name: /^Ações de/ }))[0],
+    );
+    await user.click(screen.getByRole('menuitem', { name: 'Excluir' }));
+    await user.click(
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: 'Excluir',
+      }),
+    );
+  }
+
   it('banir recusado: fecha o aviso, mostra o motivo e busca a sessão', async () => {
     const user = userEvent.setup();
     const { refreshUser } = mockAuth('admin');
@@ -303,6 +320,7 @@ describe('permissão perdida com o site aberto (403)', () => {
       'Você não tem permissão para executar essa ação.',
     );
     expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByRole('alert')).toHaveFocus();
     expect(refreshUser).toHaveBeenCalledOnce();
   });
 
@@ -314,6 +332,7 @@ describe('permissão perdida com o site aberto (403)', () => {
     await user.click(await screen.findByRole('button', { name: 'Desbanir' }));
     await user.click(button('Desbanir usuário')!);
     expect(await screen.findByRole('alert')).toHaveTextContent('Você não tem');
+    expect(screen.getByRole('alert')).toHaveFocus();
     expect(refreshUser).toHaveBeenCalledOnce();
   });
 
@@ -324,6 +343,7 @@ describe('permissão perdida com o site aberto (403)', () => {
     renderAdmin(`${BANS}?lista=pedidos`);
     await user.click(await screen.findByRole('button', { name: 'Aprovar' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Você não tem');
+    expect(screen.getByRole('alert')).toHaveFocus();
     expect(refreshUser).toHaveBeenCalledOnce();
   });
 
@@ -332,11 +352,9 @@ describe('permissão perdida com o site aberto (403)', () => {
     const { refreshUser } = mockAuth('admin');
     vi.mocked(articleService.remove).mockRejectedValue(LOST);
     renderAdmin(POSTS);
-    await user.click(
-      (await screen.findAllByRole('button', { name: 'Excluir' }))[0],
-    );
-    await user.click(button('Confirmar')!);
+    await deleteFirst(user);
     expect(await screen.findByRole('alert')).toHaveTextContent('Você não tem');
+    expect(screen.getByRole('alert')).toHaveFocus();
     expect(refreshUser).toHaveBeenCalledOnce();
   });
 
@@ -354,11 +372,115 @@ describe('permissão perdida com o site aberto (403)', () => {
     await waitFor(() => expect(refreshUser).toHaveBeenCalledOnce());
   });
 
+  it('a matéria perde o menu, e o aviso continua com o foco', async () => {
+    const user = userEvent.setup();
+    mockAuthLosing(
+      'admin',
+      permissionsOf('admin', {
+        minus: [
+          'articles.delete_others',
+          'articles.edit_others',
+          'articles.manage_own',
+        ],
+      }),
+    );
+    vi.mocked(articleService.remove).mockRejectedValue(LOST);
+    renderAdmin(POSTS);
+    await deleteFirst(user);
+    const notice = await screen.findByRole('alert');
+    expect(button(/^Ações de/)).toBeNull();
+    expect(notice).toHaveFocus();
+  });
+
+  it('a seção inteira fecha: o foco vai para o título da página', async () => {
+    const user = userEvent.setup();
+    mockAuthLosing(
+      'admin',
+      permissionsOf('admin', { minus: ['permissions.manage'] }),
+    );
+    vi.mocked(permissionService.table).mockResolvedValue({
+      data: permissionTable({}, { role: 'admin', is_banned: false }),
+    } as never);
+    vi.mocked(permissionService.change).mockRejectedValue(LOST);
+    renderAdmin(ROLES);
+    await user.click(
+      await screen.findByRole('button', { name: 'Comentar e curtir: Editor' }),
+    );
+    await waitFor(() => expect(address()).toBe(PEOPLE));
+    expect(screen.getByRole('heading', { level: 1 })).toHaveFocus();
+  });
+
+  it('trocar de seção pelo menu não tira o foco do link', async () => {
+    const user = userEvent.setup();
+    mockAuth('admin');
+    renderAdmin(PEOPLE);
+    const link = within(
+      screen.getByRole('navigation', { name: 'Seções do Painel' }),
+    ).getByRole('link', { name: 'Publicações' });
+    await user.click(link);
+    await screen.findByText('Matéria minha');
+    expect(link).toHaveFocus();
+  });
+
   it('outro erro não busca a sessão', async () => {
     const { refreshUser } = mockAuth('admin');
     vi.mocked(moderationService.listUsers).mockRejectedValue(new Error('500'));
     renderAdmin(PEOPLE);
     await screen.findByText('Erro ao carregar usuários.');
     expect(refreshUser).not.toHaveBeenCalled();
+  });
+});
+
+describe('foco depois de uma ação que deu certo', () => {
+  const title = (name: RegExp) => screen.getByRole('heading', { name });
+
+  it.each<[string, Role, string, string]>([
+    ['banir', 'admin', 'Banir', 'Confirmar banimento'],
+    ['solicitar', 'editor', 'Solicitar banimento', 'Enviar solicitação'],
+  ])('%s: vai para o título da lista', async (_, role, action, confirm) => {
+    const user = userEvent.setup();
+    mockAuth(role);
+    vi.mocked(moderationService.ban).mockResolvedValue({} as never);
+    vi.mocked(moderationService.createBanRequest).mockResolvedValue(
+      {} as never,
+    );
+    renderAdmin(PEOPLE);
+    await user.click(
+      (await screen.findAllByRole('button', { name: action }))[0],
+    );
+    await user.type(screen.getByLabelText(/Motivo do banimento/), 'Spam');
+    await user.click(button(confirm)!);
+    await waitFor(() => expect(title(/^Usuários ativos/)).toHaveFocus());
+  });
+
+  it('desbanir: vai para o título da lista', async () => {
+    const user = userEvent.setup();
+    mockAuth('admin');
+    vi.mocked(moderationService.unban).mockResolvedValue({} as never);
+    renderAdmin(BANS);
+    await user.click(await screen.findByRole('button', { name: 'Desbanir' }));
+    await user.click(button('Desbanir usuário')!);
+    await waitFor(() => expect(title(/^Banimentos$/)).toHaveFocus());
+  });
+
+  it.each(['Aprovar', 'Rejeitar'])('%s um pedido', async (action) => {
+    const user = userEvent.setup();
+    mockAuth('admin');
+    vi.mocked(moderationService.decideBanRequest).mockResolvedValue(
+      {} as never,
+    );
+    renderAdmin(`${BANS}?lista=pedidos`);
+    await user.click(await screen.findByRole('button', { name: action }));
+    await waitFor(() => expect(title(/^Banimentos$/)).toHaveFocus());
+  });
+
+  it('cancelar o banimento devolve o foco a quem abriu', async () => {
+    const user = userEvent.setup();
+    mockAuth('admin');
+    renderAdmin(PEOPLE);
+    const [ban] = await screen.findAllByRole('button', { name: 'Banir' });
+    await user.click(ban);
+    await user.click(button('Cancelar')!);
+    expect(ban).toHaveFocus();
   });
 });

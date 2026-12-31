@@ -251,6 +251,14 @@
   margin-inline: var(--sp-2);
 }
 
+/* Alvo de 24×24 px (WCAG 2.5.8): a margem negativa desconta o que o padding
+   soma, e o texto fica onde estava. */
+.admin__crumbs a {
+  display: inline-block;
+  padding: var(--sp-2) var(--sp-1);
+  margin: calc(-1 * var(--sp-2)) calc(-1 * var(--sp-1));
+}
+
 .admin__crumbs a:hover {
   color: var(--clr-primary);
   text-decoration: underline;
@@ -465,7 +473,8 @@
   color: var(--clr-muted);
 }
 
-/* Recebe o foco só por código, ao trocar de página. */
+/* Recebem o foco só por código, ao trocar de página ou depois de uma ação. */
+.admin__heading h1[tabindex='-1'],
 .admin__section h2[tabindex='-1'] {
   outline: none;
   scroll-margin-top: var(--sp-6);
@@ -486,23 +495,25 @@
   background: var(--clr-white);
   border: 1px solid var(--clr-border);
   border-radius: var(--radius-xl);
-  overflow: hidden;
+  /* Se as colunas não couberem, a tabela rola e "Ações" fica à vista. */
+  overflow-x: auto;
 }
 
 .admin__table {
   width: 100%;
-  border-collapse: collapse;
+  /* `separate`: na borda única da tabela, a coluna presa cobriria a linha. */
+  border-collapse: separate;
+  border-spacing: 0;
   font-size: var(--text-sm);
 }
 
 .admin__table thead {
   background: var(--clr-bg);
-  border-bottom: 1px solid var(--clr-border);
 }
 
 .admin__table th {
   text-align: left;
-  padding: var(--sp-3) var(--sp-5);
+  padding: var(--sp-3);
   font-size: var(--text-xs);
   font-weight: 700;
   text-transform: uppercase;
@@ -510,21 +521,34 @@
   color: var(--clr-subtle);
 }
 
-.admin__table tbody tr {
-  border-bottom: 1px solid var(--clr-border);
-  transition: background var(--t-fast);
-}
-
-.admin__table tbody tr:last-child {
-  border-bottom: none;
-}
 .admin__table tbody tr:hover {
   background: var(--clr-bg);
 }
 
 .admin__table td {
-  padding: var(--sp-4) var(--sp-5);
+  padding: var(--sp-4) var(--sp-3);
   vertical-align: middle;
+  /* No topo: a célula presa da linha de baixo cobriria a borda da de cima. */
+  border-top: 1px solid var(--clr-border);
+}
+
+.admin__table :is(th, td):first-child {
+  padding-left: var(--sp-5);
+}
+
+/* Presa à direita quando a tabela rola: a ação da linha nunca some. */
+.admin__table .admin__cell-actions {
+  position: sticky;
+  right: 0;
+  background: var(--clr-white);
+}
+.admin__table th.admin__cell-actions,
+.admin__table tr:hover .admin__cell-actions {
+  background: var(--clr-bg);
+}
+/* Cada célula presa é uma camada: a do menu aberto passa à frente. */
+.admin__table .admin__cell-actions:has([aria-expanded='true']) {
+  z-index: 1;
 }
 
 /* Blocos: a mesma lista até 768px (usePhoneLayout). */
@@ -560,11 +584,6 @@
   margin-left: auto;
 }
 
-/* Em Publicações as ações descem no celular: título e apoio usam a linha toda. */
-.admin__block--post .admin__block-text {
-  flex-basis: 240px;
-}
-
 .admin__block-support {
   display: flex;
   flex-wrap: wrap;
@@ -575,9 +594,64 @@
   color: var(--clr-muted);
 }
 
-/* Título de uma linha também tem 24px de alvo de toque (WCAG 2.5.8). */
-.admin__block .admin-posts__title-link {
-  min-height: 24px;
+/* Menu "…" da linha (RowMenu) */
+.admin__row-menu-button {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  color: var(--clr-muted);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+}
+.admin__row-menu-button:hover,
+.admin__row-menu-button[aria-expanded='true'] {
+  color: var(--clr-primary);
+  background: var(--clr-primary-100);
+}
+
+.admin__row-menu-list {
+  position: fixed;
+  z-index: var(--z-dropdown);
+  min-width: 160px;
+  padding: var(--sp-1);
+  background: var(--clr-white);
+  border: 1px solid var(--clr-border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-lg);
+}
+
+.admin__row-menu-item {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  width: 100%;
+  min-height: 40px;
+  padding: var(--sp-2) var(--sp-3);
+  font: inherit;
+  font-size: var(--text-sm);
+  text-align: left;
+  text-decoration: none;
+  color: var(--clr-text);
+  background: none;
+  border: none;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+.admin__row-menu-item:hover,
+.admin__row-menu-item:focus {
+  background: var(--clr-bg);
+}
+.admin__row-menu-item--danger {
+  color: #b91c1c;
+}
+
+.admin__row-menu-button:focus-visible,
+.admin__row-menu-item:focus-visible {
+  outline: 2px solid var(--clr-primary);
+  outline-offset: -2px;
 }
 
 /* User cell */
@@ -1600,10 +1674,12 @@
   color: #047857 !important;
 }
 
-.admin__confirm-ban {
+.admin__confirm-ban,
+.admin__danger-btn {
   background: #dc2626 !important;
 }
-.admin__confirm-ban:hover {
+.admin__confirm-ban:hover,
+.admin__danger-btn:hover {
   background: #b91c1c !important;
 }
 
@@ -1692,122 +1768,11 @@
    tabela com hierarquia vertical (capa+título à esquerda → ações à direita).
    ═══════════════════════════════════════════════════════════════════════ */
 
-.admin-posts__stats {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: var(--sp-4);
-  margin-bottom: var(--sp-5);
-}
-
-.admin-posts__stat {
-  background: var(--clr-white);
-  border: 1px solid var(--clr-border);
-  border-radius: var(--radius-lg);
-  padding: var(--sp-4) var(--sp-5);
-  /* dl: column-reverse mantém o valor no topo (dt→dd no DOM). */
-  margin: 0;
-  display: flex;
-  flex-direction: column-reverse;
-}
-
-.admin-posts__stat-value {
-  font-family: var(--font-serif);
-  font-size: var(--text-2xl);
-  font-weight: 700;
-  color: var(--clr-text);
-  margin: 0;
-  line-height: 1.1;
-}
-
-.admin-posts__stat-label {
-  font-size: var(--text-xs);
-  font-weight: 600;
-  color: var(--clr-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  margin: var(--sp-1) 0 0;
-}
-
-.admin-posts__filters {
-  display: grid;
-  grid-template-columns: 1fr auto auto;
-  gap: var(--sp-3);
-  align-items: end;
-  margin-bottom: var(--sp-5);
-}
-
-.admin-posts__search {
-  position: relative;
-  display: flex;
-  align-items: center;
-  background: var(--clr-white);
-  border: 1.5px solid var(--clr-border);
-  border-radius: var(--radius-md);
-  padding: 0 var(--sp-3);
-  transition:
-    border-color var(--t-fast),
-    box-shadow var(--t-fast);
-}
-
-.admin-posts__search:focus-within {
-  border-color: var(--clr-primary);
-  box-shadow: 0 0 0 3px var(--clr-primary-100);
-}
-
-.admin-posts__search svg {
-  color: var(--clr-muted);
-  flex-shrink: 0;
-}
-
-.admin-posts__search input {
-  flex: 1;
-  border: none;
-  background: transparent;
-  padding: var(--sp-3) var(--sp-2);
-  font-size: var(--text-sm);
-  font-family: var(--font-sans);
-  color: var(--clr-text);
-  outline: none;
-}
-
-.admin-posts__filter-group {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.admin-posts__filter-label {
-  font-size: var(--text-xs);
-  font-weight: 600;
-  color: var(--clr-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-}
-
-.admin-posts__select {
-  background: var(--clr-white);
-  border: 1.5px solid var(--clr-border);
-  border-radius: var(--radius-md);
-  padding: var(--sp-3) var(--sp-4);
-  font-size: var(--text-sm);
-  font-family: var(--font-sans);
-  color: var(--clr-text);
-  cursor: pointer;
-  outline: none;
-  transition: border-color var(--t-fast);
-  min-width: 160px;
-}
-
-.admin-posts__select:focus {
-  border-color: var(--clr-primary);
-}
-
 .admin-posts__status-segmented {
   display: inline-flex;
   border: 1.5px solid var(--clr-border);
   border-radius: var(--radius-md);
   overflow: hidden;
-  align-self: end;
   background: var(--clr-white);
 }
 
@@ -1837,12 +1802,44 @@
   color: var(--clr-white);
 }
 
+/* Matéria excluída, antes de sair da lista (FADE_MS em usePostDeletion.ts). */
+.admin-posts__row--leaving {
+  opacity: 0;
+}
+.admin__table .admin-posts__row,
+.admin-posts__row {
+  transition:
+    background var(--t-fast),
+    opacity 0.25s;
+}
+
 /* Linha da tabela: célula de título com thumbnail à esquerda */
 .admin-posts__title-cell {
   display: flex;
   gap: var(--sp-3);
   align-items: flex-start;
-  min-width: 240px;
+}
+
+/* Larguras fixas: o título fica com o que sobra e quebra dentro da coluna. */
+.admin-posts__table {
+  table-layout: fixed;
+  min-width: 820px;
+  overflow-wrap: anywhere;
+}
+.admin-posts__table th:nth-child(2) {
+  width: 172px;
+}
+.admin-posts__table th:nth-child(3) {
+  width: 128px;
+}
+.admin-posts__table th:nth-child(4) {
+  width: 112px;
+}
+.admin-posts__table th:nth-child(5) {
+  width: 100px;
+}
+.admin-posts__table th:nth-child(6) {
+  width: 76px;
 }
 
 .admin-posts__thumb {
@@ -1880,6 +1877,7 @@
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
+  min-height: 24px; /* alvo de toque com título de uma linha (WCAG 2.5.8) */
 }
 
 .admin-posts__title-link:hover {
@@ -1930,57 +1928,6 @@
   color: #92400e;
 }
 
-.admin-posts__actions {
-  display: flex;
-  gap: var(--sp-2);
-  align-items: center;
-  flex-wrap: wrap;
-}
-
-.admin-posts__delete-btn,
-.admin-posts__cancel-btn {
-  font-size: var(--text-xs);
-  font-weight: 600;
-  padding: var(--sp-1) var(--sp-3);
-  border-radius: var(--radius-full);
-  border: 1.5px solid var(--clr-border);
-  background: var(--clr-white);
-  cursor: pointer;
-  transition: all var(--t-fast);
-}
-
-.admin-posts__delete-btn {
-  color: #b91c1c;
-  border-color: #fca5a5;
-}
-
-.admin-posts__delete-btn:hover:not(:disabled) {
-  color: var(--clr-white);
-  background: #b91c1c;
-  border-color: #b91c1c;
-}
-
-.admin-posts__delete-btn--confirm {
-  background: #b91c1c;
-  color: var(--clr-white);
-  border-color: #b91c1c;
-}
-
-.admin-posts__cancel-btn {
-  color: var(--clr-muted);
-}
-
-.admin-posts__cancel-btn:hover:not(:disabled) {
-  border-color: var(--clr-primary);
-  color: var(--clr-primary);
-}
-
-.admin-posts__delete-btn:disabled,
-.admin-posts__cancel-btn:disabled {
-  opacity: 0.55;
-  cursor: not-allowed;
-}
-
 /* ─── Responsive ─── */
 @media (max-width: 1024px) {
   .admin__stats {
@@ -1988,13 +1935,6 @@
   }
   .admin__main {
     padding: var(--sp-6);
-  }
-  .admin-posts__stats {
-    grid-template-columns: repeat(3, 1fr);
-  }
-  .admin-posts__filters {
-    grid-template-columns: 1fr;
-    gap: var(--sp-3);
   }
 }
 
@@ -2032,32 +1972,21 @@
     z-index: var(--z-navbar);
     background: rgba(16, 13, 54, 0.45);
   }
-  .admin__table-wrapper {
-    overflow-x: auto;
-  }
 
   /* Cartões de resumo compactos (P10): só rótulo e número, em 2×2; onde são
      três, numa linha só. Em Métricas fica a variação, que é dado. */
   .admin__stats,
-  .admin-posts__stats,
   .metrics__hero-grid,
   .metrics__skeleton-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--sp-2);
   }
-  .admin__stats--three,
-  .admin-posts__stats {
+  .admin__stats--three {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
   .admin__stat-card,
-  .admin-posts__stat,
   .metrics__hero-card {
     padding: var(--sp-3);
-  }
-  /* column-reverse: flex-end é o topo. Alinha os números quando só um rótulo
-     quebra em duas linhas. */
-  .admin-posts__stat {
-    justify-content: flex-end;
   }
   .admin__stat-icon,
   .metrics__hero-context,
@@ -2065,11 +1994,9 @@
     display: none;
   }
   .admin__stat-value,
-  .admin-posts__stat-value,
   .metrics__hero-value {
     font-size: var(--text-xl);
   }
-  .admin-posts__stat-label,
   .metrics__hero-label {
     letter-spacing: 0;
     text-transform: none;
@@ -2109,7 +2036,9 @@
 
 @media (prefers-reduced-motion: reduce) {
   .admin__sidebar,
-  .admin__sidebar--open {
+  .admin__sidebar--open,
+  .admin__table .admin-posts__row,
+  .admin-posts__row {
     transition: none;
   }
 }

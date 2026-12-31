@@ -3,6 +3,7 @@ import type { ReactNode, RefObject } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Pagination } from '@/components/ui/Pagination';
 import { lastPageOf } from '@/components/ui/pageCount';
+import { moveFocus } from './useFocusMove';
 import type { PagedListState } from './usePagedList';
 
 interface PagedListProps<T> {
@@ -25,9 +26,7 @@ export function PagedList<T>({
 }: PagedListProps<T>) {
   function changePage(page: number) {
     onPageChange(page);
-    headingRef.current?.focus({ preventScroll: true });
-    // `instant`: o site rola suave (global.css) mesmo com movimento reduzido.
-    headingRef.current?.scrollIntoView({ block: 'start', behavior: 'instant' });
+    moveFocus(headingRef.current, 'start');
   }
 
   let body: ReactNode;

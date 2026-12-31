@@ -1,5 +1,6 @@
 /**
- * Demo: `/api/v1/categories/` e `/api/v1/articles/*`
+ * Demo: `/api/v1/categories/`, `/api/v1/article-summary/` e
+ * `/api/v1/articles/*`
  * (backend/apps/articles/{views,serializers}.py).
  *
  * Rascunho: quem cria publicações vê todos; quem só gerencia as próprias vê os
@@ -40,6 +41,13 @@ function compare(a: DemoArticle, b: DemoArticle, field: OrderField) {
   return x < y ? -1 : 1;
 }
 
+/** Rascunhos no topo; em cada grupo, da mais nova para a mais antiga. */
+function draftsThenNewest(a: DemoArticle, b: DemoArticle) {
+  if (a.status !== b.status) return a.status === 'draft' ? -1 : 1;
+  const [x, y] = [a, b].map((i) => i.published_at ?? i.created_at);
+  return y.localeCompare(x) || a.id.localeCompare(b.id);
+}
+
 /** OrderingFilter: `ordering=-view_count,created_at`; campos fora da lista são ignorados. */
 function sortArticles(items: DemoArticle[], ordering: string | null) {
   const keys = (ordering ?? '')
@@ -48,9 +56,9 @@ function sortArticles(items: DemoArticle[], ordering: string | null) {
     .filter((k) =>
       (ORDERING_FIELDS as readonly string[]).includes(k.replace(/^-/, '')),
     );
-  const spec = keys.length ? keys : ['-published_at', '-created_at'];
+  if (!keys.length) return [...items].sort(draftsThenNewest);
   return [...items].sort((a, b) => {
-    for (const key of spec) {
+    for (const key of keys) {
       const desc = key.startsWith('-');
       const c = compare(a, b, key.replace(/^-/, '') as OrderField);
       if (c) return desc ? -c : c;
@@ -222,6 +230,25 @@ export const articleHandlers = [
     return json({
       ...page.body,
       results: page.body.results.map((a) => articleListItem(demoDb, a)),
+    });
+  }),
+
+  route('get', '/article-summary/', () => {
+    const auth = authenticate({
+      needs: [
+        'articles.create',
+        'articles.manage_own',
+        'articles.edit_others',
+        'articles.delete_others',
+      ],
+    });
+    if (auth.error) return auth.error;
+    const seen = demoDb.state.articles.filter(visibleTo(auth.user));
+    const drafts = seen.filter((a) => a.status === 'draft').length;
+    return json({
+      total: seen.length,
+      draft: drafts,
+      published: seen.length - drafts,
     });
   }),
 

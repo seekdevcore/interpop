@@ -1,5 +1,6 @@
 from django.core.cache import cache
-from django.db.models import Count, F, Q
+from django.db.models import Case, Count, F, Q, Value, When
+from django.db.models.functions import Coalesce
 from django.utils import timezone
 from rest_framework import generics, status
 from rest_framework.permissions import AllowAny
@@ -8,8 +9,13 @@ from rest_framework.views import APIView
 
 from apps.audit.utils import get_client_ip
 from apps.users.access import user_can
-from apps.users.permission_catalog import ARTICLES_CREATE, ARTICLES_MANAGE_OWN
-from apps.users.permissions import ArticleAccess
+from apps.users.permission_catalog import (
+    ARTICLES_CREATE,
+    ARTICLES_DELETE_OTHERS,
+    ARTICLES_EDIT_OTHERS,
+    ARTICLES_MANAGE_OWN,
+)
+from apps.users.permissions import ArticleAccess, Can, IsNotBanned
 from .models import Article, Category
 from .serializers import (
     ArticleDetailSerializer,
@@ -39,6 +45,17 @@ def _visible_to(user) -> Q:
     return published
 
 
+# Rascunhos no topo; dentro de cada grupo, da data mais nova para a mais antiga.
+# É a data que a lista do Painel mostra. O Coalesce também evita o NULL, que o
+# SQLite põe no fim e o Postgres no começo; o `pk` desempata, para uma matéria
+# não aparecer em duas páginas.
+DRAFTS_THEN_NEWEST = (
+    Case(When(status=Article.Status.DRAFT, then=Value(0)), default=Value(1)),
+    Coalesce('published_at', 'created_at').desc(),
+    'pk',
+)
+
+
 class CategoryListView(generics.ListAPIView):
     permission_classes = [AllowAny]
     serializer_class   = CategorySerializer
@@ -58,12 +75,12 @@ class ArticleListView(generics.ListCreateAPIView):
         # "unordered" (QuerySet.ordered=False) mesmo com Meta.ordering, pois
         # ordem default de query agregada é considerada não-confiável. Sem um
         # order_by EXPLÍCITO o paginador do DRF dispara UnorderedObjectListWarning
-        # e pode paginar inconsistente. Repete a ordem do Meta de Article.
+        # e pode paginar inconsistente.
         return Article.objects.filter(
             _visible_to(self.request.user)
         ).select_related('author', 'category').annotate(
             comment_count=Count('comments', filter=Q(comments__is_deleted=False))
-        ).order_by('-published_at', '-created_at')
+        ).order_by(*DRAFTS_THEN_NEWEST)
 
     def get_serializer_class(self):
         if self.request.method == 'POST':
@@ -75,6 +92,29 @@ class ArticleListView(generics.ListCreateAPIView):
         if serializer.validated_data.get('status') == 'published':
             data['published_at'] = timezone.now()
         serializer.save(**data)
+
+
+class ArticleSummaryView(APIView):
+    """Contagens dos cartões de Publicações no Painel, do banco inteiro (P7).
+
+    Conta o que a pessoa vê na lista (`_visible_to`), por status. Abre com
+    qualquer `articles.*`, como a seção.
+    """
+    permission_classes = [IsNotBanned, Can(
+        ARTICLES_CREATE, ARTICLES_MANAGE_OWN,
+        ARTICLES_EDIT_OTHERS, ARTICLES_DELETE_OTHERS,
+    )]
+
+    def get(self, request):
+        by_status = {
+            value: Count('pk', filter=Q(status=value))
+            for value in Article.Status.values
+        }
+        return Response(
+            Article.objects.filter(_visible_to(request.user)).aggregate(
+                total=Count('pk'), **by_status,
+            )
+        )
 
 
 class ArticleDetailView(generics.RetrieveUpdateDestroyAPIView):

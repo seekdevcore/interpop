@@ -1,5 +1,5 @@
 /** Aba Pessoas: usuários ativos, com banir ou solicitar, conforme a permissão. */
-import { useRef } from 'react';
+import type { RefObject } from 'react';
 import { Clock } from 'lucide-react';
 import { Avatar } from '@/components/ui/Avatar';
 import { Button } from '@/components/ui/Button';
@@ -8,7 +8,7 @@ import { ROLE_META, type Role } from '@/components/ui/roleMeta';
 import { useAuth } from '@/contexts/AuthContext';
 import type { ApiUser } from '@/services/authService';
 import moderationService from '@/services/moderationService';
-import { ListSearch } from './ListSearch';
+import { UserSearch } from './ListSearch';
 import { PagedList } from './PagedList';
 import { searchParam, useListQuery } from './useListQuery';
 import { usePagedList } from './usePagedList';
@@ -18,16 +18,21 @@ import { userHandle } from './userHandle';
 interface PeopleSectionProps {
   /** Muda depois de uma ação, para a lista carregar de novo. */
   version: number;
+  /** Título da lista: recebe o foco depois de uma ação. */
+  headingRef: RefObject<HTMLHeadingElement | null>;
   onBan: (user: ApiUser) => void;
 }
 
-export function PeopleSection({ version, onBan }: PeopleSectionProps) {
+export function PeopleSection({
+  version,
+  headingRef,
+  onBan,
+}: PeopleSectionProps) {
   const { currentUser, can } = useAuth();
   const canBan = can('bans.apply');
   const canAct = canBan || can('bans.request');
   const query = useListQuery();
   const phone = usePhoneLayout();
-  const headingRef = useRef<HTMLHeadingElement>(null);
   const list = usePagedList(
     moderationService.listUsers,
     {
@@ -106,7 +111,7 @@ export function PeopleSection({ version, onBan }: PeopleSectionProps) {
             <th>Cargo</th>
             <th>Membro desde</th>
             <th>Publicações</th>
-            {canAct && <th>Ações</th>}
+            {canAct && <th className="admin__cell-actions">Ações</th>}
           </tr>
         </thead>
         <tbody>
@@ -126,7 +131,9 @@ export function PeopleSection({ version, onBan }: PeopleSectionProps) {
                 {new Date(user.date_joined).toLocaleDateString('pt-BR')}
               </td>
               <td className="admin__cell-muted">—</td>
-              {canAct && <td>{banAction(user)}</td>}
+              {canAct && (
+                <td className="admin__cell-actions">{banAction(user)}</td>
+              )}
             </tr>
           ))}
         </tbody>
@@ -137,7 +144,7 @@ export function PeopleSection({ version, onBan }: PeopleSectionProps) {
   return (
     <>
       <div className="admin__list-controls">
-        <ListSearch
+        <UserSearch
           value={query.search}
           onSearch={query.setSearch}
           byEmail={can('users.view_email')}

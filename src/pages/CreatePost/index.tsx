@@ -5,7 +5,10 @@ import { useAuth } from '@/contexts/AuthContext';
 import { ArrowLink } from '@/components/ui/ArrowLink';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
-import articleService, { type ApiCategory } from '@/services/articleService';
+import articleService, {
+  type ApiArticle,
+  type ApiCategory,
+} from '@/services/articleService';
 import { articleAccess } from '@/utils/contentAccess';
 import { extractApiError } from '@/utils/extractApiError';
 import { renderArticleBody } from '@/utils/renderArticleBody';
@@ -51,7 +54,8 @@ export function CreatePost({ editingSlug }: CreatePostProps = {}) {
   const [coverFile, setCoverFile] = useState<File | null>(null);
   const [coverPreview, setCoverPreview] = useState<string>('');
   const [preview, setPreview] = useState(false);
-  const [published, setPublished] = useState(false);
+  /** Situação da matéria depois de salvar; `null` com o formulário aberto. */
+  const [saved, setSaved] = useState<ApiArticle['status'] | null>(null);
   const [dragOver, setDragOver] = useState(false);
   const [categories, setCategories] = useState<ApiCategory[]>([]);
   const [isPublishing, setIsPublishing] = useState(false);
@@ -83,6 +87,12 @@ export function CreatePost({ editingSlug }: CreatePostProps = {}) {
   }, [editingSlug]);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const savedHeadingRef = useRef<HTMLHeadingElement>(null);
+
+  // O botão de salvar sai da página com o foco nele.
+  useEffect(() => {
+    if (saved) savedHeadingRef.current?.focus();
+  }, [saved]);
 
   // Revoke object URL when it changes or component unmounts
   useEffect(() => {
@@ -163,14 +173,16 @@ export function CreatePost({ editingSlug }: CreatePostProps = {}) {
       };
 
       if (isEditing && editingSlug) {
-        await articleService.update(editingSlug, payload);
+        // Editar não publica rascunho: vale a situação que o servidor devolve.
+        const { data } = await articleService.update(editingSlug, payload);
+        setSaved(data.status);
       } else {
         await articleService.create({
           ...payload,
           status: 'published',
         });
+        setSaved('published');
       }
-      setPublished(true);
     } catch (err: unknown) {
       // Surfa o primeiro field error OU DRF detail OU rede offline — nunca
       // fallback silencioso.
@@ -198,7 +210,7 @@ export function CreatePost({ editingSlug }: CreatePostProps = {}) {
     authorId !== null &&
     !articleAccess(can, currentUser, { author: { id: authorId } }).canEdit;
 
-  if (refused && !published) {
+  if (refused && !saved) {
     return (
       <main className="create-post">
         <header className="create-post__header">
@@ -214,39 +226,58 @@ export function CreatePost({ editingSlug }: CreatePostProps = {}) {
     );
   }
 
-  if (published) {
+  function startAnother() {
+    // Outra rota: a página monta de novo e esquece a matéria editada.
+    if (isEditing) {
+      navigate('/criar-publicacao');
+      return;
+    }
+    setForm(EMPTY);
+    removeCover();
+    setSaved(null);
+  }
+
+  if (saved) {
+    const title = (
+      <>
+        "<strong>{form.title}</strong>"
+      </>
+    );
     return (
-      <div className="create-post__success">
+      <main className="create-post__success">
         <div className="create-post__success-card">
           <div className="create-post__success-icon" aria-hidden="true">
             ✓
           </div>
-          <h1>Publicação enviada!</h1>
-          <p>
-            "<strong>{form.title}</strong>" foi publicada com sucesso e já está
-            disponível para os leitores da Interpop.
-          </p>
+          <h1 ref={savedHeadingRef} tabIndex={-1}>
+            {isEditing ? 'Alterações salvas!' : 'Publicação enviada!'}
+          </h1>
+          {!isEditing ? (
+            <p>
+              {title} foi publicada com sucesso e já está disponível para os
+              leitores da Interpop.
+            </p>
+          ) : saved === 'published' ? (
+            <p>{title} já aparece atualizada para os leitores da Interpop.</p>
+          ) : (
+            <p>
+              {title} continua como rascunho: os leitores da Interpop ainda não
+              veem esta matéria.
+            </p>
+          )}
           {coverPreview && (
             <img
               className="create-post__success-thumb"
               src={coverPreview}
-              alt="Capa publicada"
+              alt="Capa da publicação"
             />
           )}
           <div className="create-post__success-actions">
             <Button variant="primary" size="lg" onClick={() => navigate('/')}>
-              Ver no site
+              {saved === 'published' ? 'Ver no site' : 'Ir para o início'}
             </Button>
             {can('articles.create') && (
-              <Button
-                variant="outline"
-                size="lg"
-                onClick={() => {
-                  setForm(EMPTY);
-                  removeCover();
-                  setPublished(false);
-                }}
-              >
+              <Button variant="outline" size="lg" onClick={startAnother}>
                 Nova publicação
               </Button>
             )}
@@ -261,7 +292,7 @@ export function CreatePost({ editingSlug }: CreatePostProps = {}) {
             )}
           </div>
         </div>
-      </div>
+      </main>
     );
   }
 
