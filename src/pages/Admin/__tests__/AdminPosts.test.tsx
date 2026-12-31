@@ -233,7 +233,10 @@ describe('Página, busca e filtros no endereço', () => {
     await waitFor(() => expect(query()).toBe('?busca=%40artigo+45'), {
       timeout: AFTER_TYPING.timeout,
     });
-    expect(api.list).toHaveBeenLastCalledWith({ search: '@artigo 45' });
+    // O Painel pede os números antes da lista.
+    await waitFor(() =>
+      expect(api.list).toHaveBeenLastCalledWith({ search: '@artigo 45' }),
+    );
   });
 
   it('"Limpar filtros" limpa tudo e leva o foco ao título da lista', async () => {

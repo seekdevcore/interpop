@@ -454,7 +454,7 @@ describe('Criar conta — envio', () => {
     ).toBeVisible();
     expect(stepTitle()).toHaveTextContent('Etapa 1 de 3');
     expect(field('E-mail')).toHaveAttribute('aria-invalid', 'true');
-    expect(field('E-mail')).toHaveFocus();
+    await waitFor(() => expect(field('E-mail')).toHaveFocus());
   });
 
   it('o erro do backend segura a etapa até o campo mudar', async () => {
@@ -487,7 +487,7 @@ describe('Criar conta — envio', () => {
     expect(field('Nome de usuário')).toHaveAccessibleDescription(
       'Este nome de usuário já está em uso.',
     );
-    expect(field('Nome de usuário')).toHaveFocus();
+    await waitFor(() => expect(field('Nome de usuário')).toHaveFocus());
   });
 
   it('com erros em duas etapas, vai para a primeira delas', async () => {
@@ -527,7 +527,7 @@ describe('Criar conta — envio', () => {
     expect(field('Senha')).toHaveAccessibleDescription(
       'Esta senha é muito comum. Esta senha é muito curta.',
     );
-    expect(field('Senha')).toHaveFocus();
+    await waitFor(() => expect(field('Senha')).toHaveFocus());
   });
 
   it('erro sem campo (ex.: limite de tentativas) aparece num alerta na etapa 3', async () => {

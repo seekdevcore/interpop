@@ -282,7 +282,7 @@ describe('Login com Google: ligar a uma conta que já existe', () => {
       expect(password).toHaveAccessibleDescription('Senha incorreta.'),
     );
     expect(password).toHaveAttribute('aria-invalid', 'true');
-    expect(password).toHaveFocus();
+    await waitFor(() => expect(password).toHaveFocus());
   });
 
   it('senha certa: manda link_token e senha, e entra', async () => {

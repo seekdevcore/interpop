@@ -320,7 +320,7 @@ describe('permissão perdida com o site aberto (403)', () => {
       'Você não tem permissão para executar essa ação.',
     );
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(screen.getByRole('alert')).toHaveFocus();
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveFocus());
     expect(refreshUser).toHaveBeenCalledOnce();
   });
 
@@ -332,7 +332,7 @@ describe('permissão perdida com o site aberto (403)', () => {
     await user.click(await screen.findByRole('button', { name: 'Desbanir' }));
     await user.click(button('Desbanir usuário')!);
     expect(await screen.findByRole('alert')).toHaveTextContent('Você não tem');
-    expect(screen.getByRole('alert')).toHaveFocus();
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveFocus());
     expect(refreshUser).toHaveBeenCalledOnce();
   });
 
@@ -343,7 +343,7 @@ describe('permissão perdida com o site aberto (403)', () => {
     renderAdmin(`${BANS}?lista=pedidos`);
     await user.click(await screen.findByRole('button', { name: 'Aprovar' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Você não tem');
-    expect(screen.getByRole('alert')).toHaveFocus();
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveFocus());
     expect(refreshUser).toHaveBeenCalledOnce();
   });
 
@@ -354,7 +354,7 @@ describe('permissão perdida com o site aberto (403)', () => {
     renderAdmin(POSTS);
     await deleteFirst(user);
     expect(await screen.findByRole('alert')).toHaveTextContent('Você não tem');
-    expect(screen.getByRole('alert')).toHaveFocus();
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveFocus());
     expect(refreshUser).toHaveBeenCalledOnce();
   });
 
@@ -389,7 +389,7 @@ describe('permissão perdida com o site aberto (403)', () => {
     await deleteFirst(user);
     const notice = await screen.findByRole('alert');
     expect(button(/^Ações de/)).toBeNull();
-    expect(notice).toHaveFocus();
+    await waitFor(() => expect(notice).toHaveFocus());
   });
 
   it('a seção inteira fecha: o foco vai para o título da página', async () => {

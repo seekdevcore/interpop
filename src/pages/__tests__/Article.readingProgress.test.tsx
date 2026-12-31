@@ -7,7 +7,13 @@
  */
 import { Profiler, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import articleService from '@/services/articleService';
 import { makeArticle } from '@/test/articles';
@@ -55,6 +61,8 @@ beforeEach(() => {
     return frames.length;
   });
   vi.stubGlobal('cancelAnimationFrame', () => {});
+  // O afterEach apaga a propriedade, e o jsdom não a recria.
+  Object.defineProperty(window, 'scrollY', { configurable: true, value: 0 });
   const root = document.documentElement;
   Object.defineProperty(root, 'scrollHeight', {
     configurable: true,
@@ -110,6 +118,9 @@ describe('Article — barra de leitura (Fatia 6d)', () => {
       </MemoryRouter>,
     );
     await screen.findByRole('heading', { level: 1, name: A.title });
+    const fill = document.querySelector<HTMLElement>('.article-progress__fill');
+    // A barra só escuta a rolagem depois do efeito que a pinta em 0.
+    await waitFor(() => expect(fill?.style.transform).toBe('scaleX(0)'));
     quadro();
     renders.mockClear();
 
@@ -121,7 +132,6 @@ describe('Article — barra de leitura (Fatia 6d)', () => {
     quadro();
 
     expect(renders).not.toHaveBeenCalled();
-    const fill = document.querySelector<HTMLElement>('.article-progress__fill');
     expect(fill?.style.transform).toBe('scaleX(1)');
     expect(fill?.style.width).toBe('');
   });

@@ -11,7 +11,7 @@
  */
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { axe } from 'vitest-axe';
@@ -234,7 +234,7 @@ describe('Perfil 2FA — ativação', () => {
     const titulo = await screen.findByRole('heading', {
       name: 'Escaneie o QR com o app autenticador',
     });
-    expect(titulo).toHaveFocus();
+    await waitFor(() => expect(titulo).toHaveFocus());
     expect(screen.getByText('Passo 2 de 3')).toBeInTheDocument();
 
     const qr = screen.getByRole('img', { name: /QR/ });
@@ -301,7 +301,7 @@ describe('Perfil 2FA — ativação', () => {
     const titulo = await screen.findByRole('heading', {
       name: 'Guarde os códigos de recuperação',
     });
-    expect(titulo).toHaveFocus();
+    await waitFor(() => expect(titulo).toHaveFocus());
     expect(screen.getByText('Passo 3 de 3')).toBeInTheDocument();
     const lista = screen.getByRole('list', { name: 'Códigos de recuperação' });
     expect(within(lista).getAllByRole('listitem')).toHaveLength(10);
@@ -437,9 +437,11 @@ describe('Perfil 2FA — ativada', () => {
     expect(
       within(region).getByText('Verificação em duas etapas desativada.'),
     ).toBeInTheDocument();
-    expect(
-      within(region).getByRole('button', { name: 'Ativar' }),
-    ).toHaveFocus();
+    await waitFor(() =>
+      expect(
+        within(region).getByRole('button', { name: 'Ativar' }),
+      ).toHaveFocus(),
+    );
   });
 
   it('"Desativar" com código curto não chama a API', async () => {
@@ -516,7 +518,7 @@ describe('Perfil 2FA — ativada', () => {
     const titulo = await screen.findByRole('heading', {
       name: 'Guarde os códigos de recuperação',
     });
-    expect(titulo).toHaveFocus();
+    await waitFor(() => expect(titulo).toHaveFocus());
     await ue.click(screen.getByLabelText('Guardei os códigos'));
     await ue.click(screen.getByRole('button', { name: 'Concluir' }));
     expect(

@@ -37,6 +37,11 @@ const byPage = (count?: number) => (params?: Record<string, string>) =>
 
 const card = (n: number) =>
   screen.findByRole('link', { name: `Título do artigo ${n}` });
+/** O foco vai num efeito, que pode rodar logo depois de o card aparecer. */
+const cardFocused = async (n: number) => {
+  const link = await card(n);
+  await waitFor(() => expect(link).toHaveFocus());
+};
 const more = () => screen.getByRole('button', { name: 'Ver mais notícias' });
 const pages = () => list.mock.calls.map(([params]) => params?.page);
 
@@ -66,12 +71,12 @@ describe('News — "Ver mais notícias"', () => {
     await card(1);
     more().focus();
     await user.keyboard('{Enter}');
-    expect(await card(3)).toHaveFocus();
+    await cardFocused(3);
 
     // A última página tira o botão da tela: o foco não pode se perder.
     more().focus();
     await user.keyboard('{Enter}');
-    expect(await card(5)).toHaveFocus();
+    await cardFocused(5);
     expect(
       screen.queryByRole('button', { name: 'Ver mais notícias' }),
     ).not.toBeInTheDocument();
@@ -101,7 +106,7 @@ describe('News — "Ver mais notícias"', () => {
     await waitFor(() => expect(more()).toHaveFocus());
 
     await user.keyboard('{Enter}');
-    expect(await card(3)).toHaveFocus();
+    await cardFocused(3);
     expect(pages()).toEqual(['1', '2', '2']);
   });
 
@@ -130,7 +135,7 @@ describe('News — "Ver mais notícias"', () => {
     expect(screen.getByRole('alert')).toBeInTheDocument();
 
     await user.keyboard('{Enter}');
-    expect(await card(3)).toHaveFocus();
+    await cardFocused(3);
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(pages()).toEqual(['1', '2', '2', '2']);
   });
