@@ -71,17 +71,17 @@ beforeEach(() => {
 });
 
 describe('CreatePost — ícones', () => {
-  it('voltar ao painel tem nome "Painel Admin" e ícone SVG', async () => {
+  it('voltar ao painel tem nome "Painel" e ícone SVG', async () => {
     renderPage();
-    const back = await screen.findByRole('link', { name: 'Painel Admin' });
+    const back = await screen.findByRole('link', { name: 'Painel' });
     expect(back.textContent).not.toMatch(GLYPH);
-    expectDecorativeSvg(back, 'Painel Admin');
+    expectDecorativeSvg(back, 'Painel');
   });
 
   // Fatia 5: era um <button> que só chamava navigate('/admin').
-  it('"Painel Admin" é o link de seta de voltar, apontando para /admin', async () => {
+  it('"Painel" é o link de seta de voltar, apontando para /admin', async () => {
     renderPage();
-    const back = await screen.findByRole('link', { name: 'Painel Admin' });
+    const back = await screen.findByRole('link', { name: 'Painel' });
     expect(back).toHaveAttribute('href', '/admin');
     expect(back).toHaveClass('arrow-link', 'arrow-link--back');
     expect(back).not.toHaveClass('arrow-link--on-dark');
@@ -157,7 +157,7 @@ describe('EditPost — permissão por autoria', () => {
   it('a volta leva ao Painel só quem entra nele', () => {
     enter('articles.create', 'panel.access');
     const { unmount } = renderPage();
-    expect(screen.getByRole('link', { name: 'Painel Admin' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Painel' })).toHaveAttribute(
       'href',
       '/admin',
     );
@@ -165,7 +165,7 @@ describe('EditPost — permissão por autoria', () => {
 
     enter('articles.create');
     renderPage();
-    expect(screen.queryByRole('link', { name: 'Painel Admin' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Painel' })).toBeNull();
     expect(screen.getByRole('link', { name: 'Início' })).toHaveAttribute(
       'href',
       '/',
