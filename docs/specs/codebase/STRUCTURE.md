@@ -30,7 +30,7 @@ backend/
 ├── templates/                  # Django templates (newsletter usa, demais NÃO)
 ├── conftest.py                 # Fixtures globais pytest (reader/editor/admin/dev_user, api_client)
 ├── pytest.ini                  # DJANGO_SETTINGS_MODULE=development, --reuse-db, markers customizados
-├── pyproject.toml              # Deps via uv (Django 5.1.4, DRF 3.17, Celery 5.6, pytest 9, factory-boy)
+├── pyproject.toml              # Deps via uv (Django 5.2.20, DRF 3.18, Celery 5.6, pytest 9, factory-boy)
 ├── uv.lock                     # Lockfile reproduzível (uv sync --frozen em CI/prod)
 ├── manage.py                   # Django CLI entrypoint
 ├── seed_test_articles.py       # Script standalone (NÃO management command) — gera artigos seed dev

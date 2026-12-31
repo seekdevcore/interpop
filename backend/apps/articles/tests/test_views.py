@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import pytest
 from django.core.cache import cache
+from django.core.files.uploadedfile import SimpleUploadedFile
 from unittest.mock import patch
 
 from apps.articles.models import Article, Category
@@ -59,7 +60,6 @@ def tiny_image():
     """SimpleUploadedFile com PNG 1x1 válido — ImageField (Pillow) exige
     imagem real, não bytes arbitrários. Usado nos testes de create que agora
     exigem cover_image obrigatória."""
-    from django.core.files.uploadedfile import SimpleUploadedFile
     import io
     from PIL import Image
 
@@ -200,6 +200,27 @@ def test_create_article_requires_cover_image(
         'status': 'draft',
         'cover_caption': 'Foto: Agência',
         # cover_image ausente
+    }, format='multipart')
+    assert resp.status_code == 400
+    assert 'cover_image' in resp.json()
+
+
+def test_create_article_rejects_cover_that_is_not_an_image(
+    category, editor_user, authed_client_factory,
+):
+    """Quem recusa é o ImageField do DRF, que abre o arquivo com o Pillow.
+    A extensão e o content-type vêm do cliente e não provam nada."""
+    client = authed_client_factory(editor_user)
+    resp = client.post(ARTICLES_URL, data={
+        'title': 'Capa falsa',
+        'excerpt': 'Excerpt.',
+        'body': 'Body suficiente para passar validação.',
+        'category_id': category.id,
+        'status': 'draft',
+        'cover_caption': 'Foto: Agência',
+        'cover_image': SimpleUploadedFile(
+            'capa.png', b'isto nao e uma imagem', content_type='image/png',
+        ),
     }, format='multipart')
     assert resp.status_code == 400
     assert 'cover_image' in resp.json()

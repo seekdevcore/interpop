@@ -6,7 +6,7 @@
 
 ## Backend — Python + Django + DRF
 
-> Stack: Python 3.12 + Django 5.1.4 + DRF 3.17 + Postgres (prod) / SQLite (dev) + Celery 5.6 + Redis (prod) + JWT em cookie httpOnly. Gerenciamento: `uv` (NUNCA `pip`/`venv` — ver `backend/pyproject.toml`).
+> Stack: Python 3.12 + Django 5.2.20 + DRF 3.18 + Postgres (prod) / SQLite (dev) + Celery 5.6 + Redis (prod) + JWT em cookie httpOnly. Gerenciamento: `uv` (NUNCA `pip`/`venv` — ver `backend/pyproject.toml`).
 
 ---
 

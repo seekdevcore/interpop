@@ -1,6 +1,6 @@
 """
-Testes do RequestIDMiddleware e RequestContextFilter — observabilidade
-(A27 do Improvement-system §11.2).
+Testes do RequestIDMiddleware, RequestContextFilter e AuditLogMiddleware —
+observabilidade (A27 do Improvement-system §11.2) e registro de escritas.
 """
 from __future__ import annotations
 
@@ -13,6 +13,7 @@ from apps.audit.logging import (
     request_id_var,
     user_id_var,
 )
+from apps.audit.models import AuditLog
 
 # Os testes que batem em /api/v1/articles/ via Django test client precisam
 # de DB porque a view consulta Article. Marca módulo inteiro pra evitar
@@ -82,3 +83,67 @@ def test_filter_picks_up_contextvar_values():
     finally:
         request_id_var.reset(token_rid)
         user_id_var.reset(token_uid)
+
+
+# ── AuditLogMiddleware ────────────────────────────────────────────────────────
+#
+# O middleware roda depois da view e lê `request.user`. Quem põe o usuário do
+# cookie JWT ali é o DRF (o setter de Request.user repassa para o request do
+# Django). Se uma versão nova mudar isso, o log perde o autor sem dar erro.
+
+LOGIN_URL = '/api/v1/auth/login/'
+ME_URL = '/api/v1/auth/me/'
+
+
+def _login(client, password='SenhaForte!2026'):
+    return client.post(
+        LOGIN_URL,
+        data={'email': 'leitor@interpop.test', 'password': password},
+        content_type='application/json',
+    )
+
+
+def test_audit_registra_escrita_com_o_autor_do_cookie(reader_user, client):
+    assert _login(client).status_code == 200
+    AuditLog.objects.all().delete()
+
+    resp = client.patch(
+        ME_URL,
+        data={'bio': 'Nova bio'},
+        content_type='application/json',
+        HTTP_USER_AGENT='navegador-de-teste',
+        REMOTE_ADDR='203.0.113.7',
+    )
+    assert resp.status_code == 200, resp.content
+
+    log = AuditLog.objects.get()
+    assert log.actor == reader_user
+    assert log.action == f'PATCH {ME_URL}'
+    assert log.request_path == ME_URL
+    assert log.request_method == 'PATCH'
+    assert log.response_status == 200
+    assert log.ip_address == '203.0.113.7'
+    assert log.user_agent == 'navegador-de-teste'
+
+
+def test_audit_registra_escrita_recusada_sem_autor(reader_user, client):
+    assert _login(client, password='errada').status_code == 400
+
+    log = AuditLog.objects.get()
+    assert log.actor is None
+    assert log.response_status == 400
+
+
+def test_audit_ignora_leitura_e_refresh(client):
+    client.get('/api/v1/articles/')
+    client.post('/api/v1/auth/refresh/')
+    assert not AuditLog.objects.exists()
+
+
+def test_falha_do_audit_nao_derruba_a_resposta(reader_user, client, monkeypatch):
+    def quebra(_request):
+        raise RuntimeError('audit fora do ar')
+
+    monkeypatch.setattr('apps.audit.middleware.get_client_ip', quebra)
+    assert _login(client).status_code == 200
+    assert not AuditLog.objects.exists()

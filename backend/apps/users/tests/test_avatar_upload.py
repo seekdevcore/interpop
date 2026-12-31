@@ -14,11 +14,16 @@ Regras (ver apps/users/avatar.py):
 from __future__ import annotations
 
 import io
+import struct
+import zlib
 from pathlib import Path
 
 import pytest
 from django.core.files.uploadedfile import SimpleUploadedFile
-from PIL import Image
+from PIL import Image, ImageCms
+from rest_framework import serializers
+
+from apps.users.avatar import MSG_FORMATO, MSG_ILEGIVEL, process_avatar
 
 ME_URL = '/api/v1/auth/me/'
 MB = 1024 * 1024
@@ -217,3 +222,133 @@ def test_trocar_a_foto_apaga_a_anterior(
     reader_user.refresh_from_db()
     assert Path(reader_user.avatar.path).exists()
     assert not antiga.exists()
+
+
+# ── Arquivo ruim ou malicioso ─────────────────────────────────────────────────
+
+@pytest.mark.django_db
+def test_arquivo_que_nao_e_imagem_e_recusado(reader_user, authed_client_factory):
+    api = authed_client_factory(reader_user)
+    resp = _patch(api, avatar=_upload(b'isto nao e uma imagem'))
+
+    # Quem recusa aqui é o ImageField do DRF, antes do process_avatar.
+    assert resp.status_code == 400
+    assert 'avatar' in resp.json()
+    reader_user.refresh_from_db()
+    assert not reader_user.avatar
+
+
+@pytest.mark.django_db
+def test_imagem_cortada_no_meio_e_recusada(reader_user, authed_client_factory):
+    # Upload interrompido: o cabeçalho está inteiro, os pixels não.
+    content = _image_bytes(size=(1200, 900), quality=95)
+    api = authed_client_factory(reader_user)
+    resp = _patch(api, avatar=_upload(content[:len(content) // 2]))
+
+    assert resp.status_code == 400
+    assert resp.json()['avatar'] == [MSG_ILEGIVEL]
+    reader_user.refresh_from_db()
+    assert not reader_user.avatar
+
+
+class _LeituraContada(io.BytesIO):
+    """Para o teste em vez de deixá-lo preso se a leitura não terminar."""
+
+    LIMITE = 10_000
+
+    def __init__(self, content):
+        super().__init__(content)
+        self.size = len(content)
+        self.leituras = 0
+
+    def _conta(self):
+        self.leituras += 1
+        assert self.leituras < self.LIMITE, 'a leitura da imagem entrou em laço'
+
+    def read(self, *args):
+        self._conta()
+        return super().read(*args)
+
+    def readline(self, *args):
+        self._conta()
+        return super().readline(*args)
+
+
+def test_eps_com_tamanho_negativo_nao_prende_o_servidor():
+    """CVE-2026-59203: até o Pillow 12.2, um EPS de 90 bytes com
+    `%%BeginBinary` negativo fazia Image.open() reler o mesmo trecho para
+    sempre. O formato só é conferido depois do open(), então bastava enviar o
+    arquivo como foto de perfil para prender um processo do servidor."""
+    eps = (
+        b'%!PS-Adobe-3.0 EPSF-3.0\n%%BoundingBox: 0 0 10 10\n%%EndComments\n'
+        b'%x\n%y\n%%BeginBinary: -19\n%%EOF\n'
+    )
+    with pytest.raises(serializers.ValidationError) as erro:
+        process_avatar(_LeituraContada(eps))
+    assert erro.value.detail == [MSG_FORMATO]
+
+
+def _png_com_exif(exif: bytes) -> bytes:
+    def bloco(nome, dados):
+        crc = zlib.crc32(nome + dados)
+        return struct.pack('>I', len(dados)) + nome + dados + struct.pack('>I', crc)
+
+    linha = b'\0' + b'\x10\x20\x30' * 8
+    return (
+        b'\x89PNG\r\n\x1a\n'
+        + bloco(b'IHDR', struct.pack('>IIBBBBB', 8, 8, 8, 2, 0, 0, 0))
+        + bloco(b'eXIf', exif)
+        + bloco(b'IDAT', zlib.compress(linha * 8))
+        + bloco(b'IEND', b'')
+    )
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize('exif', [
+    b'lixo' * 10,
+    b'Exif\0\0' * 1000 + b'MM\0*\0\0\0\x08\0\0',
+], ids=['lixo', 'prefixo-repetido'])
+def test_png_com_exif_corrompido_e_recusado(exif, reader_user, authed_client_factory):
+    # O ImageField aceita o arquivo, porque os pixels estão bons. O erro só
+    # aparece ao ler a rotação, e o Pillow levanta SyntaxError: virava erro 500.
+    api = authed_client_factory(reader_user)
+    resp = _patch(api, avatar=_upload(_png_com_exif(exif), name='a.png', fmt='PNG'))
+
+    assert resp.status_code == 400
+    assert resp.json()['avatar'] == [MSG_ILEGIVEL]
+    reader_user.refresh_from_db()
+    assert not reader_user.avatar
+
+
+# ── Variações de imagem que chegam de verdade ─────────────────────────────────
+
+@pytest.mark.django_db
+@pytest.mark.parametrize('fmt, mode, color, save, modo_final', [
+    ('WEBP', 'RGB', (10, 120, 200), {}, 'RGB'),
+    ('JPEG', 'CMYK', (0, 200, 200, 20), {}, 'RGB'),
+    ('JPEG', 'L', 128, {}, 'RGB'),
+    ('PNG', 'P', 0, {}, 'RGB'),
+    ('PNG', 'P', 0, {'transparency': 0}, 'RGBA'),
+    ('PNG', 'LA', (128, 100), {}, 'RGBA'),
+])
+def test_modos_de_cor_viram_webp(
+    fmt, mode, color, save, modo_final, reader_user, authed_client_factory,
+):
+    content = _image_bytes(size=(900, 600), fmt=fmt, mode=mode, color=color, **save)
+    api = authed_client_factory(reader_user)
+    resp = _patch(api, avatar=_upload(content, fmt=fmt))
+
+    assert resp.status_code == 200, resp.content
+    img = _stored(reader_user)
+    assert (img.format, img.size, img.mode) == ('WEBP', (512, 341), modo_final)
+
+
+@pytest.mark.django_db
+def test_perfil_de_cor_e_mantido(reader_user, authed_client_factory):
+    # Sem o perfil ICC, foto de iPhone (Display P3) sai com a cor lavada.
+    icc = ImageCms.ImageCmsProfile(ImageCms.createProfile('sRGB')).tobytes()
+    api = authed_client_factory(reader_user)
+    resp = _patch(api, avatar=_upload(_image_bytes(icc_profile=icc)))
+
+    assert resp.status_code == 200, resp.content
+    assert _stored(reader_user).info['icc_profile'] == icc

@@ -53,7 +53,11 @@ def process_avatar(upload) -> ContentFile:
     try:
         # open() só lê o cabeçalho: formato e dimensões, sem decodificar.
         img = Image.open(upload)
-    except (UnidentifiedImageError, OSError, Image.DecompressionBombError):
+    except (
+        UnidentifiedImageError, OSError, ValueError, SyntaxError,
+        Image.DecompressionBombError,
+    ):
+        # ValueError e SyntaxError: é como o Pillow recusa cabeçalho malformado.
         raise serializers.ValidationError(MSG_FORMATO)
 
     if img.format not in AVATAR_FORMATS:
@@ -82,7 +86,8 @@ def process_avatar(upload) -> ContentFile:
             options['icc_profile'] = icc_profile
         # Sem `exif`/`xmp` nas opções: o arquivo sai sem metadados.
         img.save(out, **options)
-    except (OSError, ValueError, Image.DecompressionBombError):
+    except (OSError, ValueError, SyntaxError, Image.DecompressionBombError):
+        # SyntaxError: EXIF corrompido, ao ler a rotação.
         raise serializers.ValidationError(MSG_ILEGIVEL)
 
     return ContentFile(out.getvalue(), name=f'{uuid.uuid4().hex}.webp')

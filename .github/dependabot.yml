@@ -63,13 +63,6 @@ updates:
           - 'minor'
           - 'patch'
     ignore:
-      # django-filter 25+ exige django>=5.2. Projeto está em django==5.1.4.
-      # Subir django é decisão sprint-level (testar middlewares, settings
-      # deprecadas, etc.) — quando subir, remover este ignore.
-      # Tracker: B16 do Improvement-system.md.
-      - dependency-name: 'django-filter'
-        update-types: ['version-update:semver-major']
-
       # cron-descriptor 2.x — django-celery-beat 2.9.0 declara
       # `cron-descriptor<2.0.0,>=1.2.32`. Dependabot propõe upgrade sem checar
       # constraint do parent, gera ruído. Remover quando django-celery-beat
@@ -77,17 +70,11 @@ updates:
       - dependency-name: 'cron-descriptor'
         update-types: ['version-update:semver-major']
 
-      # django minor+major (5.1 → 5.2, 5.x → 6.x) depende de B16
-      # (Improvement-system.md). 5.1 → 5.2 é LTS-para-LTS — Dependabot trata
-      # como minor no semver, mas em Django essa é a transição que exige
-      # validação manual (settings deprecadas, middlewares customizados,
-      # auth backend, testes E2E). PR #28 caso confirmado.
-      # Patches (5.1.5, 5.1.6, ...) continuam abertos — trazem CVE fixes.
-      # Quando subir django em Sprint dedicada, remover este ignore inteiro.
+      # django fica na linha 5.2 (LTS). A 6.x é troca de versão principal e
+      # pede uma tarefa própria. Os patches da 5.2 continuam abertos, porque
+      # trazem correção de segurança.
       - dependency-name: 'django'
-        update-types:
-          - 'version-update:semver-major'
-          - 'version-update:semver-minor'
+        update-types: ['version-update:semver-major']
 
   # ── Node (frontend) ───────────────────────────────────────────────────────
   - package-ecosystem: 'npm'

@@ -26,7 +26,7 @@ Modelo de uso: leitor anônimo navega → cria conta opcional → comenta/cura �
 | Camada            | Tecnologia                                                                    | Por que                                                                        |
 | ----------------- | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
 | Frontend          | **React 19 + TypeScript + Vite + React Router 7**                             | SPA leve, build rápido, type safety                                            |
-| Backend           | **Django 5.1 + DRF + Python 3.12**                                            | maturidade do admin, ORM produtivo, ecossistema DRF para REST                  |
+| Backend           | **Django 5.2 + DRF + Python 3.12**                                            | maturidade do admin, ORM produtivo, ecossistema DRF para REST                  |
 | Toolchain Python  | **uv**                                                                        | 10-100× mais rápido que pip; gerencia Python+venv+deps numa ferramenta só      |
 | Banco (prod)      | **PostgreSQL 16**                                                             | SSL obrigatório, conn pooling via CONN_MAX_AGE                                 |
 | Banco (dev)       | **SQLite 3**                                                                  | zero setup, suficiente para iterar local                                       |
@@ -139,7 +139,7 @@ Ver §6 do `AGENTS.md` (política dura) e `Improvement-system.md §12` (evoluç�
 ## 9. CI/CD
 
 - **`.github/workflows/ci.yml`** — gate de merge. Jobs paralelos: backend (pytest + cov ≥40%), frontend (tsc + eslint + prettier + build).
-- **`.github/workflows/security.yml`** — scans semanais + por PR: gitleaks (secrets), pip-audit (Python CVE), npm audit, bandit (Python SAST), semgrep (multi-lang SAST). Baseline em `continue-on-error` até primeira limpeza.
+- **`.github/workflows/security.yml`** — scans semanais + por PR: gitleaks (secrets), pip-audit (Python CVE), npm audit, bandit (Python SAST), semgrep (multi-lang SAST). gitleaks e pip-audit bloqueiam (ADR-055); os demais em `continue-on-error` até a primeira limpeza.
 - **`.github/dependabot.yml`** — PRs semanais (segunda 06:00 BRT) para pip + npm + github-actions.
 - **Deploy** — workflow `deploy.yml` **planejado** (`HOSTING-DEPLOY-PLAN.md §A.3`); por enquanto deploy é manual.
 
