@@ -42,6 +42,8 @@ interface AdminHeaderProps {
   menuOpen: boolean;
   onOpenMenu: () => void;
   menuButtonRef: Ref<HTMLButtonElement>;
+  /** Recebe o foco quando a seção aberta fecha sozinha. */
+  titleRef: Ref<HTMLHeadingElement>;
   action?: ReactNode;
 }
 
@@ -51,6 +53,7 @@ export function AdminHeader({
   menuOpen,
   onOpenMenu,
   menuButtonRef,
+  titleRef,
   action,
 }: AdminHeaderProps) {
   const { title, subtitle, crumb } = section ? TEXTS[section] : NO_SECTION;
@@ -87,7 +90,9 @@ export function AdminHeader({
             </li>
           </ol>
         </nav>
-        <h1 id="admin-heading">{title}</h1>
+        <h1 id="admin-heading" ref={titleRef} tabIndex={-1}>
+          {title}
+        </h1>
         <p>{subtitle}</p>
       </div>
 

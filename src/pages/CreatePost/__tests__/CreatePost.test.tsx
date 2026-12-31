@@ -8,12 +8,13 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import articleService from '@/services/articleService';
 import type { PermissionCode } from '@/services/permissionService';
 import { fakeAuth } from '@/test/auth';
-import { CreatePost } from '../index';
+import { CreatePost, EditPost } from '../index';
 
 vi.mock('@/contexts/AuthContext', () => ({ useAuth: vi.fn() }));
 vi.mock('@/services/articleService', () => ({
@@ -58,6 +59,9 @@ function serveArticle(authorId: string) {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  // O jsdom não tem as duas.
+  URL.createObjectURL = vi.fn(() => 'blob:capa');
+  URL.revokeObjectURL = vi.fn();
   vi.mocked(useAuth).mockReturnValue(
     fakeAuth({ user: { id: 'ana', full_name: 'Ana Souza', role: 'editor' } }),
   );
@@ -166,5 +170,112 @@ describe('EditPost — permissão por autoria', () => {
       'href',
       '/',
     );
+  });
+});
+
+/** Achados A e B da fatia 10d-2. */
+describe('Depois de salvar', () => {
+  const user = userEvent.setup();
+  const button = (name: string) => screen.findByRole('button', { name });
+
+  /** As duas rotas, como em AppRouter. */
+  const renderRoutes = (path: string) =>
+    render(
+      <MemoryRouter initialEntries={[path]}>
+        <Routes>
+          <Route path="/criar-publicacao" element={<CreatePost />} />
+          <Route path="/editar-publicacao/:slug" element={<EditPost />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+  async function fillForm(title: string) {
+    const type = (label: string, text: string) =>
+      fireEvent.change(screen.getByLabelText(label), {
+        target: { value: text },
+      });
+    await screen.findByRole('option', { name: 'Música' });
+    type('Título da publicação *', title);
+    type('Resumo *', 'Outro resumo');
+    type('Corpo do artigo *', 'Outro corpo');
+    type('Categoria *', '1');
+    type('Legenda da capa *', 'Outra legenda');
+    await user.upload(
+      screen.getByLabelText('Selecionar imagem de capa do dispositivo'),
+      new File(['x'], 'capa.png', { type: 'image/png' }),
+    );
+  }
+
+  async function edit(status: 'draft' | 'published') {
+    serveArticle('ana');
+    vi.mocked(articleService.update).mockResolvedValue({
+      data: { status },
+    } as never);
+    renderRoutes('/editar-publicacao/um-artigo');
+    await screen.findByDisplayValue('Título');
+    await user.click(await button('Salvar alterações'));
+  }
+
+  it('"Nova publicação" depois de editar cria outra matéria, sem mexer na editada', async () => {
+    await edit('published');
+    await user.click(await button('Nova publicação'));
+    await fillForm('Matéria nova');
+    vi.mocked(articleService.create).mockResolvedValue({ data: {} } as never);
+    await user.click(
+      await screen.findByRole('button', {
+        name: /^(Publicar|Salvar alterações)$/,
+      }),
+    );
+
+    await screen.findByRole('heading', { level: 1, name: /enviada|salvas/ });
+    expect(articleService.create).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ title: 'Matéria nova', status: 'published' }),
+    );
+    expect(articleService.update).toHaveBeenCalledExactlyOnceWith(
+      'um-artigo',
+      expect.objectContaining({ title: 'Título' }),
+    );
+  });
+
+  it('"Nova publicação" depois de criar volta com o formulário vazio', async () => {
+    vi.mocked(articleService.create).mockResolvedValue({ data: {} } as never);
+    renderRoutes('/criar-publicacao');
+    await fillForm('Primeira');
+    await user.click(await button('Publicar'));
+    await screen.findByRole('heading', { name: 'Publicação enviada!' });
+    expect(screen.getByRole('main')).toHaveTextContent(
+      'já está disponível para os leitores',
+    );
+
+    await user.click(await button('Nova publicação'));
+    expect(await screen.findByLabelText('Título da publicação *')).toHaveValue(
+      '',
+    );
+    expect(await button('Publicar')).toBeDisabled();
+  });
+
+  it('editar uma matéria publicada diz que as alterações estão no ar', async () => {
+    await edit('published');
+    const title = await screen.findByRole('heading', {
+      level: 1,
+      name: 'Alterações salvas!',
+    });
+    expect(title).toHaveFocus();
+    const main = screen.getByRole('main');
+    expect(main).toHaveTextContent('já aparece atualizada para os leitores');
+    expect(main).not.toHaveTextContent('enviada');
+    expect(await button('Ver no site')).toBeInTheDocument();
+  });
+
+  it('editar um rascunho não diz que ele está no ar', async () => {
+    await edit('draft');
+    await screen.findByRole('heading', {
+      level: 1,
+      name: 'Alterações salvas!',
+    });
+    const main = screen.getByRole('main');
+    expect(main).toHaveTextContent('continua como rascunho');
+    expect(main).not.toHaveTextContent(/disponível|atualizada|publicada/);
+    expect(screen.queryByRole('button', { name: 'Ver no site' })).toBeNull();
   });
 });

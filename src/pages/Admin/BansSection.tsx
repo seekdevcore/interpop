@@ -2,7 +2,7 @@
  * Aba Banimentos: contas banidas (`bans.apply`) e pedidos a decidir
  * (`bans.review`). Quem tem só uma das duas vê só a parte dela, sem abas.
  */
-import { useRef, type RefObject } from 'react';
+import type { RefObject } from 'react';
 import { Avatar } from '@/components/ui/Avatar';
 import { Button } from '@/components/ui/Button';
 import { useAuth } from '@/contexts/AuthContext';
@@ -23,6 +23,8 @@ interface BansSectionProps {
   pendingCount?: number;
   /** Muda depois de uma ação, para a lista carregar de novo. */
   version: number;
+  /** Título da lista: recebe o foco depois de uma ação. */
+  headingRef: RefObject<HTMLHeadingElement | null>;
   onUnban: (ban: ApiBan) => void;
   onDecide: (request: ApiBanRequest, action: 'approve' | 'reject') => void;
   submitting: boolean;
@@ -32,13 +34,13 @@ export function BansSection({
   bannedCount,
   pendingCount,
   version,
+  headingRef,
   onUnban,
   onDecide,
   submitting,
 }: BansSectionProps) {
   const { can } = useAuth();
   const query = useListQuery();
-  const headingRef = useRef<HTMLHeadingElement>(null);
   const view = query.showRequests ? 'solicitacoes' : 'ativos';
   const shared = { query, version, headingRef };
 
@@ -102,10 +104,8 @@ export function BansSection({
   );
 }
 
-interface ListProps {
+interface ListProps extends Pick<BansSectionProps, 'version' | 'headingRef'> {
   query: ListQuery;
-  version: number;
-  headingRef: RefObject<HTMLHeadingElement | null>;
 }
 
 function BannedList({

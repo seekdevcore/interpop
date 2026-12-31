@@ -251,6 +251,14 @@
   margin-inline: var(--sp-2);
 }
 
+/* Alvo de 24×24 px (WCAG 2.5.8): a margem negativa desconta o que o padding
+   soma, e o texto fica onde estava. */
+.admin__crumbs a {
+  display: inline-block;
+  padding: var(--sp-2) var(--sp-1);
+  margin: calc(-1 * var(--sp-2)) calc(-1 * var(--sp-1));
+}
+
 .admin__crumbs a:hover {
   color: var(--clr-primary);
   text-decoration: underline;
@@ -465,7 +473,8 @@
   color: var(--clr-muted);
 }
 
-/* Recebe o foco só por código, ao trocar de página. */
+/* Recebem o foco só por código, ao trocar de página ou depois de uma ação. */
+.admin__heading h1[tabindex='-1'],
 .admin__section h2[tabindex='-1'] {
   outline: none;
   scroll-margin-top: var(--sp-6);

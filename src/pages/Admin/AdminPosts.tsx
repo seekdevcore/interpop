@@ -14,7 +14,7 @@
  *    `articles.delete_others`, que são separadas.
  *  - Os rascunhos que aparecem na lista são os que a API manda.
  */
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Avatar } from '@/components/ui/Avatar';
 import { Button } from '@/components/ui/Button';
@@ -26,6 +26,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { articleAccess } from '@/utils/contentAccess';
 import { extractApiError } from '@/utils/extractApiError';
 import { formatDateShort } from '@/utils/formatDate';
+import { useFocusMove } from './useFocusMove';
 import { usePhoneLayout } from './usePhoneLayout';
 import { useRefusal } from './useRefusal';
 
@@ -42,6 +43,8 @@ export function AdminPosts() {
   const [totalCount, setTotalCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const noticeRef = useRef<HTMLParagraphElement>(null);
+  const focusOn = useFocusMove();
 
   // Filtros — refletem a UI imediatamente; busca é debounced.
   const [searchInput, setSearchInput] = useState('');
@@ -123,12 +126,15 @@ export function AdminPosts() {
         setError(
           extractApiError(err, 'Não foi possível excluir a publicação.'),
         );
-        if (noteRefusal(err)) setConfirmDeleteSlug('');
+        if (noteRefusal(err)) {
+          setConfirmDeleteSlug('');
+          focusOn(noticeRef);
+        }
       } finally {
         setDeletingSlug('');
       }
     },
-    [fetchArticles, noteRefusal, search, categorySlug, statusFilter],
+    [fetchArticles, noteRefusal, focusOn, search, categorySlug, statusFilter],
   );
 
   const titleLink = (article: ApiArticle) => (
@@ -303,7 +309,12 @@ export function AdminPosts() {
       </div>
 
       {error && (
-        <p className="admin__api-error" role="alert">
+        <p
+          ref={noticeRef}
+          className="admin__api-error"
+          role="alert"
+          tabIndex={-1}
+        >
           {error}
         </p>
       )}

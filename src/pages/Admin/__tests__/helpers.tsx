@@ -1,4 +1,5 @@
 /** Apoio dos testes do Painel: contas, sessão, listas da API, rota e tela. */
+import { useSyncExternalStore } from 'react';
 import { vi } from 'vitest';
 import { act, render } from '@testing-library/react';
 import {
@@ -15,6 +16,9 @@ import { fakeAuth, initialPermissions } from '@/test/auth';
 import { Admin } from '../index';
 
 export type Role = ApiUser['role'];
+
+// O jsdom não rola a tela.
+Element.prototype.scrollIntoView ??= () => {};
 
 export function makeUser(id: string, role: Role, fullName: string): ApiUser {
   const [first, last] = fullName.split(' ');
@@ -95,6 +99,29 @@ export function mockAuth(role: Role, permissions?: PermissionCode[]) {
   });
   vi.mocked(useAuth).mockReturnValue(auth);
   return auth;
+}
+
+/**
+ * Sessão que perde permissões com o Painel aberto: ao ser buscada de novo
+ * (`refreshUser`), volta só com as `left`.
+ */
+export function mockAuthLosing(role: Role, left: PermissionCode[]) {
+  const user = makeUser('1', role, 'Ana Souza');
+  const listeners = new Set<() => void>();
+  let auth = fakeAuth({ user });
+  auth.refreshUser = async () => {
+    // A função continua a mesma, como no AuthContext.
+    const { refreshUser } = auth;
+    auth = { ...fakeAuth({ user, permissions: left }), refreshUser };
+    act(() => listeners.forEach((notify) => notify()));
+  };
+  const subscribe = (notify: () => void) => {
+    listeners.add(notify);
+    return () => listeners.delete(notify);
+  };
+  vi.mocked(useAuth).mockImplementation(function useLosingAuth() {
+    return useSyncExternalStore(subscribe, () => auth);
+  });
 }
 
 /** As permissões iniciais do cargo, com algumas a mais ou a menos. */

@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { Ban, Plus, Shield, TriangleAlert, Users } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
@@ -32,6 +32,7 @@ import {
   type AdminSection,
 } from './sections';
 import { useAdminMenu } from './useAdminMenu';
+import { moveFocus, useFocusMove } from './useFocusMove';
 import { useRefusal } from './useRefusal';
 import { userHandle } from './userHandle';
 import { HeroKpi } from './_metrics/HeroKpi';
@@ -140,6 +141,21 @@ function AdminPanel({ section }: { section: AdminSection | null }) {
   const [submitting, setSubmitting] = useState(false);
   const [apiError, setApiError] = useState('');
 
+  // ── Foco ──
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const noticeRef = useRef<HTMLParagraphElement>(null);
+  const listHeadingRef = useRef<HTMLHeadingElement>(null);
+  const focusOn = useFocusMove();
+
+  // Uma permissão perdida pode fechar a seção aberta. Só quando o foco se
+  // perdeu com ela: quem trocou de seção pelo menu continua no link.
+  const lastSection = useRef(section);
+  useEffect(() => {
+    if (lastSection.current === section) return;
+    lastSection.current = section;
+    if (document.activeElement === document.body) moveFocus(titleRef.current);
+  }, [section]);
+
   // ── Data fetching ────────────────────────────────────────────────────────
   //
   // Cada lista carrega na própria seção (usePagedList). Os effects só chamam
@@ -223,6 +239,7 @@ function AdminPanel({ section }: { section: AdminSection | null }) {
       }
       closeBanModal();
       refresh();
+      focusOn(listHeadingRef);
     } catch (err: unknown) {
       // extractApiError surfa detail global OU primeiro field-error
       // (user_id pra ban direto, target_id pra solicitação, etc.).
@@ -233,7 +250,10 @@ function AdminPanel({ section }: { section: AdminSection | null }) {
         ),
       );
       // Recusado, insistir não adianta: fecha para o motivo aparecer.
-      if (noteRefusal(err)) closeBanModal();
+      if (noteRefusal(err)) {
+        closeBanModal();
+        focusOn(noticeRef);
+      }
     } finally {
       setSubmitting(false);
     }
@@ -248,9 +268,11 @@ function AdminPanel({ section }: { section: AdminSection | null }) {
     try {
       await moderationService.decideBanRequest(req.id, { action });
       refresh();
+      focusOn(listHeadingRef);
     } catch (err: unknown) {
       setApiError(extractApiError(err, 'Erro ao decidir solicitação.'));
       noteRefusal(err);
+      focusOn(noticeRef);
     } finally {
       setSubmitting(false);
     }
@@ -264,9 +286,13 @@ function AdminPanel({ section }: { section: AdminSection | null }) {
       await moderationService.unban(unbanModal.ban.id);
       closeUnbanModal();
       refresh();
+      focusOn(listHeadingRef);
     } catch (err: unknown) {
       setApiError(extractApiError(err, 'Erro ao desbanir usuário.'));
-      if (noteRefusal(err)) closeUnbanModal();
+      if (noteRefusal(err)) {
+        closeUnbanModal();
+        focusOn(noticeRef);
+      }
     } finally {
       setSubmitting(false);
     }
@@ -290,6 +316,7 @@ function AdminPanel({ section }: { section: AdminSection | null }) {
         {stats}
         <PeopleSection
           version={version}
+          headingRef={listHeadingRef}
           onBan={(user) =>
             setBanModal({ open: true, user, reason: '', triggerMessage: '' })
           }
@@ -304,6 +331,7 @@ function AdminPanel({ section }: { section: AdminSection | null }) {
           bannedCount={userSummary.summary?.banned}
           pendingCount={pendingCount}
           version={version}
+          headingRef={listHeadingRef}
           onUnban={(ban) => setUnbanModal({ open: true, ban })}
           onDecide={decideBanRequest}
           submitting={submitting}
@@ -339,6 +367,7 @@ function AdminPanel({ section }: { section: AdminSection | null }) {
           menuOpen={menu.open}
           onOpenMenu={menu.openMenu}
           menuButtonRef={menu.openButtonRef}
+          titleRef={titleRef}
           action={
             section === 'publicacoes' &&
             can('articles.create') && (
@@ -351,7 +380,12 @@ function AdminPanel({ section }: { section: AdminSection | null }) {
         />
 
         {apiError && (
-          <p className="admin__api-error" role="alert">
+          <p
+            ref={noticeRef}
+            className="admin__api-error"
+            role="alert"
+            tabIndex={-1}
+          >
             {apiError}
           </p>
         )}

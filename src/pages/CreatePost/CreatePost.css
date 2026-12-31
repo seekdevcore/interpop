@@ -31,7 +31,9 @@
   margin: 0 auto var(--sp-6);
 }
 
+/* Recebe o foco só por código, ao salvar. */
 .create-post__success-card h1 {
+  outline: none;
   font-size: var(--text-2xl);
   font-weight: 800;
   margin-bottom: var(--sp-3);

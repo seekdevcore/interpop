@@ -1,5 +1,5 @@
 /** Aba Pessoas: usuários ativos, com banir ou solicitar, conforme a permissão. */
-import { useRef } from 'react';
+import type { RefObject } from 'react';
 import { Clock } from 'lucide-react';
 import { Avatar } from '@/components/ui/Avatar';
 import { Button } from '@/components/ui/Button';
@@ -18,16 +18,21 @@ import { userHandle } from './userHandle';
 interface PeopleSectionProps {
   /** Muda depois de uma ação, para a lista carregar de novo. */
   version: number;
+  /** Título da lista: recebe o foco depois de uma ação. */
+  headingRef: RefObject<HTMLHeadingElement | null>;
   onBan: (user: ApiUser) => void;
 }
 
-export function PeopleSection({ version, onBan }: PeopleSectionProps) {
+export function PeopleSection({
+  version,
+  headingRef,
+  onBan,
+}: PeopleSectionProps) {
   const { currentUser, can } = useAuth();
   const canBan = can('bans.apply');
   const canAct = canBan || can('bans.request');
   const query = useListQuery();
   const phone = usePhoneLayout();
-  const headingRef = useRef<HTMLHeadingElement>(null);
   const list = usePagedList(
     moderationService.listUsers,
     {
