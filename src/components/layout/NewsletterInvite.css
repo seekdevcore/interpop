@@ -1,0 +1,121 @@
+/*
+ * Convite da newsletter: faixa bege no claro, marrom-escura no escuro.
+ * As cores da faixa são papéis próprios (--clr-invite-*, em global.css).
+ */
+.invite {
+  background: var(--clr-accent-soft);
+  color: var(--clr-invite-text);
+  padding: clamp(56px, 7vw, 92px) 0;
+}
+
+.invite__inner {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: clamp(48px, 10vw, 130px);
+  align-items: center;
+}
+
+.invite__eyebrow {
+  font-family: var(--font-display);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  margin-bottom: var(--sp-4);
+}
+
+.invite__title {
+  font-family: var(--font-serif);
+  font-size: clamp(2.25rem, 4.5vw, 4rem);
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: -0.035em;
+}
+
+/* O amarelo dá 1,7:1 sobre o bege: serve de sublinhado, nunca de texto. */
+.invite__title em {
+  font-weight: 400;
+  text-decoration: underline;
+  text-decoration-color: var(--clr-accent);
+  text-decoration-thickness: 0.09em;
+  text-underline-offset: 0.12em;
+}
+
+.invite__lede {
+  line-height: 1.7;
+  margin-bottom: var(--sp-5);
+}
+
+.invite__form {
+  display: flex;
+  gap: var(--sp-2);
+}
+
+.invite__form input {
+  flex: 1;
+  min-width: 0;
+  padding: var(--sp-3) var(--sp-4);
+  border: 1.5px solid var(--clr-invite-line);
+  border-radius: var(--radius-md);
+  background: var(--clr-surface);
+  color: var(--clr-text);
+  font-size: 1rem; /* 16px: abaixo disso o iPhone dá zoom no foco */
+}
+
+.invite__form input::placeholder {
+  color: var(--clr-subtle);
+}
+
+.invite__form .btn {
+  flex: none;
+  height: auto;
+  min-height: 46px;
+}
+
+.invite__form :focus-visible,
+.invite__more:focus-visible {
+  outline: 2px solid var(--clr-primary-text);
+  outline-offset: 3px;
+}
+
+.invite__error {
+  margin-top: var(--sp-2);
+  font-size: var(--text-sm);
+  color: var(--clr-error-text);
+}
+
+/* Recebe o foco só por código: sem contorno, como em rise-title.css. */
+.invite__success {
+  font-weight: 500;
+  color: var(--clr-invite-success);
+  outline: none;
+  scroll-margin-top: calc(var(--navbar-h) + var(--sp-4));
+}
+
+.invite__more {
+  display: inline-flex;
+  gap: 6px;
+  margin-top: var(--sp-4);
+  padding: 4px 0;
+  font-size: var(--text-sm);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+@media (max-width: 900px) {
+  .invite__inner {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 560px) {
+  .invite__inner {
+    gap: 36px;
+  }
+}
+
+@media (max-width: 420px) {
+  .invite__form {
+    flex-direction: column;
+  }
+}

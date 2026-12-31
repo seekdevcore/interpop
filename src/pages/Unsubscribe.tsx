@@ -60,7 +60,7 @@ export function Unsubscribe() {
   }, [token]);
 
   return (
-    <PageLayout>
+    <PageLayout invite={false}>
       <div
         className="container-sm"
         style={{ paddingBlock: '4rem', minHeight: '50vh' }}

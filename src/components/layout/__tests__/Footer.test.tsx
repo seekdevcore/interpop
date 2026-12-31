@@ -1,23 +1,15 @@
 /**
- * Rodapé: newsletter (Fatia 1 da réplica animada).
- *
- * Regressão coberta: o botão era `primary` (#19144c) sobre o rodapé
- * `--clr-primary-dark` (#100d36), com contraste de 1,1:1 no botão e no anel
- * de foco (WCAG 1.4.11 e 2.4.7). Agora usa a variante `inverse` e o rótulo
- * passa a "Inscreva-se", como na réplica (`patch_footer.py`).
- *
- * As cores são medidas no Chromium e ficam no report; o jsdom não calcula
- * contraste.
+ * Rodapé (Fatia 5 do site, F4): marca, redes, três colunas de links e a linha
+ * de copyright. O formulário da newsletter saiu daqui; os testes dele estão
+ * em NewsletterInvite.test.tsx.
  */
-import { afterEach, describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { axe } from 'vitest-axe';
 import { toHaveNoViolations } from 'vitest-axe/dist/matchers.js';
-import newsletterService from '@/services/newsletterService';
-import { gsapClock, stubMotionMedia, unstubMotionMedia } from '@/test/motion';
 import { Footer } from '../Footer';
+import { SOCIAL_LINKS, type SocialLink } from '../socialNetworks';
 
 declare module 'vitest' {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -27,146 +19,155 @@ declare module 'vitest' {
 }
 expect.extend({ toHaveNoViolations });
 
-vi.mock('@/services/newsletterService', () => ({
-  default: { subscribe: vi.fn(), unsubscribe: vi.fn() },
-}));
+// A lista de verdade pode ter endereço em branco; aqui cada teste põe a sua.
+vi.mock('../socialNetworks', () => ({ SOCIAL_LINKS: [] }));
 
-const subscribe = vi.mocked(newsletterService.subscribe);
+const links = (...urls: [string, string, string]): SocialLink[] => [
+  { network: 'instagram', label: 'Instagram', url: urls[0] },
+  { network: 'linkedin', label: 'LinkedIn', url: urls[1] },
+  { network: 'youtube', label: 'YouTube', url: urls[2] },
+];
+const ALL = links(
+  'https://example.com/instagram',
+  'https://example.com/linkedin',
+  'https://example.com/youtube',
+);
 
-function renderFooter() {
+function setup(social: SocialLink[] = []) {
+  SOCIAL_LINKS.splice(0, SOCIAL_LINKS.length, ...social);
   return render(
     <MemoryRouter>
       <Footer />
     </MemoryRouter>,
   );
 }
+const link = (name: string) => screen.getByRole('link', { name });
 
-describe('Footer — newsletter', () => {
-  beforeEach(() => {
-    subscribe.mockReset();
+beforeEach(() => {
+  SOCIAL_LINKS.length = 0;
+});
+
+describe('Rodapé — marca', () => {
+  it('não tem mais o formulário da newsletter', () => {
+    const { container } = setup();
+    expect(container.querySelector('form, input, button')).toBeNull();
+    expect(screen.queryByText('Fique por dentro')).not.toBeInTheDocument();
   });
 
-  it('o botão se chama "Inscreva-se" e usa a variante clara', () => {
-    renderFooter();
-    const btn = screen.getByRole('button', { name: 'Inscreva-se' });
-    expect(btn).toHaveClass('btn--inverse');
-    expect(btn).not.toHaveClass('btn--primary');
-    expect(screen.queryByText(/\bInscrever\b/)).not.toBeInTheDocument();
-  });
-
-  it('enquanto envia, o botão diz "Inscrevendo…", fica desabilitado e mantém a variante', async () => {
-    const user = userEvent.setup();
-    subscribe.mockReturnValue(new Promise(() => {}));
-    renderFooter();
-
-    await user.type(
-      screen.getByLabelText('Endereço de e-mail para newsletter'),
-      'leitora@exemplo.com',
-    );
-    await user.click(screen.getByRole('button', { name: 'Inscreva-se' }));
-
-    const btn = screen.getByRole('button', { name: 'Inscrevendo…' });
-    expect(btn).toBeDisabled();
-    expect(btn).toHaveClass('btn--inverse');
-    expect(subscribe).toHaveBeenCalledWith('leitora@exemplo.com');
-  });
-
-  it('depois de inscrever, troca o formulário pela mensagem do servidor', async () => {
-    const user = userEvent.setup();
-    subscribe.mockResolvedValue({
-      data: { detail: 'Inscrição realizada com sucesso!' },
-    } as Awaited<ReturnType<typeof newsletterService.subscribe>>);
-    renderFooter();
-
-    await user.type(
-      screen.getByLabelText('Endereço de e-mail para newsletter'),
-      'leitora@exemplo.com',
-    );
-    await user.click(screen.getByRole('button', { name: 'Inscreva-se' }));
-
-    expect(await screen.findByRole('status')).toHaveTextContent(
-      'Inscrição realizada com sucesso!',
-    );
+  it('traz o logo, que volta ao início, o lema e a frase', () => {
+    const { container } = setup();
+    expect(link('Interpop — voltar ao início')).toHaveAttribute('href', '/');
+    expect(container.querySelectorAll('.footer__logo')).toHaveLength(1);
+    expect(screen.getByText('O mundo acontece aqui.').tagName).toBe('P');
     expect(
-      screen.queryByRole('button', { name: 'Inscreva-se' }),
-    ).not.toBeInTheDocument();
-  });
-
-  it('não tem violações de acessibilidade (axe)', async () => {
-    const { container } = renderFooter();
-    expect(await axe(container)).toHaveNoViolations();
+      screen.getByText(
+        'Jornalismo independente sobre cultura pop, poder e relações internacionais.',
+      ),
+    ).toBeInTheDocument();
   });
 });
 
-/*
- * Fatia 6a (ADR-050): mola no clique e carregando → ✓. Com movimento, a
- * mensagem de sucesso só troca o formulário depois do ✓.
- */
-describe('Footer — newsletter com movimento', () => {
-  let clock: Awaited<ReturnType<typeof gsapClock>>;
-  beforeEach(async () => {
-    subscribe.mockReset();
-    stubMotionMedia();
-    clock = await gsapClock();
-  });
-  afterEach(() => {
-    clock.reset();
-    unstubMotionMedia();
+describe('Rodapé — colunas de links', () => {
+  it('os títulos das colunas são h2, os únicos do rodapé', () => {
+    setup();
+    const titles = screen.getAllByRole('heading');
+    expect(titles.map((t) => t.textContent)).toEqual([
+      'Editorias',
+      'Interpop',
+      'Conta',
+    ]);
+    expect(titles.map((t) => t.tagName)).toEqual(['H2', 'H2', 'H2']);
   });
 
-  it('o botão tem mola e o giro escondido do leitor de tela', () => {
-    renderFooter();
-    const btn = screen.getByRole('button', { name: 'Inscreva-se' });
-    expect(btn).toHaveClass('btn--mo', 'btn--inverse');
-    expect(btn.querySelector('.btn__spin')).toHaveAttribute(
-      'aria-hidden',
-      'true',
-    );
+  it.each([
+    ['Música', '/noticias?categoria=música'],
+    ['Moda', '/noticias?categoria=moda'],
+    ['Cinema', '/noticias?categoria=cinema'],
+    ['Literatura', '/noticias?categoria=literatura'],
+    ['Cultura Digital', '/noticias?categoria=cultura-digital'],
+    ['Sobre nós', '/sobre'],
+    ['Redação', 'mailto:interpop.cc@gmail.com?subject=Redação'],
+    ['Anuncie', 'mailto:interpop.cc@gmail.com?subject=Publicidade'],
+    ['Contato', 'mailto:interpop.cc@gmail.com?subject=Contato'],
+    ['Entrar — link do rodapé', '/login'],
+    ['Criar conta — link do rodapé', '/cadastro'],
+    ['Recuperar senha', '/recuperar-senha'],
+  ])('%s leva a %s', (name, href) => {
+    setup();
+    const nav = screen.getByRole('navigation', { name: 'Links do rodapé' });
+    const to = within(nav).getByRole('link', { name }).getAttribute('href');
+    expect(decodeURI(to ?? '')).toBe(href);
+  });
+});
+
+describe('Rodapé — linha de baixo', () => {
+  it('mantém privacidade, termos, copyright e o crédito', () => {
+    setup();
+    expect(link('Privacidade')).toHaveAttribute('href', '/privacidade');
+    expect(link('Termos de uso')).toHaveAttribute('href', '/termos');
+    expect(
+      screen.getByText(
+        `© ${new Date().getFullYear()} Interpop. Todos os direitos reservados.`,
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Desenvolvido por')).toBeInTheDocument();
+    expect(screen.getByAltText('Seek')).toBeInTheDocument();
+  });
+});
+
+describe('Rodapé — redes', () => {
+  const social = () => screen.queryByRole('list', { name: 'Redes sociais' });
+
+  it('com endereço, cada rede vira um link seguro com nome próprio', () => {
+    setup(ALL);
+    const items = within(social()!).getAllByRole('link');
+    expect(items).toHaveLength(3);
+    for (const [i, { label, url }] of ALL.entries()) {
+      expect(items[i]).toHaveAttribute('href', url);
+      expect(items[i]).toHaveAccessibleName(
+        `${label} do Interpop (abre em outra aba)`,
+      );
+      expect(items[i]).toHaveTextContent(label);
+      expect(items[i]).toHaveAttribute('target', '_blank');
+      expect(items[i]).toHaveAttribute('rel', 'noopener noreferrer');
+      expect(items[i].querySelector('svg')).toHaveAttribute(
+        'aria-hidden',
+        'true',
+      );
+    }
   });
 
-  it('mostra o ✓ e só depois a mensagem', async () => {
-    const user = userEvent.setup();
-    subscribe.mockResolvedValue({
-      data: { detail: 'Inscrição realizada com sucesso!' },
-    } as Awaited<ReturnType<typeof newsletterService.subscribe>>);
-    renderFooter();
-
-    await user.type(
-      screen.getByLabelText('Endereço de e-mail para newsletter'),
-      'leitora@exemplo.com',
-    );
-    clock.pause();
-    await user.click(screen.getByRole('button', { name: 'Inscreva-se' }));
-    await waitFor(() => expect(subscribe).toHaveBeenCalled());
-    await new Promise((r) => setTimeout(r, 50));
-
-    const btn = screen.getByRole('button', { name: 'Inscrevendo…' });
-    expect(btn).toBeDisabled();
-    expect(screen.queryByRole('status')).not.toBeInTheDocument();
-
-    clock.fast();
-    expect(await screen.findByRole('status')).toHaveTextContent(
-      'Inscrição realizada com sucesso!',
-    );
+  it('rede sem endereço não aparece', () => {
+    setup(links('', 'https://example.com/linkedin', ''));
+    const items = within(social()!).getAllByRole('link');
+    expect(items.map((a) => a.textContent)).toEqual(['LinkedIn']);
   });
 
-  it('erro desfaz o carregando e mostra a mensagem', async () => {
-    const user = userEvent.setup();
-    subscribe.mockRejectedValue({
-      response: { data: { email: ['E-mail inválido.'] } },
-    });
-    clock.fast();
-    renderFooter();
-
-    await user.type(
-      screen.getByLabelText('Endereço de e-mail para newsletter'),
-      'x@y.z',
-    );
-    await user.click(screen.getByRole('button', { name: 'Inscreva-se' }));
-
-    const btn = await screen.findByRole('button', { name: 'Inscreva-se' });
-    await waitFor(() => expect(btn).not.toHaveAttribute('data-feedback'));
-    expect(btn).not.toBeDisabled();
-    expect(btn.style.width).toBe('');
+  it('sem nenhum endereço, nem a lista aparece', () => {
+    setup(links('', '', ''));
+    expect(social()).toBeNull();
   });
+
+  it('a lista do site só tem endereço https ou em branco', async () => {
+    const real =
+      await vi.importActual<typeof import('../socialNetworks')>(
+        '../socialNetworks',
+      );
+    expect(real.SOCIAL_LINKS.map((s) => s.label)).toEqual([
+      'Instagram',
+      'LinkedIn',
+      'YouTube',
+    ]);
+    for (const { url } of real.SOCIAL_LINKS)
+      expect(url).toMatch(/^(https:\/\/\S+)?$/);
+  });
+});
+
+it.each([
+  ['sem redes', []],
+  ['com redes', ALL],
+])('rodapé %s: sem href="#" e sem violações (axe)', async (_, social) => {
+  const { container } = setup(social);
+  expect(container.querySelector('a[href="#"], a:not([href])')).toBeNull();
+  expect(await axe(container)).toHaveNoViolations();
 });

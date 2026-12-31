@@ -47,7 +47,7 @@ export function Newsletter() {
   };
 
   return (
-    <PageLayout>
+    <PageLayout invite={false}>
       <article className="newsletter-page">
         <div className="container-sm">
           <header className="newsletter-page__header">

@@ -10,7 +10,7 @@ export function Termos() {
             <p className="legal-page__eyebrow">Documentos</p>
             <h1 className="legal-page__title">Termos de Uso</h1>
           </header>
-          <LegalContent type="termos" />
+          <LegalContent type="termos" headingLevel={2} />
         </div>
       </article>
     </PageLayout>

@@ -1,13 +1,16 @@
 import type { ReactNode } from 'react';
 import { Navbar } from './Navbar';
+import { NewsletterInvite } from './NewsletterInvite';
 import { Footer } from './Footer';
 import './PageLayout.css';
 
 interface PageLayoutProps {
   children: ReactNode;
+  /** Convite da newsletter acima do rodapé. */
+  invite?: boolean;
 }
 
-export function PageLayout({ children }: PageLayoutProps) {
+export function PageLayout({ children, invite = true }: PageLayoutProps) {
   return (
     <div className="page-layout">
       {/* Skip link: invisível até receber foco via Tab. Permite usuários
@@ -21,6 +24,7 @@ export function PageLayout({ children }: PageLayoutProps) {
       <main id="main" className="page-layout__main">
         {children}
       </main>
+      {invite && <NewsletterInvite />}
       <Footer />
     </div>
   );

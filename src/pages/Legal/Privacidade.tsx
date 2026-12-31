@@ -10,7 +10,7 @@ export function Privacidade() {
             <p className="legal-page__eyebrow">Documentos</p>
             <h1 className="legal-page__title">Política de Privacidade</h1>
           </header>
-          <LegalContent type="privacidade" />
+          <LegalContent type="privacidade" headingLevel={2} />
         </div>
       </article>
     </PageLayout>
