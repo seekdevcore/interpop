@@ -40,7 +40,7 @@ export function AuthLayout({
     >
       {/* Brand panel (só no computador). O logo é o caminho para o início;
           o resto é decoração e fica fora da árvore de acessibilidade. */}
-      <div className="auth-layout__brand">
+      <header className="auth-layout__brand">
         <div className="auth-layout__brand-inner">
           <Link
             to="/"
@@ -69,11 +69,11 @@ export function AuthLayout({
           decoding="async"
           className="auth-layout__brand-img"
         />
-      </div>
+      </header>
 
       {/* Form panel */}
       <div className="auth-layout__form-panel">
-        <div className="auth-layout__form-wrapper">
+        <main className="auth-layout__form-wrapper">
           {/* No celular o painel da marca some; este logo leva ao início. */}
           <Link
             to="/"
@@ -87,7 +87,7 @@ export function AuthLayout({
             <p>{subheading}</p>
           </div>
           {children}
-        </div>
+        </main>
 
         <footer className="auth-layout__footer">
           {/* Footer triggers → abrem modais inline em vez de navegar (evita

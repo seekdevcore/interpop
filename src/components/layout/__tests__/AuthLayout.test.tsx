@@ -91,6 +91,25 @@ describe('AuthLayout — cabeçalho', () => {
     expect(screen.getByText('Bem-vindo de volta.')).toBeInTheDocument();
   });
 
+  it('título e formulário ficam no <main>; o rodapé, fora dele', () => {
+    renderLayout();
+    const main = screen.getByRole('main');
+    expect(main).toContainElement(
+      screen.getByRole('heading', { level: 1, name: 'Entrar' }),
+    );
+    expect(main).toContainElement(screen.getByText('formulário'));
+    expect(main).not.toContainElement(
+      screen.getByRole('button', { name: 'Termos' }),
+    );
+  });
+
+  it('o painel da marca é o cabeçalho da página, com o logo dentro', () => {
+    const { container } = renderLayout();
+    expect(screen.getByRole('banner')).toContainElement(
+      container.querySelector<HTMLElement>('.auth-layout__logo'),
+    );
+  });
+
   it('não tem violações do axe', async () => {
     const { container } = renderLayout();
     expect(await axe(container)).toHaveNoViolations();
