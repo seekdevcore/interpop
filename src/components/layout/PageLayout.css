@@ -30,6 +30,6 @@
 .skip-link:focus,
 .skip-link:focus-visible {
   transform: translateY(0);
-  outline: 2px solid var(--clr-on-panel);
+  outline: 2px solid var(--clr-primary-text);
   outline-offset: 2px;
 }
