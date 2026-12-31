@@ -1,7 +1,7 @@
-/* ─── Globo do painel do hero (Fatia 7, ADR-051) ───
+/* ─── Globo do painel do hero (ADR-051 e ADR-058) ───
    O painel guarda a altura desde o primeiro quadro (Home.css): no
    desktop, a da coluna do texto; até 900 px, 300 px. Palco, canvas,
-   etiquetas e botão ficam fora do fluxo, então a troca do pôster pelo
+   etiqueta e botão ficam fora do fluxo, então a troca do pôster pelo
    movimento não mexe em nada da página (CLS). */
 
 .home-hero__visual.has-globe {
@@ -14,13 +14,19 @@
   inset: 0;
   border-radius: inherit;
   overflow: hidden;
-  /* o fundo da réplica: um halo atrás do globo */
-  background: radial-gradient(
-    circle at 50% 50%,
-    var(--clr-globe-core) 0,
-    var(--clr-globe-mid) 36%,
-    var(--clr-globe-bg) 74%
-  );
+  /* cantos escurecidos sobre um clarão atrás do globo */
+  background:
+    radial-gradient(
+      circle at 50% 50%,
+      transparent 55%,
+      var(--clr-globe-vignette) 100%
+    ),
+    radial-gradient(
+      circle at 50% 46%,
+      var(--clr-globe-core) 0,
+      var(--clr-globe-mid) 42%,
+      var(--clr-globe-bg) 80%
+    );
   /* decorativo para o ponteiro: não rouba rolagem, toque nem clique */
   pointer-events: none;
   user-select: none;
@@ -50,8 +56,9 @@
   color: var(--clr-globe-text);
   background: var(--clr-globe-label-bg);
   border: 1px solid var(--c, var(--clr-globe-line));
-  padding: 5px 9px;
+  padding: 6px 10px;
   border-radius: 999px;
+  box-shadow: var(--shadow-globe-label);
   white-space: nowrap;
   opacity: 0;
   will-change: transform, opacity;

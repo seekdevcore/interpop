@@ -74,7 +74,11 @@ const GROUNDS: Record<string, Ground[]> = {
   '--clr-on-panel-error-80': PANELS,
   '--clr-on-panel-alert': PANELS,
 
-  '--clr-globe-text': [['--clr-globe-label-bg', '--clr-globe-bg']],
+  // a etiqueta passa sobre o fundo do painel e sobre o lado claro da esfera
+  '--clr-globe-text': [
+    ['--clr-globe-label-bg', '--clr-globe-bg'],
+    ['--clr-globe-label-bg', '--clr-globe-sphere-lit'],
+  ],
 };
 
 /** Editorias: a cor chega por variável do componente (selo e filtro). */

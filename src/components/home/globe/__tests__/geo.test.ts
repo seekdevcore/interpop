@@ -1,6 +1,6 @@
 /**
- * Geometria do globo do hero (Fatia 7, ADR-051): terra, câmera e o pôster
- * desenhado no canvas do pacote de entrada.
+ * Geometria do globo do hero (ADR-051 e ADR-058): terra, câmera e o pôster
+ * desenhado no canvas do pacote de entrada, com a esfera iluminada.
  */
 import { afterEach, describe, expect, it } from 'vitest';
 import { stubCanvas2d } from '@/test/canvas';
@@ -48,8 +48,8 @@ describe('dados do globo', () => {
   });
 
   it('a câmera cabe na altura no painel largo e na largura no estreito', () => {
-    expect(camDist(560, 380)).toBeCloseTo(1 / (T15 * 0.82));
-    expect(camDist(200, 400)).toBeCloseTo(1 / (T15 * 0.5 * 0.86));
+    expect(camDist(560, 380)).toBeCloseTo(1 / (T15 * 0.76));
+    expect(camDist(200, 400)).toBeCloseTo(1 / (T15 * 0.5 * 0.82));
   });
 
   it('seis fluxos, cada um com cidades conhecidas e cor própria', () => {
@@ -99,59 +99,136 @@ describe('createGlobeBase (pôster)', () => {
     expect(base.project(-1, 0, 0)).toBeCloseTo(1);
   });
 
-  it('o pôster é o disco, a borda, a terra da frente e as cidades de origem', () => {
+  /** Profundidade de um ponto na rotação inicial (y, depois x). */
+  const depth = (x: number, y: number, z: number) => {
+    const { x: rx, y: ry } = START_ROTATION;
+    const z1 = -x * Math.sin(ry) + z * Math.cos(ry);
+    return y * Math.sin(rx) + z1 * Math.cos(rx);
+  };
+
+  it('o pôster tem a terra da frente em pontos redondos e a de trás bem fraca', () => {
     const { ctx, restore: r } = stubCanvas2d();
     restore = r;
     const base = createGlobeBase(document.createElement('canvas'))!;
     base.resize(560, 380, 1);
+    // cada `stroke` pinta um grupo de pontos, um `lineTo` por ponto
+    const groups: { alpha: number; width: number; dots: number }[] = [];
+    let before = 0;
+    ctx.stroke.mockImplementation(() => {
+      const total = ctx.lineTo.mock.calls.length;
+      const dots = total - before;
+      groups.push({ alpha: ctx.globalAlpha, width: ctx.lineWidth, dots });
+      before = total;
+    });
     base.drawPoster();
 
+    expect(ctx.clearRect).toHaveBeenCalledTimes(1);
     expect(ctx.clearRect).toHaveBeenCalledWith(0, 0, 560, 380);
     const d = camDist(560, 380);
-    const f = 190 / T15;
-    const R = Math.tan(Math.asin(1 / d)) * f;
-    expect(ctx.arc).toHaveBeenCalledWith(280, 190, R, 0, Math.PI * 2);
-
-    // profundidade de um ponto na rotação inicial (y, depois x)
-    const { x: rx, y: ry } = START_ROTATION;
-    const depth = (x: number, y: number, z: number) => {
-      const z1 = -x * Math.sin(ry) + z * Math.cos(ry);
-      return y * Math.sin(rx) + z1 * Math.cos(rx);
-    };
-    // só a calota virada para a câmera, além do horizonte 1/d
     const land = landPoints();
     let front = 0;
+    let back = 0;
     for (let i = 0; i < land.length; i += 3) {
-      if (depth(land[i], land[i + 1], land[i + 2]) > 1 / d) front++;
+      const z = depth(land[i], land[i + 1], land[i + 2]);
+      if (z > 1 / d) front++;
+      else if (z < -0.15) back++;
     }
     expect(front).toBeGreaterThan(500);
-    expect(front).toBeLessThan(4343);
-    expect(ctx.rect).toHaveBeenCalledTimes(front);
+    expect(back).toBeGreaterThan(500);
+    // primeiro os de trás, com 1,2 px; os da frente crescem com a proximidade.
+    // A soma fecha com os pontos: não sobra traço, logo nenhum arco no pôster
+    const [behind, ...ahead] = groups;
+    expect(behind.dots).toBe(back);
+    expect(behind.width).toBe(1.2);
+    expect(behind.alpha).toBeLessThanOrEqual(0.15);
+    expect(ahead.reduce((sum, g) => sum + g.dots, 0)).toBe(front);
+    for (const g of ahead) {
+      expect(g.width).toBeGreaterThan(1.2);
+      expect(g.width).toBeLessThanOrEqual(2.2);
+    }
+    expect(ctx.rect).not.toHaveBeenCalled();
+  });
 
-    // as origens viradas para a câmera, com a cor do fluxo
-    const marker = (0.018 * f) / d;
-    const markers = ctx.arc.mock.calls.filter(
-      (c) => Math.abs(c[2] - marker) < 1e-9,
+  it('o pôster marca as seis cidades de origem, as de trás mais apagadas', () => {
+    const { ctx, restore: r } = stubCanvas2d();
+    restore = r;
+    const base = createGlobeBase(document.createElement('canvas'))!;
+    base.resize(560, 380, 1);
+    const dots: { color: unknown; alpha: number }[] = [];
+    ctx.fill.mockImplementation(
+      () => void dots.push({ color: ctx.fillStyle, alpha: ctx.globalAlpha }),
     );
-    const facing = FLOWS.filter(
-      (fl) => 1.004 * depth(...v3(...CITY[fl.from])) > 1 / d,
+    base.drawPoster();
+
+    const marks = dots.slice(-FLOWS.length);
+    expect(marks.map((m) => m.color)).toEqual(FLOWS.map((f) => COLORS[f.cat]));
+    const d = camDist(560, 380);
+    const facing = FLOWS.map(
+      (f) => 1.004 * depth(...v3(...CITY[f.from])) > 1 / d,
     );
-    expect(facing.map((fl) => fl.from)).toEqual([
+    expect(FLOWS.filter((_, i) => facing[i]).map((f) => f.from)).toEqual([
       'Lagos',
       'San Juan',
       'Rio de Janeiro',
     ]);
-    expect(markers).toHaveLength(facing.length);
-    // nenhum arco no pôster
-    expect(ctx.lineTo).not.toHaveBeenCalled();
+    const front = marks.filter((_, i) => facing[i]).map((m) => m.alpha);
+    const behind = marks.filter((_, i) => !facing[i]).map((m) => m.alpha);
+    expect(Math.max(...behind)).toBeLessThan(Math.min(...front));
+    expect(Math.min(...behind)).toBeGreaterThan(0);
   });
 
-  it('dispose zera o buffer do canvas', () => {
-    restore = stubCanvas2d().restore;
+  it('a esfera iluminada fica pronta em duas camadas, copiadas a cada quadro', () => {
+    const { ctx, layers, restore: r } = stubCanvas2d();
+    restore = r;
+    const base = createGlobeBase(document.createElement('canvas'))!;
+    base.resize(560, 380, 2);
+    expect(layers).toHaveLength(2);
+    const [under, over] = layers;
+    // halo e corpo embaixo; sombra da borda, brilho e contorno por cima
+    expect(under.ctx.createRadialGradient).toHaveBeenCalledTimes(2);
+    expect(over.ctx.createRadialGradient).toHaveBeenCalledTimes(2);
+    expect(over.ctx.createLinearGradient).toHaveBeenCalledTimes(1);
+    // a luz vem de cima à esquerda: o miolo do corpo está para lá do centro
+    const [x0, y0, , x1, y1] = under.ctx.createRadialGradient.mock.calls[1];
+    expect(x0).toBeLessThan(x1);
+    expect(y0).toBeLessThan(y1);
+
+    base.drawPoster();
+    base.drawPoster();
+    expect(ctx.drawImage.mock.calls.map((c) => c[0])).toEqual([
+      under.canvas,
+      over.canvas,
+      under.canvas,
+      over.canvas,
+    ]);
+    // o degradê é caro: só no tamanho novo, nunca por quadro
+    expect(under.ctx.createRadialGradient).toHaveBeenCalledTimes(2);
+    expect(ctx.createRadialGradient).not.toHaveBeenCalled();
+  });
+
+  it('as camadas só cobrem a esfera e o halo, não o painel inteiro', () => {
+    const { layers, restore: r } = stubCanvas2d();
+    restore = r;
+    const base = createGlobeBase(document.createElement('canvas'))!;
+    base.resize(1200, 380, 2);
+    for (const { canvas } of layers) {
+      expect(canvas.width).toBeGreaterThan(0);
+      expect(canvas.width).toBeLessThanOrEqual(380 * 2);
+    }
+  });
+
+  it('dispose zera o buffer do canvas e das camadas', () => {
+    const { layers, restore: r } = stubCanvas2d();
+    restore = r;
     const canvas = document.createElement('canvas');
     const base = createGlobeBase(canvas)!;
     base.resize(560, 380, 2);
     base.dispose();
     expect([canvas.width, canvas.height]).toEqual([0, 0]);
+    for (const l of layers)
+      expect([l.canvas.width, l.canvas.height]).toEqual([0, 0]);
+    // trocar o tema depois de sair não refaz nada
+    base.readTheme();
+    for (const l of layers) expect(l.canvas.width).toBe(0);
   });
 });
