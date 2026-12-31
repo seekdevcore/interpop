@@ -149,11 +149,13 @@
   color: var(--clr-text);
   line-height: 1.2;
   margin-bottom: var(--sp-2);
+  text-wrap: balance;
 }
 
 .auth-layout__header p {
   font-size: var(--text-base);
   color: var(--clr-muted);
+  text-wrap: balance;
 }
 
 .auth-layout__footer {
