@@ -8,10 +8,14 @@
  * Campo do código: um só, `inputmode="numeric"` e
  * `autocomplete="one-time-code"`, aceitando colar "123 456" ou "123-456"
  * (WCAG 3.3.8). Erros em `role="alert"`, com o foco de volta no campo.
+ *
+ * Depois de um `findBy*`, confira com `waitFor` o que vem de um `useEffect`
+ * (foco, pedido do QR): o elemento pode aparecer antes de o efeito rodar, e
+ * a checagem direta falha de vez em quando no CI.
  */
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { axe } from 'vitest-axe';
@@ -139,7 +143,7 @@ describe('Login — segunda etapa (mfa_required)', () => {
       }),
     ).toBeInTheDocument();
     const field = codeField();
-    expect(field).toHaveFocus();
+    await waitFor(() => expect(field).toHaveFocus());
     expect(field).toHaveAttribute('inputmode', 'numeric');
     expect(field).toHaveAttribute('autocomplete', 'one-time-code');
     expect(screen.queryByLabelText('Senha')).not.toBeInTheDocument();
@@ -299,7 +303,7 @@ describe('Login — segunda etapa (mfa_required)', () => {
     expect(screen.getByLabelText('E-mail')).toHaveValue('ana@example.com');
     const senha = screen.getByLabelText('Senha');
     expect(senha).toHaveValue('');
-    expect(senha).toHaveFocus();
+    await waitFor(() => expect(senha).toHaveFocus());
     expect(screen.queryByLabelText('Código de 6 dígitos')).toBeNull();
   });
 
@@ -341,7 +345,9 @@ describe('Login — cadastro forçado (mfa_setup_required)', () => {
         name: 'Ative a verificação em duas etapas',
       }),
     ).toBeInTheDocument();
-    expect(mfaService.setup).toHaveBeenCalledWith({ mfa_token: 'tok' });
+    await waitFor(() =>
+      expect(mfaService.setup).toHaveBeenCalledWith({ mfa_token: 'tok' }),
+    );
 
     const qr = await screen.findByRole('img', { name: /QR/ });
     expect(qr.tagName).toBe('IMG');
@@ -368,7 +374,7 @@ describe('Login — cadastro forçado (mfa_setup_required)', () => {
     const titulo = await screen.findByRole('heading', {
       name: 'Guarde os códigos de recuperação',
     });
-    expect(titulo).toHaveFocus();
+    await waitFor(() => expect(titulo).toHaveFocus());
     const lista = screen.getByRole('list', { name: 'Códigos de recuperação' });
     expect(within(lista).getAllByRole('listitem')).toHaveLength(10);
 
@@ -391,7 +397,7 @@ describe('Login — cadastro forçado (mfa_setup_required)', () => {
     const { ue } = renderLogin();
     await signIn(CHALLENGE, ue);
     expect(await screen.findByRole('alert')).toHaveTextContent(EXPIRED);
-    expect(screen.getByLabelText('Senha')).toHaveFocus();
+    await waitFor(() => expect(screen.getByLabelText('Senha')).toHaveFocus());
   });
 });
 
