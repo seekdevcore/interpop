@@ -117,6 +117,19 @@ const shapes = (root: HTMLElement, selector: string) => [
   ...root.querySelectorAll<SVGPathElement>(selector),
 ];
 
+/** Largura de um algarismo no eixo: fonte de 12 px. */
+const DIGIT_WIDTH = 7;
+
+/** O recharts mede os rótulos do eixo no DOM, e o jsdom responde zero. */
+function measureAxisLabels() {
+  vi.spyOn(SVGElement.prototype, 'getBoundingClientRect').mockImplementation(
+    function (this: SVGElement) {
+      const width = (this.textContent ?? '').length * DIGIT_WIDTH;
+      return new DOMRect(0, 0, width, 12);
+    },
+  );
+}
+
 /** Um traço desenhado: tem caminho, e nenhuma conta deu NaN. */
 function expectDrawn(paths: SVGPathElement[]) {
   for (const path of paths) {
@@ -174,6 +187,42 @@ describe('MetricsDashboard — com dados', () => {
     expect(rows[0]).toHaveTextContent('Matéria A');
     expect(rows[0]).toHaveTextContent('1.200');
     expect(rows[1]).toHaveTextContent('Matéria B');
+  });
+});
+
+describe('MetricsDashboard — eixo dos valores', () => {
+  // O rótulo é alinhado à direita: `x` é onde ele termina. Se for mais largo
+  // do que isso, o começo sai do desenho, e "80" aparece como "0".
+  it.each([
+    ['um algarismo', 8],
+    ['dois algarismos', 80],
+    ['cinco algarismos', 80_000],
+  ])('%s: o rótulo cabe inteiro nos dois gráficos', (_, peak) => {
+    measureAxisLabels();
+    render(
+      <MetricsDashboard
+        metrics={{
+          ...METRICS,
+          time_series: {
+            ...METRICS.time_series,
+            likes: [0, peak, 0],
+            subscribers: [0, peak, 0],
+          },
+        }}
+      />,
+    );
+
+    for (const name of [/curtidas ao longo de/, /no total ao longo de/]) {
+      const labels = [
+        ...chart(name).querySelectorAll('.recharts-yAxis-tick-labels text'),
+      ];
+      expect(labels.map((l) => l.textContent)).toContain(String(peak));
+      for (const label of labels) {
+        const width = label.textContent.length * DIGIT_WIDTH;
+        expect(label).toHaveAttribute('text-anchor', 'end');
+        expect(Number(label.getAttribute('x'))).toBeGreaterThanOrEqual(width);
+      }
+    }
   });
 });
 
