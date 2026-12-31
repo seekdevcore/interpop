@@ -1,0 +1,27 @@
+/*
+ * Subida simples do título que troca a tela por um resultado: Cancelar
+ * inscrição (sucesso e erro) e confirmação da Newsletter.
+ *
+ * O texto está no HTML desde o início e recebe o foco sem esperar a
+ * animação. Só opacity e transform: o layout não muda (CLS zero).
+ */
+.rise-title {
+  animation: rise-title 0.4s var(--ease);
+  /* Recebe o foco só por código, abaixo do menu fixo. Quem abre o link do
+     e-mail não deve ver um contorno em volta do título. */
+  outline: none;
+  scroll-margin-top: calc(var(--navbar-h) + var(--sp-4));
+}
+
+@keyframes rise-title {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rise-title {
+    animation: none;
+  }
+}

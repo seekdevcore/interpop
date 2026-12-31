@@ -9,6 +9,7 @@ import type { ReactNode } from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 
 import { SearchResults } from '../components/SearchResults';
 import * as useSearchModule from '../hooks/useSearch';
@@ -165,5 +166,78 @@ describe('SearchResults — 5 estados (CA01)', () => {
       .mockImplementation(() => {});
     expect(() => render(wrap(<SearchResults />))).toThrow('Boom!');
     consoleError.mockRestore();
+  });
+});
+
+/*
+ * "Carregar mais" some na última página, e o foco se perderia. O primeiro
+ * resultado novo recebe o foco (WCAG 2.4.3), pelo link do título.
+ */
+describe('SearchResults — foco em "Carregar mais"', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  const item = (n: number) => ({
+    ...page().results[0],
+    id: `id-${n}`,
+    title: `Matéria ${n}`,
+    slug: `materia-${n}`,
+  });
+  const pageOf = (...ns: number[]) => page({ results: ns.map(item) });
+  const first = pageOf(1, 2);
+  const state = (
+    pages: SearchResultPage[],
+    partial: Partial<UseSearchReturn> = {},
+  ) =>
+    mockUseSearch({
+      isEnabled: true,
+      deferredQ: 'kpop',
+      hasNextPage: true,
+      data: { pages, pageParams: [] },
+      ...partial,
+    } as Partial<UseSearchReturn>);
+  const link = (n: number) =>
+    screen.getByRole('link', { name: `Matéria ${n}` });
+
+  it('o primeiro resultado novo recebe o foco quando a página chega', async () => {
+    const user = userEvent.setup();
+    const fetchNextPage = vi.fn();
+    const partial = { fetchNextPage } as unknown as Partial<UseSearchReturn>;
+    state([first], partial);
+    const { rerender } = render(wrap(<SearchResults />));
+    screen.getByRole('button', { name: 'Carregar mais' }).focus();
+    await user.keyboard('{Enter}');
+    expect(fetchNextPage).toHaveBeenCalledTimes(1);
+
+    // Carregando: o botão segura o foco e não pede de novo.
+    state([first], { ...partial, isFetchingNextPage: true, isFetching: true });
+    rerender(wrap(<SearchResults />));
+    const busy = screen.getByRole('button', { name: 'Carregando…' });
+    expect(busy).toHaveFocus();
+    expect(busy).toHaveAttribute('aria-disabled', 'true');
+    await user.keyboard('{Enter}');
+    expect(fetchNextPage).toHaveBeenCalledTimes(1);
+
+    state([first, pageOf(3, 4)], { ...partial, hasNextPage: false });
+    rerender(wrap(<SearchResults />));
+    expect(link(3)).toHaveFocus();
+  });
+
+  it('outra busca no meio do caminho não puxa o foco', async () => {
+    const user = userEvent.setup();
+    const partial = {
+      fetchNextPage: vi.fn(),
+    } as unknown as Partial<UseSearchReturn>;
+    state([first], partial);
+    const { rerender } = render(wrap(<SearchResults />));
+    await user.click(screen.getByRole('button', { name: 'Carregar mais' }));
+
+    state([pageOf(5, 6)], { ...partial, deferredQ: 'moda' });
+    rerender(wrap(<SearchResults />));
+    // A busca antiga volta do cache, já com a página que tinha sido pedida.
+    state([first, pageOf(3, 4)], partial);
+    rerender(wrap(<SearchResults />));
+    expect(link(3)).not.toHaveFocus();
   });
 });

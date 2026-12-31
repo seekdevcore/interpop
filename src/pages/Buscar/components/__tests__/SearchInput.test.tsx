@@ -84,4 +84,15 @@ describe('SearchInput — semântica APG (T30.1.X8 / ADR-028)', () => {
     await user.click(clear);
     expect(screen.getByTestId('current-q')).toHaveTextContent('');
   });
+
+  it('"Limpar" some com a busca e devolve o foco ao campo (WCAG 2.4.3)', async () => {
+    renderInput('/buscar?q=kpop');
+    const user = userEvent.setup();
+    screen.getByRole('button', { name: /limpar busca/i }).focus();
+    await user.keyboard('{Enter}');
+    expect(
+      screen.queryByRole('button', { name: /limpar busca/i }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByRole('searchbox')).toHaveFocus();
+  });
 });

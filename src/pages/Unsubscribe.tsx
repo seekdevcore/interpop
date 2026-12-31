@@ -3,6 +3,8 @@ import { Link, useParams } from 'react-router-dom';
 import { PageLayout } from '@/components/layout/PageLayout';
 import newsletterService from '@/services/newsletterService';
 import { extractApiError } from '@/utils/extractApiError';
+import { moveFocus } from '@/utils/focusMove';
+import '@/styles/rise-title.css';
 
 /**
  * Página de cancelamento de inscrição da newsletter.
@@ -12,6 +14,10 @@ import { extractApiError } from '@/utils/extractApiError';
  * o link caía no 404 e o leitor não conseguia descadastrar (violação
  * LGPD/CAN-SPAM). Esta página extrai o token do path e chama o endpoint
  * POST /newsletter/unsubscribe/ automaticamente ao montar.
+ *
+ * O resultado troca a tela inteira: o foco vai para o título, e o leitor de
+ * tela lê o título e a mensagem (`aria-describedby`) uma vez só. Por isso o
+ * bloco não é `role="status"`/`role="alert"`.
  */
 type State = 'loading' | 'success' | 'error';
 
@@ -21,6 +27,11 @@ export function Unsubscribe() {
   const [message, setMessage] = useState('');
   // StrictMode (dev) monta o effect 2x; o ref evita disparar o POST duas vezes.
   const firedRef = useRef(false);
+  const titleRef = useRef<HTMLHeadingElement>(null);
+
+  useEffect(() => {
+    if (state !== 'loading') moveFocus(titleRef.current);
+  }, [state]);
 
   useEffect(() => {
     if (firedRef.current) return;
@@ -50,7 +61,7 @@ export function Unsubscribe() {
 
   return (
     <PageLayout>
-      <main
+      <div
         className="container-sm"
         style={{ padding: '4rem 0', minHeight: '50vh' }}
       >
@@ -61,8 +72,12 @@ export function Unsubscribe() {
         )}
 
         {state === 'success' && (
-          <div role="status">
+          <div>
             <h1
+              ref={titleRef}
+              tabIndex={-1}
+              className="rise-title"
+              aria-describedby="unsubscribe-message"
               style={{
                 fontFamily: 'var(--font-serif)',
                 fontSize: '2rem',
@@ -71,7 +86,10 @@ export function Unsubscribe() {
             >
               Inscrição cancelada
             </h1>
-            <p style={{ color: 'var(--clr-muted)', marginBottom: '2rem' }}>
+            <p
+              id="unsubscribe-message"
+              style={{ color: 'var(--clr-muted)', marginBottom: '2rem' }}
+            >
               {message} Você não receberá mais emails da newsletter do Interpop.
               Sentiremos sua falta — pode voltar quando quiser.
             </p>
@@ -82,8 +100,12 @@ export function Unsubscribe() {
         )}
 
         {state === 'error' && (
-          <div role="alert">
+          <div>
             <h1
+              ref={titleRef}
+              tabIndex={-1}
+              className="rise-title"
+              aria-describedby="unsubscribe-message"
               style={{
                 fontFamily: 'var(--font-serif)',
                 fontSize: '2rem',
@@ -92,7 +114,10 @@ export function Unsubscribe() {
             >
               Não foi possível cancelar
             </h1>
-            <p style={{ color: 'var(--clr-muted)', marginBottom: '2rem' }}>
+            <p
+              id="unsubscribe-message"
+              style={{ color: 'var(--clr-muted)', marginBottom: '2rem' }}
+            >
               {message}
             </p>
             <Link to="/" className="btn btn--outline btn--lg">
@@ -100,7 +125,7 @@ export function Unsubscribe() {
             </Link>
           </div>
         )}
-      </main>
+      </div>
     </PageLayout>
   );
 }

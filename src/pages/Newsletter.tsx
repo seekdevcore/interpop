@@ -1,8 +1,10 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { PageLayout } from '../components/layout/PageLayout';
 import { Button } from '../components/ui/Button';
 import newsletterService from '../services/newsletterService';
 import { extractApiError } from '../utils/extractApiError';
+import { moveFocus } from '../utils/focusMove';
+import '../styles/rise-title.css';
 import './Newsletter.css';
 
 export function Newsletter() {
@@ -16,6 +18,13 @@ export function Newsletter() {
   // Ímã do "Assinar": age no formulário e nunca cobre o campo.
   const formRef = useRef<HTMLFormElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const successRef = useRef<HTMLHeadingElement>(null);
+
+  // O "Assinar" some com o formulário: o foco vai para a confirmação. O
+  // leitor de tela a lê por isso, então o cartão não é `role="status"`.
+  useEffect(() => {
+    if (status === 'success') moveFocus(successRef.current);
+  }, [status]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -53,12 +62,19 @@ export function Newsletter() {
           </header>
 
           {status === 'success' ? (
-            <div className="newsletter-page__success" role="status">
+            <div className="newsletter-page__success">
               <div className="newsletter-page__success-icon" aria-hidden="true">
                 ✓
               </div>
-              <h2>{message || 'Inscrição confirmada.'}</h2>
-              <p>
+              <h2
+                ref={successRef}
+                tabIndex={-1}
+                className="rise-title"
+                aria-describedby="newsletter-success-next"
+              >
+                {message || 'Inscrição confirmada.'}
+              </h2>
+              <p id="newsletter-success-next">
                 Você receberá um e-mail de boas-vindas em instantes. Se não
                 chegar, confira a pasta de spam e marque como "não é spam" para
                 garantir as próximas edições.

@@ -11,3 +11,6 @@ import { cleanup } from '@testing-library/react';
 afterEach(() => {
   cleanup();
 });
+
+// O jsdom não implementa a rolagem; `moveFocus` rola até quem recebe o foco.
+Element.prototype.scrollIntoView ??= () => {};

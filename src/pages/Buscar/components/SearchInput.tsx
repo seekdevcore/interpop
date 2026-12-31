@@ -89,7 +89,11 @@ export function SearchInput({ autoFocus = true }: SearchInputProps) {
           <button
             type="button"
             className="search-input__clear"
-            onClick={() => setQ('')}
+            onClick={() => {
+              setQ('');
+              // O "×" some com o texto: sem isto o foco se perderia.
+              inputRef.current?.focus();
+            }}
             aria-label="Limpar busca"
           >
             ×

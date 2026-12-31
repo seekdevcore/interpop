@@ -3,7 +3,7 @@ import type { ReactNode, RefObject } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Pagination } from '@/components/ui/Pagination';
 import { lastPageOf } from '@/components/ui/pageCount';
-import { moveFocus } from './useFocusMove';
+import { moveFocus } from '@/utils/focusMove';
 import type { PagedListState } from './usePagedList';
 
 interface PagedListProps<T> {

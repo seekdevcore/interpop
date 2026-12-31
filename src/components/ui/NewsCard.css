@@ -10,6 +10,8 @@
     transform var(--t-base),
     box-shadow var(--t-base);
   height: 100%;
+  /* Com foco, o card para abaixo do menu fixo, e não atrás dele. */
+  scroll-margin: calc(var(--navbar-h) + var(--sp-4)) 0 var(--sp-4);
   /* Top accent strip — color injected by [data-category] rules below. */
   --card-accent: var(--clr-primary);
 }

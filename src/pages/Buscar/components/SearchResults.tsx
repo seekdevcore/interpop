@@ -17,8 +17,13 @@
  *
  * aria-live no cabeçalho "X resultados" permite que SR anuncie a
  * mudança de contagem sem mover foco — leitura editorial não-intrusiva.
+ *
+ * "Carregar mais" leva o foco ao primeiro resultado novo: na última página
+ * o botão some, e o foco cairia no início da página.
  */
+import { useEffect, useRef } from 'react';
 import { useCascade } from '@/motion/useCascade';
+import { focusIsStillOn, moveFocus } from '@/utils/focusMove';
 import { useSearch } from '../hooks/useSearch';
 import { isSearchError } from '../services/searchService';
 import { ResultCard } from './ResultCard';
@@ -43,6 +48,28 @@ export function SearchResults() {
   } = useSearch();
   // Resultados em cascata na primeira vez que a lista aparece (Fatia 6b).
   const listRef = useCascade<HTMLUListElement>();
+  const sectionRef = useRef<HTMLElement>(null);
+  // O "Carregar mais" à espera da página: a lista e o botão do clique.
+  const pendingMore = useRef<{
+    pages: NonNullable<typeof data>['pages'];
+    button: HTMLElement;
+  } | null>(null);
+
+  useEffect(() => {
+    const pending = pendingMore.current;
+    if (!pending) return;
+    // Outra busca tomou o lugar desta: o pedido não vale mais.
+    if (!data || data.pages[0] !== pending.pages[0]) {
+      pendingMore.current = null;
+      return;
+    }
+    if (data.pages.length <= pending.pages.length) return;
+    pendingMore.current = null;
+    if (!focusIsStillOn(pending.button)) return;
+    const firstNew = pending.pages.flatMap((p) => p.results).length;
+    const items = sectionRef.current?.querySelectorAll('.search-results__item');
+    moveFocus(items?.[firstNew]?.querySelector('a') ?? null);
+  }, [data]);
 
   // 1. Empty inicial — usuário ainda não digitou o suficiente.
   if (!isEnabled) {
@@ -93,9 +120,16 @@ export function SearchResults() {
     return <EmptyResults query={deferredQ} />;
   }
 
+  const handleLoadMore = (e: React.MouseEvent<HTMLButtonElement>) => {
+    if (isFetchingNextPage) return;
+    pendingMore.current = { pages: data.pages, button: e.currentTarget };
+    fetchNextPage();
+  };
+
   // 6. Results — header com contagem aria-live + cards + "Carregar mais".
   return (
     <section
+      ref={sectionRef}
       className="search-results"
       aria-label="Resultados da busca"
       aria-busy={isFetching}
@@ -119,8 +153,9 @@ export function SearchResults() {
           <button
             type="button"
             className="search-results__more-button"
-            onClick={() => fetchNextPage()}
-            disabled={isFetchingNextPage}
+            onClick={handleLoadMore}
+            // `aria-disabled`, e não `disabled`: o botão mantém o foco.
+            aria-disabled={isFetchingNextPage}
           >
             {isFetchingNextPage ? 'Carregando…' : 'Carregar mais'}
           </button>

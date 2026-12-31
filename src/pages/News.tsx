@@ -1,9 +1,10 @@
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useRef, useState, useCallback } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { PageLayout } from '../components/layout/PageLayout';
 import { NewsCard } from '../components/ui/NewsCard';
 import { Button } from '../components/ui/Button';
 import { categoryVariant } from '../utils/categoryVariant';
+import { focusIsStillOn, moveFocus, useFocusMove } from '../utils/focusMove';
 import { useCascade } from '../motion/useCascade';
 import articleService, {
   type ApiArticle,
@@ -40,6 +41,13 @@ export function News() {
   // Cards em cascata na primeira lista (Fatia 6b). Filtro e busca trocam a
   // grade por outra (key abaixo), que aparece parada.
   const gridRef = useCascade<HTMLDivElement>();
+  // Foco: "Ver mais" leva ao primeiro card novo; "Limpar filtros", a "Todos".
+  const [firstNew, setFirstNew] = useState<number>();
+  const newCardRef = useRef<HTMLAnchorElement>(null);
+  const allRef = useRef<HTMLButtonElement>(null);
+  const focusAfterRender = useFocusMove();
+  // Muda a cada filtro ou busca: diz se um "Ver mais" ainda é desta lista.
+  const listId = useRef(0);
 
   // Keep state in sync with URL changes coming from the navbar/footer.
   useEffect(() => {
@@ -58,6 +66,7 @@ export function News() {
       .catch(() => {});
   }, []);
 
+  /** Devolve se a página chegou e entrou na lista. */
   const fetchArticles = useCallback(
     async (
       pageNum: number,
@@ -72,32 +81,48 @@ export function News() {
       if (searchVal) params.search = searchVal;
       if (categorySlug) params.category__slug = categorySlug;
 
+      const list = listId.current;
       try {
         const { data } = await articleService.list(params);
+        if (append && list !== listId.current) return false;
         if (append) setArticles((prev) => [...prev, ...data.results]);
         else setArticles(data.results);
         setTotalCount(data.count);
+        return true;
       } catch {
         // silent — keeping existing list is the least-disruptive failure
+        return false;
       }
     },
     [],
   );
 
   useEffect(() => {
+    listId.current += 1;
     setLoading(true);
+    setLoadingMore(false);
     setPage(1);
     fetchArticles(1, search, activeCategory, false).finally(() =>
       setLoading(false),
     );
   }, [search, activeCategory, fetchArticles]);
 
-  const handleLoadMore = async () => {
+  const handleLoadMore = async (e: React.MouseEvent<HTMLButtonElement>) => {
+    if (loadingMore) return;
+    const button = e.currentTarget;
+    const list = listId.current;
     const next = page + 1;
     setLoadingMore(true);
-    await fetchArticles(next, search, activeCategory, true);
-    setPage(next);
+    const arrived = await fetchArticles(next, search, activeCategory, true);
+    if (list !== listId.current) return;
     setLoadingMore(false);
+    // Falhou: a página não avança, e o próximo clique pede a mesma.
+    if (!arrived) return;
+    setPage(next);
+    if (focusIsStillOn(button)) {
+      setFirstNew(articles.length);
+      focusAfterRender(newCardRef);
+    }
   };
 
   const updateUrl = (cat: string, srch: string) => {
@@ -189,6 +214,7 @@ export function News() {
               aria-label="Filtrar por categoria"
             >
               <button
+                ref={allRef}
                 onClick={() => handleCategoryChange('')}
                 className={`home-filters__cat ${activeCategory === '' ? 'home-filters__cat--active' : ''}`}
                 aria-pressed={activeCategory === ''}
@@ -221,8 +247,13 @@ export function News() {
             </div>
           ) : articles.length > 0 ? (
             <div key="grade" ref={gridRef} className="home-grid">
-              {articles.map((article) => (
-                <NewsCard key={article.id} article={article} titleAs="h2" />
+              {articles.map((article, i) => (
+                <NewsCard
+                  key={article.id}
+                  ref={i === firstNew ? newCardRef : undefined}
+                  article={article}
+                  titleAs="h2"
+                />
               ))}
             </div>
           ) : (
@@ -249,6 +280,7 @@ export function News() {
                     setSearch('');
                     setSearchInput('');
                     handleCategoryChange('');
+                    moveFocus(allRef.current);
                   }}
                 >
                   Limpar filtros
@@ -263,7 +295,8 @@ export function News() {
                 variant="outline"
                 size="lg"
                 onClick={handleLoadMore}
-                disabled={loadingMore}
+                // `aria-disabled`, e não `disabled`: o botão mantém o foco.
+                aria-disabled={loadingMore}
               >
                 {loadingMore ? 'Carregando…' : 'Ver mais notícias'}
               </Button>
