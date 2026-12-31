@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { prefersReducedMotion } from '@/motion/media';
 import { afterLoadAndIdle } from '@/motion/idle';
+import { onThemeChange } from '@/theme/theme';
 import { createGlobeBase } from './globe/base';
 import { globeMode, loadGlobeMotion, saveDataOn } from './globe/load';
 import type { GlobeMotion } from './globe/globeMotion';
@@ -91,6 +92,11 @@ export function HeroGlobe() {
           });
     io?.observe(panel);
 
+    const stopTheme = onThemeChange(() => {
+      base.readTheme();
+      redraw();
+    });
+
     const onVisibility = () => sync();
     document.addEventListener('visibilitychange', onVisibility);
 
@@ -127,6 +133,7 @@ export function HeroGlobe() {
       cancelLoad();
       ro?.disconnect();
       io?.disconnect();
+      stopTheme();
       document.removeEventListener('visibilitychange', onVisibility);
       setPausedRef.current = () => {};
       motion?.dispose();

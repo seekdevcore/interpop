@@ -28,6 +28,7 @@
   height: 38px;
   width: auto;
   display: block;
+  filter: var(--logo-filter);
 }
 
 /* Nav links */
@@ -120,7 +121,7 @@
   background: var(--clr-primary-50);
 }
 
-/* A conta entra no menu só até 640 px, onde os botões do topo somem. */
+/* O tema e a conta entram no menu só até 640 px, onde os botões do topo somem. */
 .navbar__mobile-actions {
   display: none;
   flex-direction: column;

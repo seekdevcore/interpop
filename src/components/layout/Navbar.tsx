@@ -4,6 +4,7 @@ import { Button } from '../ui/Button';
 import { useAuth } from '@/contexts/AuthContext';
 import { shortName } from '@/utils/shortName';
 import { NavbarUserMenu } from './NavbarUserMenu';
+import { ThemeToggle } from './ThemeToggle';
 import interpopLogo from '@/assets/interpop-logo.svg';
 import './Navbar.css';
 
@@ -92,6 +93,7 @@ export function Navbar() {
         </nav>
 
         <div className="navbar__actions">
+          <ThemeToggle />
           {currentUser ? (
             <NavbarUserMenu onOpen={() => setMenuOpen(false)} />
           ) : (
@@ -160,9 +162,10 @@ export function Navbar() {
           >
             Sobre
           </NavLink>
-          {/* Conta: só até 640 px. Acima disso ela continua no topo, e o
-              Navbar.css esconde este grupo para não repetir. */}
+          {/* Tema e conta: só até 640 px. Acima disso eles continuam no topo, e
+              o Navbar.css esconde este grupo para não repetir. */}
           <div className="navbar__mobile-actions">
+            <ThemeToggle full />
             {currentUser ? (
               <>
                 <NavLink

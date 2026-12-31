@@ -6,12 +6,15 @@
  * - cada token tiver um sentido só: fundo, texto ou texto sobre a cor.
  *   `--clr-white` já foi fundo de cartão e texto sobre navy ao mesmo tempo:
  *   no escuro, o primeiro muda e o segundo não.
- *
- * Lê os arquivos com `?raw` porque o vitest esvazia todo .css importado.
  */
 import { describe, expect, it } from 'vitest';
-
-const GLOBAL = 'styles/global.css';
+import {
+  blank,
+  GLOBAL_CSS as GLOBAL,
+  parseCss,
+  sources,
+  type Decl,
+} from '@/test/css';
 
 /** CSS que pode ter cor escrita direto. */
 const CSS_EXCEPTIONS: Record<string, string> = {
@@ -22,9 +25,7 @@ const CSS_EXCEPTIONS: Record<string, string> = {
 /** TypeScript que pode ter cor escrita direto. */
 const TS_EXCEPTIONS: Record<string, string> = {
   'components/home/globe/geo.ts':
-    'cores do globo no canvas, que não lê var(): PR 4b',
-  'components/home/globe/globeMotion.ts':
-    'cores do globo no canvas, que não lê var(): PR 4b',
+    'cores do globo no canvas, iguais nos dois temas; o oceano vem do token',
   'components/ui/NewsCard.tsx':
     'imagem reserva em data URI: o SVG não enxerga os tokens da página',
   'motion/feedback.ts':
@@ -36,69 +37,8 @@ const SET_BY_JS: Record<string, string> = {
   '--c': 'cor da etiqueta de cada país, posta por globeMotion.ts',
 };
 
-// ── Leitura ──────────────────────────────────────────────────────────────
-
-const sources = Object.fromEntries(
-  Object.entries(
-    import.meta.glob<string>('/src/**/*.{css,ts,tsx}', {
-      query: '?raw',
-      import: 'default',
-      eager: true,
-    }),
-  ).map(([file, text]) => [file.replace('/src/', ''), text]),
-);
 const files = Object.keys(sources);
 const read = (file: string) => sources[file];
-
-/** Troca por espaços, para as linhas continuarem batendo com o arquivo. */
-const blank = (text: string) => text.replace(/[^\n]/g, ' ');
-
-interface Decl {
-  file: string;
-  line: number;
-  selector: string;
-  prop: string;
-  value: string;
-  /** Todas as declarações do mesmo bloco. */
-  block: Decl[];
-}
-
-function parseCss(file: string, css = read(file)): Decl[] {
-  const text = css
-    .replace(/\/\*[\s\S]*?\*\//g, blank)
-    .replace(/'[^'\n]*'|"[^"\n]*"/g, blank);
-  const out: Decl[] = [];
-  const stack: { selector: string; decls: Decl[] }[] = [];
-  let start = 0;
-  for (let i = 0; i < text.length; i++) {
-    const ch = text[i];
-    if (ch !== '{' && ch !== '}' && ch !== ';') continue;
-    const raw = text.slice(start, i);
-    const open = stack[stack.length - 1];
-    const colon = raw.indexOf(':');
-    if (ch === '{') {
-      stack.push({ selector: raw.trim().replace(/\s+/g, ' '), decls: [] });
-    } else if (open && colon > 0) {
-      const lead = raw.length - raw.trimStart().length;
-      const decl: Decl = {
-        file,
-        line: text.slice(0, start + lead).split('\n').length,
-        selector: open.selector,
-        prop: raw.slice(0, colon).trim(),
-        value: raw
-          .slice(colon + 1)
-          .trim()
-          .replace(/\s+/g, ' '),
-        block: open.decls,
-      };
-      open.decls.push(decl);
-      out.push(decl);
-    }
-    if (ch === '}') stack.pop();
-    start = i + 1;
-  }
-  return out;
-}
 
 const NAMED =
   'aliceblue antiquewhite aqua aquamarine azure beige bisque black ' +

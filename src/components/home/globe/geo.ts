@@ -20,7 +20,11 @@ export const START_ROTATION: Readonly<Rotation> = Object.freeze({
   y: 30 * DEG,
 });
 
-/** Cores da réplica (tons da marca sobre o fundo escuro do painel). */
+/**
+ * Cores da réplica (tons da marca sobre o fundo escuro do painel). São as
+ * mesmas nos dois temas, menos o oceano: `base.ts` lê `--clr-globe-bg`, e o
+ * valor daqui é a reserva para quando o CSS não carregou.
+ */
 export const COLORS = {
   ocean: '#100d36',
   rim: '#b3adf0',
@@ -30,6 +34,7 @@ export const COLORS = {
   cinema: '#c8c2ff',
   lit: '#86dcaa',
   dig: '#6fd6ec',
+  point: '#ffffff',
 } as const;
 
 export type FlowCategory = 'musica' | 'moda' | 'cinema' | 'lit' | 'dig';

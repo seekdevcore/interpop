@@ -144,11 +144,12 @@
 .create-post__textarea {
   width: 100%;
   padding: var(--sp-3) var(--sp-4);
-  border: 1.5px solid var(--clr-border);
+  border: 1.5px solid var(--clr-field-line);
   border-radius: var(--radius-md);
   font-size: var(--text-sm);
   font-family: var(--font-sans);
   color: var(--clr-text);
+  background: var(--clr-surface);
   resize: vertical;
   outline: none;
   transition:
@@ -171,7 +172,7 @@
 .create-post__select {
   width: 100%;
   padding: var(--sp-3) var(--sp-4);
-  border: 1.5px solid var(--clr-border);
+  border: 1.5px solid var(--clr-field-line);
   border-radius: var(--radius-md);
   font-size: var(--text-sm);
   font-family: var(--font-sans);
@@ -220,7 +221,7 @@
 .create-post__caption-input {
   width: 100%;
   padding: var(--sp-3) var(--sp-4);
-  border: 1.5px solid var(--clr-border);
+  border: 1.5px solid var(--clr-field-line);
   border-radius: var(--radius-md);
   font-size: var(--text-sm);
   font-family: var(--font-sans);
@@ -254,7 +255,7 @@
   justify-content: center;
   gap: var(--sp-3);
   padding: var(--sp-10) var(--sp-6);
-  border: 2px dashed var(--clr-border);
+  border: 2px dashed var(--clr-field-line);
   border-radius: var(--radius-xl);
   background: var(--clr-bg);
   cursor: pointer;

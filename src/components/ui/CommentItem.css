@@ -155,6 +155,7 @@
   padding: 0.625rem 0.75rem;
   border: 1px solid var(--clr-comment-field-line);
   border-radius: 0.5rem;
+  background: var(--clr-surface);
   font-family: inherit;
   font-size: 0.9rem;
   line-height: 1.5;

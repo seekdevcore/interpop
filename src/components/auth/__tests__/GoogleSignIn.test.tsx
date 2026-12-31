@@ -18,7 +18,7 @@ import {
   it,
   vi,
 } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { axe } from 'vitest-axe';
@@ -28,6 +28,8 @@ import {
   installFakeGoogle,
   uninstallFakeGoogle,
 } from '@/test/googleIdentity';
+import { resetTheme } from '@/test/theme';
+import { setTheme } from '@/theme/theme';
 import { GoogleSignIn } from '../GoogleSignIn';
 
 declare module 'vitest' {
@@ -64,6 +66,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.unstubAllEnvs();
   uninstallFakeGoogle();
+  resetTheme();
 });
 
 function renderButton(props: Partial<Parameters<typeof GoogleSignIn>[0]> = {}) {
@@ -115,6 +118,24 @@ describe('GoogleSignIn com VITE_GOOGLE_CLIENT_ID', () => {
       locale: 'pt-BR',
       width: 358,
     });
+  });
+
+  it('no tema escuro usa o botão preto do Google e redesenha na troca', async () => {
+    const fake = installFakeGoogle();
+    setTheme('dark');
+    const { unmount } = renderButton();
+    await screen.findByRole('button', { name: FAKE_BUTTON_LABEL });
+    const themes = () =>
+      fake.renderButton.mock.calls.map(([, options]) => options.theme);
+    expect(themes()).toEqual(['filled_black']);
+    act(() => setTheme('light'));
+    expect(themes()).toEqual(['filled_black', 'outline']);
+    // na mesma largura e no mesmo tema, não redesenha
+    act(() => setTheme('light'));
+    expect(fake.renderButton).toHaveBeenCalledTimes(2);
+    unmount();
+    setTheme('dark');
+    expect(fake.renderButton).toHaveBeenCalledTimes(2);
   });
 
   it('espaço estreito: o botão fica no mínimo do Google (200 px)', async () => {

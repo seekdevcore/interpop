@@ -18,7 +18,15 @@
       name="description"
       content="Interpop — análise crítica do Soft Power e da hegemonia global a partir da cultura pop, da mídia e das relações internacionais."
     />
-    <meta name="theme-color" content="#19144c" />
+    <!-- Cor da barra do navegador em cada tema. O theme.js liga o tema antes
+         da primeira pintura: precisa vir depois desta meta, sem defer. -->
+    <meta
+      name="theme-color"
+      content="#19144c"
+      data-light="#19144c"
+      data-dark="#101a2f"
+    />
+    <script src="/theme.js"></script>
     <meta property="og:title" content="Interpop — Soft Power & Cultura Pop" />
     <meta
       property="og:description"

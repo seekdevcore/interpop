@@ -54,3 +54,30 @@ describe('Política de Privacidade e o Entrar com Google', () => {
     expect(item).toHaveTextContent(/redefinir a senha/i);
   });
 });
+
+describe('Política de Privacidade e o tema claro ou escuro (F1, ADR-057)', () => {
+  it('o item 6 diz que a escolha fica só no navegador', () => {
+    render(<LegalContent type="privacidade" />);
+    const start = screen.getByRole('heading', { name: /^6\. Cookies/ });
+    let text = '';
+    for (
+      let el = start.nextElementSibling;
+      el && el.tagName !== 'H3';
+      el = el.nextElementSibling
+    )
+      text += ` ${el.textContent}`;
+    expect(text).toContain(
+      'Se você escolher o tema claro ou escuro, a escolha fica guardada só no seu navegador (armazenamento local). Ela não é enviada para nós.',
+    );
+  });
+
+  it.each(['termos', 'privacidade'] as const)(
+    'a data em "%s" é a da mudança que incluiu o tema',
+    (type) => {
+      render(<LegalContent type={type} />);
+      expect(screen.getByText(/^Última atualização/)).toHaveTextContent(
+        'Última atualização: 31 de dezembro de 2026',
+      );
+    },
+  );
+});

@@ -23,7 +23,7 @@
  */
 import './Legal.css';
 
-const LAST_UPDATE = '1 de dezembro de 2026';
+const LAST_UPDATE = '31 de dezembro de 2026';
 const CONTACT_EMAIL = 'interpop.cc@gmail.com';
 
 interface LegalContentProps {
@@ -385,6 +385,10 @@ function PrivacyBody() {
         Não usamos cookies analíticos nem publicitários. Não há banner de
         consentimento de cookies porque os cookies utilizados se enquadram na
         exceção de "cookies estritamente necessários" prevista pela ANPD.
+      </p>
+      <p>
+        Se você escolher o tema claro ou escuro, a escolha fica guardada só no
+        seu navegador (armazenamento local). Ela não é enviada para nós.
       </p>
 
       <h3>7. Por quanto tempo guardamos seus dados</h3>

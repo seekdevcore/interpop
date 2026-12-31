@@ -8,6 +8,11 @@ import {
   SEARCH_STALE_TIME,
   SEARCH_GC_TIME,
 } from './pages/Buscar/services/searchService.ts';
+import { initTheme } from './theme/theme.ts';
+
+// O public/theme.js já pôs o tema na página; daqui em diante, o app acompanha
+// o aparelho e as outras abas.
+initTheme();
 
 // US30.1 — TanStack Query client.
 // staleTime/gcTime importados de searchService (SSOT — fix H-02 do
