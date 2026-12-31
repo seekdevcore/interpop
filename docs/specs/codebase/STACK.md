@@ -3,7 +3,7 @@
 > Inventário do que o projeto USA hoje (não o que ele aspira a usar).
 > Versões extraídas dos lockfiles (`package-lock.json`, `backend/uv.lock`) em
 > 2026-06-09 — preferem o lock à faixa semver do manifest. Django, DRF e Pillow
-> conferidos de novo em 2026-12-27.
+> conferidos de novo em 2026-12-27; os pacotes do front, em 2026-12-31.
 > Atualizar em cada Sprint que mude uma versão major.
 
 ---
@@ -19,9 +19,9 @@ Lock: [`/home/gabriel/Documentos/Projetos/interpop/package-lock.json`](../../../
 | --------------------------------- | ------------- | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `react`                           | 19.2.6        | `^19.2.6`      | UI library (`package.json:32`)                                                                                                                          |
 | `react-dom`                       | 19.2.6        | `^19.2.6`      | DOM renderer (`package.json:33`)                                                                                                                        |
-| `react-router-dom`                | 7.15.1        | `^7.15.1`      | Routing v7 (`package.json:35`)                                                                                                                          |
+| `react-router-dom`                | 7.18.8        | `^7.18.8`      | Routing v7 (`package.json:35`)                                                                                                                          |
 | `@tanstack/react-query`           | 5.101.0       | `^5.101.0`     | Server-state cache; configurado em `src/main.tsx:18-27` (`refetchOnWindowFocus:false`, `retry:1`, `staleTime` e `gcTime` importados do `searchService`) |
-| `axios`                           | 1.16.1        | `^1.16.1`      | HTTP client com interceptor de refresh JWT (`src/services/`)                                                                                            |
+| `axios`                           | 1.22.0        | `^1.22.0`      | HTTP client com interceptor de refresh JWT (`src/services/`)                                                                                            |
 | `mark.js`                         | 8.11.1        | `^8.11.1`      | Highlight de termos na busca editorial                                                                                                                  |
 | `recharts`                        | 3.8.1         | `^3.8.1`       | Gráficos do dashboard admin                                                                                                                             |
 | `react-error-boundary`            | 6.1.1         | `^6.1.1`       | Error boundary declarativo                                                                                                                              |
@@ -33,19 +33,19 @@ Lock: [`/home/gabriel/Documentos/Projetos/interpop/package-lock.json`](../../../
 
 | Pacote                            | Versão (lock) | Propósito                                                                                |
 | --------------------------------- | ------------- | ---------------------------------------------------------------------------------------- |
-| `vite`                            | 8.0.14        | Build tool / dev server (`vite.config.ts`)                                               |
+| `vite`                            | 8.4.4         | Build tool / dev server (`vite.config.ts`)                                               |
 | `@vitejs/plugin-react`            | 6.0.2         | React fast refresh                                                                       |
 | `typescript`                      | 6.0.3         | TS compiler (range `~6.0.2` no manifest)                                                 |
-| `typescript-eslint`               | 8.59.4        | TS lint integration                                                                      |
-| `eslint`                          | 10.4.0        | Linter (config flat em `eslint.config.js`)                                               |
+| `typescript-eslint`               | 8.76.0        | TS lint integration                                                                      |
+| `eslint`                          | 10.17.0       | Linter (config flat em `eslint.config.js`)                                               |
 | `@eslint/js`                      | 10.0.1        | Configs recommended                                                                      |
 | `eslint-config-prettier`          | 10.1.8        | Desliga regras conflitantes com Prettier                                                 |
 | `eslint-plugin-react-hooks`       | 7.1.1         | Hooks rules (regra `set-state-in-effect` rebaixada para `warn` em `eslint.config.js:29`) |
 | `eslint-plugin-react-refresh`     | 0.5.2         | Vite fast-refresh guard (`only-export-components` rebaixada — ver `eslint.config.js:34`) |
 | `prettier`                        | 3.8.3         | Formatter (`.prettierrc` — 2-space, single-quote, trailing-all, printWidth 80)           |
-| `vitest`                          | 4.1.7         | Test runner                                                                              |
-| `@vitest/coverage-v8`             | 4.1.7         | Coverage v8                                                                              |
-| `@vitest/ui`                      | 4.1.7         | UI runner                                                                                |
+| `vitest`                          | 4.1.12        | Test runner                                                                              |
+| `@vitest/coverage-v8`             | 4.1.12        | Coverage v8                                                                              |
+| `@vitest/ui`                      | 4.1.12        | UI runner                                                                                |
 | `jsdom`                           | 29.1.1        | DOM em testes                                                                            |
 | `@testing-library/react`          | 16.3.2        | Testing helpers                                                                          |
 | `@testing-library/jest-dom`       | 6.9.1         | Matchers DOM                                                                             |
@@ -57,7 +57,7 @@ Lock: [`/home/gabriel/Documentos/Projetos/interpop/package-lock.json`](../../../
 | `lint-staged`                     | 17.0.5        | Pre-commit (config em `package.json:71-82`)                                              |
 | `@commitlint/cli`                 | 19.8.1        | Conventional commits (`.commitlintrc.json`)                                              |
 | `@commitlint/config-conventional` | 19.8.1        | Preset                                                                                   |
-| `concurrently`                    | 9.2.1         | `npm run dev:all` (FRONT + BACK)                                                         |
+| `concurrently`                    | 9.2.5         | `npm run dev:all` (FRONT + BACK)                                                         |
 | `rollup-plugin-visualizer`        | 7.0.1         | Bundle size report no build                                                              |
 | `@types/react`                    | 19.2.15       | Types                                                                                    |
 | `@types/react-dom`                | 19.2.3        | Types                                                                                    |
@@ -143,11 +143,11 @@ Cache + broker em prod: **Redis** local (`maxmemory 100mb`, `allkeys-lru`, `requ
 
 ### CI workflows (GitHub Actions)
 
-| Workflow                                                        | Disparadores                                | Jobs                                                                                                                                                                                                                                                                                                                                         |
-| --------------------------------------------------------------- | ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [`ci.yml`](../../../.github/workflows/ci.yml)                   | PR + push em `develop` e `main`             | `backend` (uv sync --frozen + `python manage.py check --deploy` + `pytest --cov-fail-under=40` + artifact `coverage.xml`); `frontend` (Node 22 + `npm ci` + `tsc --noEmit` + `eslint` + `prettier --check` + `vitest run --coverage` + `vite build` + artifact `dist/`)                                                                      |
-| [`security.yml`](../../../.github/workflows/security.yml)       | PR + push + cron domingo 06:00 UTC + manual | `gitleaks` (full history); `pip-audit` (`requirements.txt`, strict — bloqueia desde 2026-12-27, ADR-055); `npm audit` (omit dev, level moderate — `continue-on-error: true`); `bandit` (`apps/`, level low+ — `continue-on-error: true`); `semgrep` (`p/django`, `p/python`, `p/javascript`, `p/security-audit` — `continue-on-error: true`) |
-| [`branch-gate.yml`](../../../.github/workflows/branch-gate.yml) | PR em `main`                                | Bloqueia PR cuja `head_ref` não seja `develop`                                                                                                                                                                                                                                                                                               |
+| Workflow                                                        | Disparadores                                | Jobs                                                                                                                                                                                                                                                                                                                                                  |
+| --------------------------------------------------------------- | ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`ci.yml`](../../../.github/workflows/ci.yml)                   | PR + push em `develop` e `main`             | `backend` (uv sync --frozen + `python manage.py check --deploy` + `pytest --cov-fail-under=40` + artifact `coverage.xml`); `frontend` (Node 22 + `npm ci` + `tsc --noEmit` + `eslint` + `prettier --check` + `vitest run --coverage` + `vite build` + artifact `dist/`)                                                                               |
+| [`security.yml`](../../../.github/workflows/security.yml)       | PR + push + cron domingo 06:00 UTC + manual | `gitleaks` (full history); `pip-audit` (`requirements.txt`, strict — bloqueia desde 2026-12-27, ADR-055); `npm audit` (omit dev, level moderate — bloqueia desde 2026-12-31, ADR-056); `bandit` (`apps/`, level low+ — `continue-on-error: true`); `semgrep` (`p/django`, `p/python`, `p/javascript`, `p/security-audit` — `continue-on-error: true`) |
+| [`branch-gate.yml`](../../../.github/workflows/branch-gate.yml) | PR em `main`                                | Bloqueia PR cuja `head_ref` não seja `develop`                                                                                                                                                                                                                                                                                                        |
 
 Gate de cobertura ativo: **backend 40%** (sobe 10pp/sprint até 80% conforme `AGENTS.md §6.2`). Frontend roda `npm run test:cov` mas o gate atual de 30% citado no `ci.yml:89` é via vitest config — não há `--coverage-fail-under` no comando.
 

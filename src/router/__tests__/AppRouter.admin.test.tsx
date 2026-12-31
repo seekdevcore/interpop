@@ -56,6 +56,29 @@ describe('AppRouter — Painel', () => {
   });
 });
 
+describe('AppRouter — sessão ainda carregando', () => {
+  it.each(['/admin/usuarios', '/criar-publicacao'])(
+    '%s espera a sessão, sem mandar para o início',
+    async (path) => {
+      vi.mocked(useAuth).mockReturnValue(fakeAuth({ isLoading: true }));
+      window.history.pushState({}, '', path);
+      const { rerender } = render(<AppRouter />);
+
+      expect(
+        screen.getByRole('status', { name: 'Carregando' }),
+      ).toBeInTheDocument();
+      expect(window.location.pathname).toBe(path);
+
+      vi.mocked(useAuth).mockReturnValue(fakeAuth({ user: { role: 'admin' } }));
+      rerender(<AppRouter />);
+
+      expect(
+        await screen.findByText(new RegExp(`^(Painel|Editor) em ${path}$`)),
+      ).toBeInTheDocument();
+    },
+  );
+});
+
 describe('AppRouter — criar e editar publicação', () => {
   const CREATE = '/criar-publicacao';
   const EDIT = '/editar-publicacao/materia';
