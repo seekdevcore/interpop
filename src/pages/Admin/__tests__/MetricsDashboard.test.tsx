@@ -6,11 +6,12 @@
  * rosca) é o que a biblioteca produz com os dados.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import type {
   AdminMetricsPeriod,
   AdminMetricsResponse,
 } from '@/services/metricsService';
+import globalCss from '@/styles/global.css?raw';
 import { MetricsDashboard } from '../MetricsDashboard';
 
 const PERIOD: AdminMetricsPeriod = {
@@ -24,8 +25,8 @@ const PERIOD: AdminMetricsPeriod = {
 
 const METRICS: AdminMetricsResponse = {
   period: 'week',
-  since: '2026-12-24T00:00:00Z',
-  now: '2026-12-31T00:00:00Z',
+  since: '2026-12-24T15:00:00Z',
+  now: '2026-12-31T15:00:00Z',
   totals: {
     users: 9,
     subscribers: 6,
@@ -88,7 +89,20 @@ const EMPTY: AdminMetricsResponse = {
   })),
 };
 
+/** Largura de um algarismo no eixo: fonte de 12 px. */
+const DIGIT_WIDTH = 7;
+
+/** Um mês é mais largo que o outro: "mar/26" ocupa mais que "jul/26". */
+const textWidth = (text: string) =>
+  [...text].reduce(
+    (sum, c) => sum + (c === 'm' ? 11 : 'ijl/'.includes(c) ? 4 : DIGIT_WIDTH),
+    0,
+  );
+
+let chartWidth: number;
+
 beforeEach(() => {
+  chartWidth = 600;
   vi.stubGlobal(
     'ResizeObserver',
     class {
@@ -100,9 +114,13 @@ beforeEach(() => {
   const measure = HTMLElement.prototype.getBoundingClientRect;
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(
     function (this: HTMLElement) {
-      return this.classList.contains('recharts-responsive-container')
-        ? new DOMRect(0, 0, 600, 240)
-        : measure.call(this);
+      if (this.classList.contains('recharts-responsive-container'))
+        return new DOMRect(0, 0, chartWidth, 240);
+      // Onde o recharts mede os rótulos das datas. Ele guarda a medida por
+      // texto, então vale em todos os testes, e não só no que precisa dela.
+      if (this.id === 'recharts_measurement_span')
+        return new DOMRect(0, 0, textWidth(this.textContent), 12);
+      return measure.call(this);
     },
   );
 });
@@ -116,9 +134,6 @@ const chart = (name: RegExp) => screen.getByRole('img', { name });
 const shapes = (root: HTMLElement, selector: string) => [
   ...root.querySelectorAll<SVGPathElement>(selector),
 ];
-
-/** Largura de um algarismo no eixo: fonte de 12 px. */
-const DIGIT_WIDTH = 7;
 
 /** O recharts mede os rótulos do eixo no DOM, e o jsdom responde zero. */
 function measureAxisLabels() {
@@ -141,7 +156,9 @@ function expectDrawn(paths: SVGPathElement[]) {
 describe('MetricsDashboard — com dados', () => {
   it('atividade: duas áreas, um rótulo por dia e o resumo falado', () => {
     render(<MetricsDashboard metrics={METRICS} />);
-    const activity = chart(/6 comentários e 15 curtidas ao longo de 3 pontos/);
+    const activity = chart(
+      /^Atividade por dia: 6 comentários e 15 curtidas ao longo de 3 pontos/,
+    );
 
     const areas = shapes(activity, '.recharts-area-area');
     expect(areas).toHaveLength(2);
@@ -172,10 +189,23 @@ describe('MetricsDashboard — com dados', () => {
     expect(slices).toHaveLength(2);
     expectDrawn(slices);
     expect(slices.map((s) => s.getAttribute('fill'))).toEqual([
-      '#5E4F3B',
-      '#A8554C',
+      'var(--clr-cat-musica)',
+      'var(--clr-cat-moda)',
     ]);
     expect(screen.queryByText('Cinema')).not.toBeInTheDocument();
+  });
+
+  it('editoria que o projeto não conhece fica cinza', () => {
+    render(
+      <MetricsDashboard
+        metrics={{
+          ...METRICS,
+          category_breakdown: [{ slug: 'games', name: 'Games', count: 1 }],
+        }}
+      />,
+    );
+    const [slice] = shapes(chart(/Games 1/), '.recharts-pie-sector path');
+    expect(slice).toHaveAttribute('fill', 'var(--clr-cat-default)');
   });
 
   it('ranking: na ordem recebida, com as visualizações', () => {
@@ -190,14 +220,118 @@ describe('MetricsDashboard — com dados', () => {
   });
 });
 
+describe('MetricsDashboard — o gráfico acompanha o período', () => {
+  const card = (title: string) =>
+    screen
+      .getByRole('heading', { level: 3, name: title })
+      .closest<HTMLElement>('.dash__card')!;
+
+  it.each([
+    ['day', '2026-12-30T15:00:00Z', 'Atividade por hora', '30/12 a 31/12'],
+    ['week', '2026-12-24T15:00:00Z', 'Atividade por dia', '24/12 a 31/12'],
+    ['month', '2026-12-01T15:00:00Z', 'Atividade por dia', '01/12 a 31/12'],
+    ['year', '2025-12-31T15:00:00Z', 'Atividade por mês', 'dez/25 a dez/26'],
+  ] as const)(
+    '%s: título, descrição e datas',
+    (period, since, title, range) => {
+      render(<MetricsDashboard metrics={{ ...METRICS, period, since }} />);
+
+      expect(within(card(title)).getByText(range)).toBeVisible();
+      expect(within(card(title)).getByRole('img')).toHaveAccessibleName(
+        new RegExp(`^${title}: `),
+      );
+      expect(within(card('Novos assinantes')).getByText(range)).toBeVisible();
+      // Editorias e Top publicações somam tudo, não só o período.
+      expect(screen.getAllByText(range)).toHaveLength(2);
+    },
+  );
+
+  it('no Ano, o eixo mostra os meses em português', () => {
+    render(
+      <MetricsDashboard
+        metrics={{
+          ...METRICS,
+          period: 'year',
+          since: '2026-02-10T15:00:00Z',
+          time_series: {
+            ...METRICS.time_series,
+            labels: ['Feb/26', 'Mar/26', 'Apr/26'],
+          },
+        }}
+      />,
+    );
+    for (const name of [/^Atividade por mês/, /novos assinantes/]) {
+      const axis = chart(name).querySelectorAll(
+        '.recharts-xAxis-tick-labels text',
+      );
+      expect([...axis].map((label) => label.textContent)).toEqual([
+        'fev/26',
+        'mar/26',
+        'abr/26',
+      ]);
+    }
+  });
+});
+
+describe('MetricsDashboard — números e cores', () => {
+  it('separa os milhares nos totais e na descrição', () => {
+    render(
+      <MetricsDashboard
+        metrics={{
+          ...METRICS,
+          time_series: {
+            ...METRICS.time_series,
+            comments: [3682, 0, 0],
+            likes: [10_906, 0, 0],
+            subscribers: [1234, 0, 0],
+          },
+        }}
+      />,
+    );
+    expect(screen.getByText(/14\.588 eventos no período/)).toBeVisible();
+    expect(screen.getByText('3.682')).toBeVisible();
+    expect(screen.getByText('10.906')).toBeVisible();
+    expect(screen.getByText(/1\.234 no período/)).toBeVisible();
+    chart(/3\.682 comentários e 10\.906 curtidas/);
+    chart(/1\.234 no total/);
+  });
+
+  // Uma cor fixa não muda com o tema. Um token que não existe pinta de preto.
+  it.each([
+    ['com dados', METRICS],
+    ['sem dados', EMPTY],
+  ])('%s: toda cor vem de um token que existe', (_, metrics) => {
+    const { container } = render(<MetricsDashboard metrics={metrics} />);
+    const html = container.innerHTML;
+
+    expect(html).not.toMatch(/#[0-9a-f]{3,8}\b/i);
+    const tokens = new Set(html.match(/--clr-[\w-]+/g));
+    expect(tokens).toContain('--clr-chart-1');
+    for (const token of tokens) expect(globalCss).toContain(`${token}:`);
+  });
+
+  it('comentários e curtidas têm cores diferentes, iguais às da legenda', () => {
+    render(<MetricsDashboard metrics={METRICS} />);
+    const lines = shapes(chart(/^Atividade por dia/), '.recharts-area-curve');
+    expect(lines.map((line) => line.getAttribute('stroke'))).toEqual([
+      'var(--clr-chart-1)',
+      'var(--clr-chart-2)',
+    ]);
+    const swatch = (name: RegExp) =>
+      screen.getByText(name).querySelector('i')!.style.background;
+    expect(swatch(/^Comentários$/)).toBe('var(--clr-chart-1)');
+    expect(swatch(/^Curtidas$/)).toBe('var(--clr-chart-2)');
+  });
+});
+
 describe('MetricsDashboard — eixo dos valores', () => {
   // O rótulo é alinhado à direita: `x` é onde ele termina. Se for mais largo
   // do que isso, o começo sai do desenho, e "80" aparece como "0".
   it.each([
-    ['um algarismo', 8],
-    ['dois algarismos', 80],
-    ['cinco algarismos', 80_000],
-  ])('%s: o rótulo cabe inteiro nos dois gráficos', (_, peak) => {
+    ['um algarismo', 8, '8'],
+    ['dois algarismos', 80, '80'],
+    ['cinco algarismos', 80_000, '80.000'],
+  ])('%s: o rótulo cabe inteiro nos dois gráficos', (_, peak, text) => {
     measureAxisLabels();
     render(
       <MetricsDashboard
@@ -216,12 +350,68 @@ describe('MetricsDashboard — eixo dos valores', () => {
       const labels = [
         ...chart(name).querySelectorAll('.recharts-yAxis-tick-labels text'),
       ];
-      expect(labels.map((l) => l.textContent)).toContain(String(peak));
+      expect(labels.map((l) => l.textContent)).toContain(text);
       for (const label of labels) {
         const width = label.textContent.length * DIGIT_WIDTH;
         expect(label).toHaveAttribute('text-anchor', 'end');
         expect(Number(label.getAttribute('x'))).toBeGreaterThanOrEqual(width);
       }
+    }
+  });
+});
+
+describe('MetricsDashboard — dica dos gráficos', () => {
+  it('separa os milhares, como a legenda', () => {
+    render(
+      <MetricsDashboard
+        metrics={{
+          ...METRICS,
+          time_series: { ...METRICS.time_series, likes: [2218, 0, 0] },
+        }}
+      />,
+    );
+    const activity = chart(/curtidas ao longo de/);
+    // Pelo teclado: o foco no gráfico abre a dica no primeiro ponto.
+    fireEvent.focus(within(activity).getByRole('application'));
+    expect(
+      activity.querySelector('.recharts-tooltip-wrapper'),
+    ).toHaveTextContent('Curtidas : 2.218');
+  });
+});
+
+describe('MetricsDashboard — eixo das datas', () => {
+  // Sem largura para os 13 meses, somem alguns; os que ficam têm de pular
+  // sempre a mesma quantidade ("dez, fev, abr", não "dez, jan, mar").
+  it('Ano: os meses que aparecem ficam a distâncias iguais', () => {
+    chartWidth = 282; // celular; de dois em dois, só os meses estreitos cabem
+    const months = Array.from({ length: 13 }, (_, i) => i);
+    render(
+      <MetricsDashboard
+        metrics={{
+          ...METRICS,
+          period: 'year',
+          since: '2025-12-31T15:00:00Z',
+          time_series: {
+            labels: months.map(String),
+            comments: months,
+            likes: months,
+            subscribers: months,
+            users: months,
+            articles: months,
+          },
+        }}
+      />,
+    );
+
+    for (const name of [/curtidas ao longo de/, /no total ao longo de/]) {
+      const ticks = [
+        ...chart(name).querySelectorAll('.recharts-xAxis-tick-labels text'),
+      ].map((label) => Number(label.getAttribute('x')));
+      const steps = ticks.slice(1).map((x, i) => Math.round(x - ticks[i]));
+      expect(ticks.length).toBeGreaterThan(2);
+      expect(ticks.length).toBeLessThan(13);
+      expect(new Set(steps).size).toBe(1);
+      expect(chart(name)).toHaveTextContent('dez/26');
     }
   });
 });
@@ -241,6 +431,6 @@ describe('MetricsDashboard — sem dados', () => {
     );
     expect(slices).toHaveLength(1);
     expectDrawn(slices);
-    expect(slices[0]).toHaveAttribute('fill', '#EAEAEA');
+    expect(slices[0]).toHaveAttribute('fill', 'var(--clr-chart-empty)');
   });
 });

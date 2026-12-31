@@ -27,6 +27,9 @@ export default defineConfig({
     // vi.stubEnv('VITE_GOOGLE_CLIENT_ID', ...).
     env: { VITE_GOOGLE_CLIENT_ID: '' },
     include: ['src/**/*.{test,spec}.{ts,tsx}'],
+    // O vitest esvazia todo .css importado. Só o texto (`?raw`) passa, para
+    // um teste conferir que os tokens usados existem em global.css.
+    css: { include: [/\.css\?raw$/] },
     coverage: {
       provider: 'v8',
       reporter: ['text', 'html', 'lcov'],
