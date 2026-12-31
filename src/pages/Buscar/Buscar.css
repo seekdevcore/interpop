@@ -50,8 +50,17 @@
 
 .search-results__more {
   display: flex;
-  justify-content: center;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-3);
   margin-top: var(--sp-6);
+}
+
+.search-results__more-error {
+  color: var(--clr-error);
+  font-size: var(--text-sm);
+  text-align: center;
+  text-wrap: balance;
 }
 
 .search-results__more-button {

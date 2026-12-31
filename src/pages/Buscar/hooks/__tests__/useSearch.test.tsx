@@ -38,7 +38,7 @@ const samplePage = (cursor: string | null): SearchResultPage => ({
       slug: 'kpop-industria',
       excerpt: 'kpop hoje move mais playlists no Spotify Brasil…',
       published_at: '2026-05-20T10:00:00Z',
-      author: { id: 'a1', name: 'João Silva' },
+      author: { id: 'a1', display_name: 'João Silva', slug: 'joao' },
       category: { id: 1, name: 'Música', slug: 'musica' },
       cover_url: null,
       score: 0.42,

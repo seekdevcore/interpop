@@ -14,10 +14,6 @@
  * Cenários fixos, mantidos para a UX dos estados de erro/vazio:
  *   - `q=flood`   → 429 com `retry_after: 23` (corpo e header);
  *   - `q=qzxzqzx` → 0 resultados.
- *
- * Desvio do backend: o serializer real devolve
- * `author: {id, display_name, slug}`; o frontend lê `author.name`. O mock
- * segue o tipo do frontend (src/pages/Buscar/types.ts).
  */
 import { HttpResponse } from 'msw';
 import { demoDb } from '@/mocks/demo/db';
@@ -146,7 +142,11 @@ export const searchHandlers = [
             slug: a.slug,
             excerpt: a.excerpt,
             published_at: a.published_at,
-            author: { id: a.author_id, name: user ? fullName(user) : '' },
+            author: {
+              id: a.author_id,
+              display_name: user ? fullName(user) : '',
+              slug: user?.username ?? '',
+            },
             category: categories.find((c) => c.id === a.category_id) ?? null,
             cover_url: a.cover_image,
             score: Math.round(score * 1000) / 1000,

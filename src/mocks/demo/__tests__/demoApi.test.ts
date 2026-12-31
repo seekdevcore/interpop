@@ -839,7 +839,13 @@ describe('busca editorial', () => {
     expect(page.results.length).toBeGreaterThan(0);
     const slugs = demoDb.state.articles.map((a) => a.slug);
     page.results.forEach((r) => expect(slugs).toContain(r.slug));
-    expect(page.results[0]).toHaveProperty('author.name');
+    // O mesmo formato do servidor (ADR-023): o mock já copiou um erro do front.
+    expect(Object.keys(page.results[0].author).sort()).toEqual([
+      'display_name',
+      'id',
+      'slug',
+    ]);
+    expect(page.results[0].author.display_name).not.toBe('');
   });
 
   it('busca ignora acentos e caixa', async () => {

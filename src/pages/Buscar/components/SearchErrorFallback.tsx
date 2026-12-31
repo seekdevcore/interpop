@@ -1,4 +1,5 @@
 import type { FallbackProps } from 'react-error-boundary';
+import { extractApiError } from '@/utils/extractApiError';
 
 /**
  * Fallback do <ErrorBoundary> para o sub-tree de resultados (ADR-030-FE).
@@ -25,7 +26,7 @@ export function SearchErrorFallback({
     >
       <h2 className="search-state__headline">Não foi possível buscar agora.</h2>
       <p className="search-state__hint">
-        {error instanceof Error ? error.message : String(error)}
+        {extractApiError(error, 'Tente novamente em instantes.')}
       </p>
       <button
         type="button"

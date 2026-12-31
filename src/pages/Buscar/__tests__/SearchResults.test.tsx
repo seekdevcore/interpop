@@ -27,7 +27,7 @@ const page = (overrides: Partial<SearchResultPage> = {}): SearchResultPage => ({
       slug: 'kpop-hoje',
       excerpt: 'Texto curto.',
       published_at: '2026-05-01T00:00:00Z',
-      author: { id: 'a', name: 'Ana' },
+      author: { id: 'a', display_name: 'Ana', slug: 'ana' },
       category: { id: 1, name: 'Música', slug: 'musica' },
       cover_url: null,
       score: 0.1,
@@ -239,5 +239,134 @@ describe('SearchResults — foco em "Carregar mais"', () => {
     state([first, pageOf(3, 4)], partial);
     rerender(wrap(<SearchResults />));
     expect(link(3)).not.toHaveFocus();
+  });
+});
+
+/*
+ * Com resultados na tela, uma falha não os apaga: o TanStack marca `isError`
+ * mas mantém `data`. O aviso aparece junto do botão, que segue disponível.
+ */
+describe('SearchResults — falha com resultados na tela', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  const axiosError = (status: number, extra: object = {}) =>
+    Object.assign(new Error(`Request failed with status code ${status}`), {
+      isAxiosError: true,
+      response: { status, headers: {}, data: {}, ...extra },
+    });
+  const loaded = (partial: Partial<UseSearchReturn> = {}) =>
+    mockUseSearch({
+      isEnabled: true,
+      deferredQ: 'kpop',
+      hasNextPage: true,
+      data: { pages: [page()], pageParams: [] },
+      ...partial,
+    } as Partial<UseSearchReturn>);
+  const failed = (error: Error, fetchNextPage = vi.fn()) =>
+    loaded({
+      isError: true,
+      isFetchNextPageError: true,
+      error,
+      fetchNextPage,
+    } as unknown as Partial<UseSearchReturn>);
+
+  it('"Carregar mais" que falha mantém a lista, o foco e avisa em português', async () => {
+    const user = userEvent.setup();
+    const fetchNextPage = vi.fn();
+    loaded({ fetchNextPage } as unknown as Partial<UseSearchReturn>);
+    const { rerender } = render(wrap(<SearchResults />));
+    const button = screen.getByRole('button', { name: 'Carregar mais' });
+    await user.click(button);
+
+    failed(axiosError(500), fetchNextPage);
+    rerender(wrap(<SearchResults />));
+    expect(screen.getByRole('link', { name: /kpop/i })).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Não foi possível carregar mais resultados. Tente de novo.',
+    );
+    expect(screen.queryByText(/request failed/i)).not.toBeInTheDocument();
+    expect(button).toHaveFocus();
+
+    await user.click(button);
+    expect(fetchNextPage).toHaveBeenCalledTimes(2);
+
+    // O TanStack só limpa o erro quando a página chega. O aviso sai já, para
+    // o leitor de tela ler de novo se a segunda tentativa também falhar.
+    loaded({
+      isError: true,
+      isFetchNextPageError: true,
+      isFetchingNextPage: true,
+      error: axiosError(500),
+      fetchNextPage,
+    } as unknown as Partial<UseSearchReturn>);
+    rerender(wrap(<SearchResults />));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('a página que chega na segunda tentativa recebe o foco', async () => {
+    const user = userEvent.setup();
+    const first = page();
+    const data = { pages: [first], pageParams: [] };
+    const second = page({
+      results: [
+        { ...first.results[0], id: 'id-2', title: 'Matéria 2', slug: 'm-2' },
+      ],
+    });
+    loaded({
+      data,
+      fetchNextPage: vi.fn(),
+    } as unknown as Partial<UseSearchReturn>);
+    const { rerender } = render(wrap(<SearchResults />));
+    await user.click(screen.getByRole('button', { name: 'Carregar mais' }));
+    loaded({
+      data,
+      isError: true,
+      isFetchNextPageError: true,
+      error: axiosError(500),
+      fetchNextPage: vi.fn(),
+    } as unknown as Partial<UseSearchReturn>);
+    rerender(wrap(<SearchResults />));
+    await user.click(screen.getByRole('button', { name: 'Carregar mais' }));
+
+    loaded({
+      data: { pages: [first, second], pageParams: [] },
+      hasNextPage: false,
+    } as unknown as Partial<UseSearchReturn>);
+    rerender(wrap(<SearchResults />));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Matéria 2' })).toHaveFocus();
+  });
+
+  it('429 em "Carregar mais" diz quanto esperar, sem tirar a lista', () => {
+    failed(axiosError(429, { headers: { 'retry-after': '23' } }));
+    render(wrap(<SearchResults />));
+    expect(screen.getByRole('link', { name: /kpop/i })).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Muitas buscas em pouco tempo. Aguarde 23 segundos e tente de novo.',
+    );
+  });
+
+  it('429 sem prazo pede um pouco de espera; 1 segundo fica no singular', () => {
+    failed(axiosError(429));
+    const { rerender } = render(wrap(<SearchResults />));
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Muitas buscas em pouco tempo. Aguarde um pouco e tente de novo.',
+    );
+    failed(axiosError(429, { data: { retry_after: 1 } }));
+    rerender(wrap(<SearchResults />));
+    expect(screen.getByRole('alert')).toHaveTextContent('Aguarde 1 segundo e');
+  });
+
+  it('atualização de fundo que falha não apaga a lista nem mostra aviso', () => {
+    loaded({
+      isError: true,
+      isFetchNextPageError: false,
+      error: axiosError(500),
+    } as unknown as Partial<UseSearchReturn>);
+    render(wrap(<SearchResults />));
+    expect(screen.getByRole('link', { name: /kpop/i })).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 });

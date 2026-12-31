@@ -81,18 +81,20 @@ export function ResultCard({ item, terms }: ResultCardProps) {
       </div>
 
       <div className="result-card__body">
-        <h3 className="result-card__title">
+        <h2 className="result-card__title">
           <Link to={`/noticia/${item.slug}`} onClick={onClick}>
             <HighlightedText text={item.title} terms={terms} />
           </Link>
-        </h3>
+        </h2>
 
         <p className="result-card__excerpt">
           <HighlightedText text={item.excerpt} terms={terms} />
         </p>
 
         <footer className="result-card__meta">
-          <span className="result-card__author">{item.author.name}</span>
+          <span className="result-card__author">
+            {item.author.display_name}
+          </span>
           {item.category && (
             <>
               <span aria-hidden="true">·</span>

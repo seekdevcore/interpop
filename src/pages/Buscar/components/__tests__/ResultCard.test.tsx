@@ -21,7 +21,7 @@ const baseItem: SearchResultItem = {
   slug: 'kpop-industria',
   excerpt: 'O kpop hoje move mais playlists que muitas gravadoras locais.',
   published_at: '2026-05-20T10:00:00Z',
-  author: { id: 'a1', name: 'João Silva' },
+  author: { id: 'a1', display_name: 'João Silva', slug: 'joao' },
   category: { id: 1, name: 'Música', slug: 'musica' },
   cover_url: 'https://cdn.interpop.com/article-1.webp',
   score: 0.42,
@@ -71,6 +71,13 @@ describe('ResultCard — thumb-left 120×80 (ADR-030-UI)', () => {
 });
 
 describe('ResultCard — link e metadados', () => {
+  it('título é h2: vem logo abaixo do h1 da página, sem pular nível', () => {
+    renderCard();
+    expect(
+      screen.getByRole('heading', { level: 2, name: /reinventou/i }),
+    ).toBeInTheDocument();
+  });
+
   it('título envolve link para /noticia/:slug', () => {
     renderCard();
     const link = screen.getByRole('link', { name: /kpop reinventou/i });
