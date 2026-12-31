@@ -524,9 +524,9 @@ function AdminPanel({ section }: { section: AdminSection | null }) {
                     "agregados monetários/percentuais no topo, detalhamentos
                     gráficos logo abaixo". Cada card exibe valor atual, delta
                     vs. período anterior idêntico e contexto em uma linha. */}
-                <p className="metrics__section-eyebrow">
+                <h2 className="metrics__section-eyebrow">
                   Visão geral · {periodLabel(metrics.period).toLowerCase()}
-                </p>
+                </h2>
 
                 <div className="metrics__hero-grid">
                   <HeroKpi
@@ -571,15 +571,15 @@ function AdminPanel({ section }: { section: AdminSection | null }) {
 
                 {metricsView === 'dashboard' ? (
                   <>
-                    <p className="metrics__section-eyebrow">
+                    <h2 className="metrics__section-eyebrow">
                       Atividade e composição
-                    </p>
+                    </h2>
                     <MetricsDashboard metrics={metrics} />
                   </>
                 ) : (
                   <>
                     {/* Secondary grid — context numbers, lifetime + period mix */}
-                    <p className="metrics__section-eyebrow">Detalhes</p>
+                    <h2 className="metrics__section-eyebrow">Detalhes</h2>
                     <div className="metrics__secondary-grid">
                       <SmallStat
                         label="Usuários cadastrados (total)"
@@ -608,9 +608,9 @@ function AdminPanel({ section }: { section: AdminSection | null }) {
                     </div>
 
                     {/* Per-article ranking with inline bar chart (Plausible/Posthog) */}
-                    <p className="metrics__section-eyebrow">
+                    <h2 className="metrics__section-eyebrow">
                       Publicações por performance
-                    </p>
+                    </h2>
                     {metrics.per_article.length === 0 ? (
                       <div className="metrics__empty">
                         <p className="metrics__empty-title">

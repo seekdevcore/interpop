@@ -73,6 +73,20 @@
   --clr-cat-literatura-bg: #e8f5ec;
   --clr-cat-cultura-digital: #0e7490; /* teal — digital cool (kept) */
   --clr-cat-cultura-digital-bg: #e5f5fa;
+  --clr-cat-default: #6b7280; /* editoria sem cor própria, no gráfico */
+
+  /* Gráficos e variação de Métricas. O modo escuro só troca estes valores. */
+  --clr-chart-1: var(--clr-primary);
+  --clr-chart-2: var(--clr-cat-moda); /* terracota */
+  --clr-chart-axis: var(--clr-subtle);
+  --clr-chart-grid: #eef0f4;
+  --clr-chart-empty: #eaeaea;
+  --clr-chart-tooltip-bg: var(--clr-primary);
+  --clr-chart-tooltip-text: var(--clr-white);
+  --clr-delta-up: #047857;
+  --clr-delta-up-bg: #ecfdf5;
+  --clr-delta-down: #b91c1c;
+  --clr-delta-down-bg: #fef2f2;
 
   /* Typography. Self-hosted via @fontsource-variable (P1/C6 §11.5).
      Variable fonts expõem family `'<Name> Variable'`. Fallback no nome

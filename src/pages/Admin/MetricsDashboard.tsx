@@ -5,7 +5,8 @@
  * Ghost Admin, Posthog Insights, Plausible, Medium Stats) — the goal is
  * a magazine-grade panel for interpop, not a generic SaaS dashboard.
  *
- *   1. AreaChart "Atividade por dia"   — comments + likes time series
+ *   1. AreaChart "Atividade por …"     — comments + likes time series; the
+ *      title follows the period (hora, dia or mês)
  *      (Plausible + Posthog: gradient fill, NO dot markers — markers
  *      on flat zeros are the #1 source of "broken chart" aesthetic)
  *   2. Donut    "Editorias"             — articles by category, with
@@ -20,7 +21,8 @@
  *      was only one article (Posthog / Plausible "Top pages" pattern)
  *
  * Design rules from AGENTS.md (`referencias_dashboards`):
- *   - Paleta ≤3 cores principais: navy primary + magenta accent + neutro.
+ *   - Paleta ≤3 cores principais: navy + terracota + neutro, sempre por
+ *     token (`--clr-chart-*`), para o modo escuro só trocar valores.
  *     Category colors are data encoding, not decoration — exempt from the limit.
  *   - Cartões com border-radius suave, sem sombras pesadas.
  *   - Filtros sempre acessíveis (handled at parent level — period + view toggle).
@@ -43,30 +45,47 @@ import {
   ResponsiveContainer,
 } from 'recharts';
 import type { AdminMetricsResponse } from '@/services/metricsService';
+import { categoryVariant } from '@/utils/categoryVariant';
+import { activityTitle, axisLabels, periodRange } from './_metrics/chartPeriod';
+import { formatNumber } from './_metrics/formatNumber';
 
 interface MetricsDashboardProps {
   metrics: AdminMetricsResponse;
 }
 
-// Editorial accent palette — mirrors src/styles/global.css tokens
-// (migrated 2026-05-17 away from loud violet/magenta to editorial earth tones).
-const CATEGORY_COLORS: Record<string, string> = {
-  música: '#5E4F3B', // sépia/earth (was #7C3AED violet)
-  moda: '#A8554C', // terracotta (was #BE185D magenta)
-  cinema: '#B45309',
-  literatura: '#15803D',
-  'cultura-digital': '#0E7490',
-  default: '#6B7280',
-};
-const NAVY = '#19144c';
-// Secondary series color for area charts — terracotta from the new
-// editorial palette; replaces the previous magenta accent #BE185D.
-const TERRACOTTA = '#A8554C';
-const AXIS = '#9CA3AF';
-const GRID = '#EEF0F4';
+const COMMENTS = 'var(--clr-chart-1)';
+const LIKES = 'var(--clr-chart-2)';
+const SUBSCRIBERS = 'var(--clr-chart-1)';
+const AXIS = 'var(--clr-chart-axis)';
+const GRID = 'var(--clr-chart-grid)';
+const TOOLTIP_TEXT = 'var(--clr-chart-tooltip-text)';
+
+/* `right`: metade do rótulo mais largo ("dez/26"). O eixo das datas pula de
+   forma regular e termina no último ponto; se esse rótulo não coubesse, o
+   recharts tiraria os outros. */
+const CHART_MARGIN = { top: 8, right: 24, left: 0, bottom: 0 };
+
+interface CardHeadProps {
+  title: string;
+  subtitle: string;
+  /** Datas do período, no canto. Só nos gráficos que seguem o período. */
+  range?: string;
+}
+
+function CardHead({ title, subtitle, range }: CardHeadProps) {
+  return (
+    <header className="dash__card-head">
+      <h3>{title}</h3>
+      {range && <span className="dash__range">{range}</span>}
+      <p>{subtitle}</p>
+    </header>
+  );
+}
 
 export function MetricsDashboard({ metrics }: MetricsDashboardProps) {
-  const activityData = metrics.time_series.labels.map((label, i) => ({
+  const title = activityTitle(metrics.period);
+  const range = periodRange(metrics);
+  const activityData = axisLabels(metrics).map((label, i) => ({
     label,
     comments: metrics.time_series.comments[i] ?? 0,
     likes: metrics.time_series.likes[i] ?? 0,
@@ -77,7 +96,7 @@ export function MetricsDashboard({ metrics }: MetricsDashboardProps) {
   const allCategories = metrics.category_breakdown.map((c) => ({
     name: c.name,
     value: c.count,
-    fill: CATEGORY_COLORS[c.slug] ?? CATEGORY_COLORS.default,
+    fill: `var(--clr-cat-${categoryVariant(c.slug)})`,
   }));
   // Drop zero-count categories so a single populated editoria doesn't
   // share a donut/legend with 5 empty slots — Linear/Posthog never show
@@ -94,12 +113,12 @@ export function MetricsDashboard({ metrics }: MetricsDashboardProps) {
   const totalNewSubs = activityData.reduce((s, d) => s + d.subscribers, 0);
 
   const activityAria =
-    `Série temporal de atividade no período: ${totalComments} comentários e ` +
-    `${totalLikes} curtidas ao longo de ${activityData.length} pontos.`;
+    `${title}: ${formatNumber(totalComments)} comentários e ` +
+    `${formatNumber(totalLikes)} curtidas ao longo de ${activityData.length} pontos.`;
 
   const subscribersAria =
     `Área de novos assinantes da newsletter: ` +
-    `${totalNewSubs} no total ao longo de ${activityData.length} pontos.`;
+    `${formatNumber(totalNewSubs)} no total ao longo de ${activityData.length} pontos.`;
 
   const categoryAria =
     visibleCategories.length === 0
@@ -119,50 +138,38 @@ export function MetricsDashboard({ metrics }: MetricsDashboardProps) {
         '.';
 
   const tooltipStyle = {
-    background: NAVY,
+    background: 'var(--clr-chart-tooltip-bg)',
     border: 'none',
     borderRadius: 8,
-    color: '#fff',
+    color: TOOLTIP_TEXT,
     fontSize: 12,
     padding: '8px 12px',
   };
-  const tooltipLabel = { color: '#fff', fontWeight: 600 };
-  const tooltipItem = { color: '#fff' };
+  const tooltipLabel = { color: TOOLTIP_TEXT, fontWeight: 600 };
+  const tooltipItem = { color: TOOLTIP_TEXT };
+  const tooltipValue = (value: unknown) => formatNumber(Number(value));
 
   return (
     <div className="dash">
       <div className="dash__row dash__row--top">
-        {/* ── Atividade por dia (AreaChart · Plausible/Posthog) ── */}
+        {/* ── Atividade (AreaChart · Plausible/Posthog) ── */}
         <div className="dash__card dash__card--wide">
-          <header className="dash__card-head">
-            <h3>Atividade por dia</h3>
-            <p>
-              Comentários e curtidas · {totalComments + totalLikes} eventos no
-              período
-            </p>
-          </header>
+          <CardHead
+            title={title}
+            subtitle={`Comentários e curtidas · ${formatNumber(totalComments + totalLikes)} eventos no período`}
+            range={range}
+          />
           <div className="dash__chart" role="img" aria-label={activityAria}>
             <ResponsiveContainer width="100%" height={240}>
-              <AreaChart
-                data={activityData}
-                margin={{ top: 8, right: 12, left: 0, bottom: 0 }}
-              >
+              <AreaChart data={activityData} margin={CHART_MARGIN}>
                 <defs>
                   <linearGradient id="gradComments" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor={NAVY} stopOpacity={0.22} />
-                    <stop offset="100%" stopColor={NAVY} stopOpacity={0} />
+                    <stop offset="0%" stopColor={COMMENTS} stopOpacity={0.22} />
+                    <stop offset="100%" stopColor={COMMENTS} stopOpacity={0} />
                   </linearGradient>
                   <linearGradient id="gradLikes" x1="0" y1="0" x2="0" y2="1">
-                    <stop
-                      offset="0%"
-                      stopColor={TERRACOTTA}
-                      stopOpacity={0.2}
-                    />
-                    <stop
-                      offset="100%"
-                      stopColor={TERRACOTTA}
-                      stopOpacity={0}
-                    />
+                    <stop offset="0%" stopColor={LIKES} stopOpacity={0.2} />
+                    <stop offset="100%" stopColor={LIKES} stopOpacity={0} />
                   </linearGradient>
                 </defs>
                 <CartesianGrid
@@ -172,6 +179,7 @@ export function MetricsDashboard({ metrics }: MetricsDashboardProps) {
                 />
                 <XAxis
                   dataKey="label"
+                  interval="equidistantPreserveEnd"
                   stroke={AXIS}
                   fontSize={12}
                   tickMargin={10}
@@ -185,32 +193,34 @@ export function MetricsDashboard({ metrics }: MetricsDashboardProps) {
                   tickLine={false}
                   axisLine={false}
                   width="auto"
+                  tickFormatter={formatNumber}
                 />
                 <Tooltip
                   contentStyle={tooltipStyle}
                   labelStyle={tooltipLabel}
                   itemStyle={tooltipItem}
+                  formatter={tooltipValue}
                 />
                 <Area
                   type="monotone"
                   dataKey="comments"
                   name="Comentários"
-                  stroke={NAVY}
+                  stroke={COMMENTS}
                   strokeWidth={2}
                   fill="url(#gradComments)"
                   fillOpacity={1}
-                  activeDot={{ r: 4, strokeWidth: 0, fill: NAVY }}
+                  activeDot={{ r: 4, strokeWidth: 0, fill: COMMENTS }}
                   isAnimationActive={false}
                 />
                 <Area
                   type="monotone"
                   dataKey="likes"
                   name="Curtidas"
-                  stroke={TERRACOTTA}
+                  stroke={LIKES}
                   strokeWidth={2}
                   fill="url(#gradLikes)"
                   fillOpacity={1}
-                  activeDot={{ r: 4, strokeWidth: 0, fill: TERRACOTTA }}
+                  activeDot={{ r: 4, strokeWidth: 0, fill: LIKES }}
                   isAnimationActive={false}
                 />
               </AreaChart>
@@ -218,26 +228,26 @@ export function MetricsDashboard({ metrics }: MetricsDashboardProps) {
           </div>
           <div className="dash__series-legend">
             <span className="dash__series-item">
-              <i style={{ background: NAVY }} aria-hidden="true" />
-              Comentários <b>{totalComments}</b>
+              <i style={{ background: COMMENTS }} aria-hidden="true" />
+              Comentários <b>{formatNumber(totalComments)}</b>
             </span>
             <span className="dash__series-item">
-              <i style={{ background: TERRACOTTA }} aria-hidden="true" />
-              Curtidas <b>{totalLikes}</b>
+              <i style={{ background: LIKES }} aria-hidden="true" />
+              Curtidas <b>{formatNumber(totalLikes)}</b>
             </span>
           </div>
         </div>
 
         {/* ── Editorias (Donut · Linear Insights composition) ── */}
         <div className="dash__card">
-          <header className="dash__card-head">
-            <h3>Editorias</h3>
-            <p>
-              {visibleCategories.length === 0
+          <CardHead
+            title="Editorias"
+            subtitle={
+              visibleCategories.length === 0
                 ? 'Aguardando primeira publicação'
-                : `${visibleCategories.length} de ${allCategories.length} categorias ativas`}
-            </p>
-          </header>
+                : `${visibleCategories.length} de ${allCategories.length} categorias ativas`
+            }
+          />
           <div
             className="dash__chart dash__chart--donut"
             role="img"
@@ -249,7 +259,13 @@ export function MetricsDashboard({ metrics }: MetricsDashboardProps) {
                   data={
                     visibleCategories.length > 0
                       ? visibleCategories
-                      : [{ name: '—', value: 1, fill: '#EAEAEA' }]
+                      : [
+                          {
+                            name: '—',
+                            value: 1,
+                            fill: 'var(--clr-chart-empty)',
+                          },
+                        ]
                   }
                   dataKey="value"
                   nameKey="name"
@@ -258,7 +274,7 @@ export function MetricsDashboard({ metrics }: MetricsDashboardProps) {
                   paddingAngle={visibleCategories.length > 1 ? 3 : 0}
                   startAngle={90}
                   endAngle={-270}
-                  stroke="#fff"
+                  stroke="var(--clr-white)"
                   strokeWidth={2}
                   isAnimationActive={false}
                 />
@@ -266,6 +282,7 @@ export function MetricsDashboard({ metrics }: MetricsDashboardProps) {
                   <Tooltip
                     contentStyle={tooltipStyle}
                     itemStyle={tooltipItem}
+                    formatter={tooltipValue}
                   />
                 )}
               </PieChart>
@@ -298,20 +315,26 @@ export function MetricsDashboard({ metrics }: MetricsDashboardProps) {
       <div className="dash__row">
         {/* ── Novos assinantes (AreaChart · Substack Stats) ── */}
         <div className="dash__card">
-          <header className="dash__card-head">
-            <h3>Novos assinantes</h3>
-            <p>Inscrições na newsletter · {totalNewSubs} no período</p>
-          </header>
+          <CardHead
+            title="Novos assinantes"
+            subtitle={`Inscrições na newsletter · ${formatNumber(totalNewSubs)} no período`}
+            range={range}
+          />
           <div className="dash__chart" role="img" aria-label={subscribersAria}>
             <ResponsiveContainer width="100%" height={220}>
-              <AreaChart
-                data={activityData}
-                margin={{ top: 8, right: 12, left: 0, bottom: 0 }}
-              >
+              <AreaChart data={activityData} margin={CHART_MARGIN}>
                 <defs>
                   <linearGradient id="gradSubs" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor={NAVY} stopOpacity={0.3} />
-                    <stop offset="100%" stopColor={NAVY} stopOpacity={0} />
+                    <stop
+                      offset="0%"
+                      stopColor={SUBSCRIBERS}
+                      stopOpacity={0.3}
+                    />
+                    <stop
+                      offset="100%"
+                      stopColor={SUBSCRIBERS}
+                      stopOpacity={0}
+                    />
                   </linearGradient>
                 </defs>
                 <CartesianGrid
@@ -321,6 +344,7 @@ export function MetricsDashboard({ metrics }: MetricsDashboardProps) {
                 />
                 <XAxis
                   dataKey="label"
+                  interval="equidistantPreserveEnd"
                   stroke={AXIS}
                   fontSize={12}
                   tickMargin={10}
@@ -334,21 +358,23 @@ export function MetricsDashboard({ metrics }: MetricsDashboardProps) {
                   tickLine={false}
                   axisLine={false}
                   width="auto"
+                  tickFormatter={formatNumber}
                 />
                 <Tooltip
                   contentStyle={tooltipStyle}
                   labelStyle={tooltipLabel}
                   itemStyle={tooltipItem}
+                  formatter={tooltipValue}
                 />
                 <Area
                   type="monotone"
                   dataKey="subscribers"
                   name="Novos assinantes"
-                  stroke={NAVY}
+                  stroke={SUBSCRIBERS}
                   strokeWidth={2}
                   fill="url(#gradSubs)"
                   fillOpacity={1}
-                  activeDot={{ r: 4, strokeWidth: 0, fill: NAVY }}
+                  activeDot={{ r: 4, strokeWidth: 0, fill: SUBSCRIBERS }}
                   isAnimationActive={false}
                 />
               </AreaChart>
@@ -358,10 +384,10 @@ export function MetricsDashboard({ metrics }: MetricsDashboardProps) {
 
         {/* ── Top publicações (Ranking · Posthog/Plausible "Top pages") ── */}
         <div className="dash__card">
-          <header className="dash__card-head">
-            <h3>Top publicações</h3>
-            <p>5 mais visualizadas (acumulado)</p>
-          </header>
+          <CardHead
+            title="Top publicações"
+            subtitle="5 mais visualizadas (acumulado)"
+          />
           <div className="dash__top" role="img" aria-label={topArticlesAria}>
             {topArticles.length === 0 ? (
               <div className="dash__empty">Sem publicações ainda.</div>
