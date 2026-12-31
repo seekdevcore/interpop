@@ -16,4 +16,34 @@ describe('PasswordChecklist', () => {
       PASSWORD_RULES.map((r) => r.id),
     );
   });
+
+  // A quebra de linha em si só se vê no navegador (o jsdom não calcula
+  // layout); aqui, que os símbolos ficam num trecho próprio.
+  it('os símbolos aceitos ficam num trecho só, que o CSS não deixa partir', () => {
+    const { container } = render(<PasswordChecklist value="" />);
+    const symbols = container.querySelectorAll('.pw-checklist__symbols');
+    expect(symbols).toHaveLength(1);
+    expect(symbols[0]).toHaveTextContent('(@$!%*?&#)');
+    expect(symbols[0].closest('li')).toHaveTextContent(
+      'Contém caractere especial (@$!%*?&#)',
+    );
+  });
+
+  it('o leitor de tela ouve a regra com os símbolos e o estado', () => {
+    const { rerender } = render(<PasswordChecklist value="" />);
+    expect(
+      screen.getByRole('listitem', {
+        name: 'Contém caractere especial (@$!%*?&#): pendente',
+      }),
+    ).toBeInTheDocument();
+    rerender(<PasswordChecklist value="#" />);
+    expect(
+      screen.getByRole('listitem', {
+        name: 'Contém caractere especial (@$!%*?&#): cumprido',
+      }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('listitem', { name: 'Contém número: pendente' }),
+    ).toBeInTheDocument();
+  });
 });

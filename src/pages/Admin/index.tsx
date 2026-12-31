@@ -32,7 +32,7 @@ import {
   type AdminSection,
 } from './sections';
 import { useAdminMenu } from './useAdminMenu';
-import { moveFocus, useFocusMove } from './useFocusMove';
+import { moveFocus, useFocusMove } from '@/utils/focusMove';
 import { useRefusal } from './useRefusal';
 import { userHandle } from './userHandle';
 import { HeroKpi } from './_metrics/HeroKpi';

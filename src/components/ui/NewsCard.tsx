@@ -1,3 +1,4 @@
+import type { Ref } from 'react';
 import { Link } from 'react-router-dom';
 import { Avatar } from './Avatar';
 import { Badge } from './Badge';
@@ -13,6 +14,8 @@ interface NewsCardProps {
   /** Nível do título do card. Em /noticias os cards vêm direto sob o h1 da
    *  página → h2 (evita salto h1→h3). Na Home ficam sob h2 de seção → h3 (default). */
   titleAs?: 'h2' | 'h3';
+  /** O link do card (o card inteiro), para receber o foco por código. */
+  ref?: Ref<HTMLAnchorElement>;
 }
 
 // P3: placeholder SVG inline (data URI) substitui dependência externa
@@ -32,6 +35,7 @@ export function NewsCard({
   article,
   variant = 'default',
   titleAs = 'h3',
+  ref,
 }: NewsCardProps) {
   const catVariant = categoryVariant(
     article.category?.slug ?? article.category?.name,
@@ -45,6 +49,7 @@ export function NewsCard({
 
   return (
     <Link
+      ref={ref}
       to={`/noticia/${article.slug}`}
       className={`news-card news-card--${variant}`}
       data-category={catVariant}

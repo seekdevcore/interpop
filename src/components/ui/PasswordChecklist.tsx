@@ -26,18 +26,26 @@ export function PasswordChecklist({
     <ul className="pw-checklist" aria-label="Requisitos da senha">
       {PASSWORD_RULES.map((rule) => {
         const ok = rule.test(value);
+        const symbols = rule.symbols && `(${rule.symbols})`;
+        const name = symbols ? `${rule.label} ${symbols}` : rule.label;
         return (
           <li
             key={rule.id}
             data-rule={rule.id}
             className={`pw-checklist__item ${ok ? 'pw-checklist__item--ok' : 'pw-checklist__item--pending'}`}
-            aria-label={`${rule.label}: ${ok ? 'cumprido' : 'pendente'}`}
+            aria-label={`${name}: ${ok ? 'cumprido' : 'pendente'}`}
           >
             <span className="pw-checklist__icon" aria-hidden="true">
               {ok ? '✓' : '○'}
             </span>
             <span className="pw-checklist__label" aria-hidden="true">
               {rule.label}
+              {symbols && (
+                <>
+                  {' '}
+                  <span className="pw-checklist__symbols">{symbols}</span>
+                </>
+              )}
             </span>
           </li>
         );

@@ -255,6 +255,7 @@
   font-size: var(--text-sm);
   color: var(--clr-muted);
   text-align: center;
+  text-wrap: balance;
 }
 
 @media (max-width: 480px) {
@@ -293,6 +294,10 @@
   padding: 0 0 var(--sp-8);
   color: var(--clr-muted);
   font-size: var(--text-sm);
+}
+
+.auth-success p {
+  text-wrap: balance;
 }
 
 /* Mensagem de erro de auth (login/cadastro). Antes só existia em Admin.css,

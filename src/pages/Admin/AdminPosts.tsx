@@ -22,7 +22,7 @@ import { PostFilters } from './PostFilters';
 import { PostRows } from './PostRows';
 import { RowMenu, type RowMenuItem } from './RowMenu';
 import { StatCards } from './StatCards';
-import { moveFocus } from './useFocusMove';
+import { moveFocus } from '@/utils/focusMove';
 import { useListQuery } from './useListQuery';
 import { usePagedList } from './usePagedList';
 import { postMenuId, usePostDeletion } from './usePostDeletion';

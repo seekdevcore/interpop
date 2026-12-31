@@ -32,4 +32,11 @@ describe('passwordRules', () => {
       'special',
     ]);
   });
+
+  it('só a regra de especial tem símbolos, fora do rótulo', () => {
+    const especial = PASSWORD_RULES.find((r) => r.id === 'special')!;
+    expect(especial.label).toBe('Contém caractere especial');
+    expect(especial.symbols).toBe('@$!%*?&#');
+    expect(PASSWORD_RULES.filter((r) => r.symbols)).toEqual([especial]);
+  });
 });

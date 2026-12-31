@@ -6,7 +6,7 @@ import { useEffect, useRef, useState, type RefObject } from 'react';
 import { prefersReducedMotion } from '@/motion/media';
 import articleService, { type ApiArticle } from '@/services/articleService';
 import { extractApiError } from '@/utils/extractApiError';
-import { moveFocus } from './useFocusMove';
+import { moveFocus } from '@/utils/focusMove';
 import type { PagedListState } from './usePagedList';
 import { useRefusal } from './useRefusal';
 

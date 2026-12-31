@@ -9,6 +9,8 @@
 export interface PasswordRule {
   id: 'len' | 'upper' | 'lower' | 'digit' | 'special';
   label: string;
+  /** Símbolos aceitos, à parte do rótulo: a tela não os parte em duas linhas. */
+  symbols?: string;
   test: (pw: string) => boolean;
 }
 
@@ -29,7 +31,8 @@ export const PASSWORD_RULES: PasswordRule[] = [
   { id: 'digit', label: 'Contém número', test: (pw) => /\d/.test(pw) },
   {
     id: 'special',
-    label: `Contém caractere especial (${PASSWORD_SPECIAL_CHARS})`,
+    label: 'Contém caractere especial',
+    symbols: PASSWORD_SPECIAL_CHARS,
     test: (pw) => /[@$!%*?&#]/.test(pw),
   },
 ];

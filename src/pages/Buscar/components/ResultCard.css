@@ -62,6 +62,8 @@
 .result-card__title a {
   color: inherit;
   transition: color var(--t-fast);
+  /* Com foco, o link não encosta na borda da tela. */
+  scroll-margin: var(--sp-8) 0;
 }
 
 .result-card__title a:hover,

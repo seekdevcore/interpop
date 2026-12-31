@@ -168,3 +168,45 @@ describe('Newsletter — com movimento', () => {
     ).toBeInTheDocument();
   });
 });
+
+/*
+ * O "Assinar" some junto com o formulário: sem isto o foco cairia no início
+ * da página. O título focado já é lido, então o cartão não é `status`
+ * (seria lido duas vezes).
+ */
+describe('Newsletter — foco na confirmação', () => {
+  beforeEach(() => {
+    subscribe.mockReset();
+    stubMotionMedia({ reducedMotion: true });
+  });
+  afterEach(() => {
+    unstubMotionMedia();
+  });
+
+  it('leva o foco ao título da confirmação, que descreve o próximo passo', async () => {
+    const user = userEvent.setup();
+    subscribe.mockResolvedValue({
+      data: { detail: 'Inscrição realizada com sucesso!' },
+    } as Awaited<ReturnType<typeof newsletterService.subscribe>>);
+    const { container } = render(<Newsletter />);
+    await user.type(
+      screen.getByLabelText('Seu e-mail'),
+      'leitor@exemplo.com{Enter}',
+    );
+
+    const title = await screen.findByRole('heading', {
+      name: 'Inscrição realizada com sucesso!',
+    });
+    await waitFor(() => expect(title).toHaveFocus());
+    expect(title).toHaveAttribute('tabindex', '-1');
+    expect(title).toHaveClass('rise-title');
+    expect(title).toHaveAccessibleDescription(/e-mail de boas-vindas/);
+    expect(title.closest('[role="status"], [aria-live]')).toBeNull();
+    expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it('abrir a página não mexe no foco', () => {
+    render(<Newsletter />);
+    expect(document.body).toHaveFocus();
+  });
+});
