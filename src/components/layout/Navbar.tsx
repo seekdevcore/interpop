@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { Button } from '../ui/Button';
 import { useAuth } from '@/contexts/AuthContext';
+import { shortName } from '@/utils/shortName';
 import { NavbarUserMenu } from './NavbarUserMenu';
 import interpopLogo from '@/assets/interpop-logo.svg';
 import './Navbar.css';
@@ -19,6 +20,34 @@ export function Navbar() {
   const navigate = useNavigate();
   const { currentUser, can, logout } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
+  const headerRef = useRef<HTMLElement>(null);
+  const burgerRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    // Esc fecha o menu do celular e devolve o foco ao botão, como no menu do
+    // usuário.
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      setMenuOpen(false);
+      burgerRef.current?.focus();
+    };
+    // Sair com Tab também fecha: aberto, o menu cobre o que recebe o foco na
+    // página (WCAG 2.4.11). Só no teclado: no clique do mouse, fechar moveria a
+    // página antes de o botão ser solto, e o clique cairia em outro lugar.
+    const onKeyUp = (e: KeyboardEvent) => {
+      if (e.key !== 'Tab') return;
+      if (!headerRef.current?.contains(document.activeElement)) {
+        setMenuOpen(false);
+      }
+    };
+    document.addEventListener('keydown', onKeyDown);
+    document.addEventListener('keyup', onKeyUp);
+    return () => {
+      document.removeEventListener('keydown', onKeyDown);
+      document.removeEventListener('keyup', onKeyUp);
+    };
+  }, [menuOpen]);
 
   async function handleLogout() {
     await logout();
@@ -34,7 +63,7 @@ export function Navbar() {
       : 'navbar__mobile-link';
 
   return (
-    <header className="navbar">
+    <header className="navbar" ref={headerRef}>
       <div className="navbar__inner container">
         <Link
           to="/"
@@ -60,23 +89,11 @@ export function Navbar() {
           <NavLink to="/sobre" className={linkClass}>
             Sobre
           </NavLink>
-          {can('panel.access') && (
-            <NavLink
-              to="/admin"
-              className={({ isActive }) =>
-                isActive
-                  ? 'navbar__link navbar__link--admin navbar__link--active'
-                  : 'navbar__link navbar__link--admin'
-              }
-            >
-              Painel Admin
-            </NavLink>
-          )}
         </nav>
 
         <div className="navbar__actions">
           {currentUser ? (
-            <NavbarUserMenu />
+            <NavbarUserMenu onOpen={() => setMenuOpen(false)} />
           ) : (
             <>
               <Button
@@ -100,6 +117,7 @@ export function Navbar() {
         </div>
 
         <button
+          ref={burgerRef}
           className="navbar__burger"
           aria-label={menuOpen ? 'Fechar menu' : 'Abrir menu'}
           aria-expanded={menuOpen}
@@ -142,20 +160,33 @@ export function Navbar() {
           >
             Sobre
           </NavLink>
-          {can('panel.access') && (
-            <NavLink
-              to="/admin"
-              onClick={() => setMenuOpen(false)}
-              className="navbar__mobile-link navbar__mobile-link--admin"
-            >
-              Painel Admin
-            </NavLink>
-          )}
+          {/* Conta: só até 640 px. Acima disso ela continua no topo, e o
+              Navbar.css esconde este grupo para não repetir. */}
           <div className="navbar__mobile-actions">
             {currentUser ? (
-              <Button variant="outline" fullWidth onClick={handleLogout}>
-                Sair ({currentUser.first_name})
-              </Button>
+              <>
+                <NavLink
+                  to="/perfil"
+                  onClick={() => setMenuOpen(false)}
+                  className={mobileLinkClass}
+                >
+                  Meu perfil
+                </NavLink>
+                {can('panel.access') && (
+                  <NavLink
+                    to="/admin"
+                    onClick={() => setMenuOpen(false)}
+                    className="navbar__mobile-link navbar__mobile-link--admin"
+                  >
+                    Painel
+                  </NavLink>
+                )}
+                <Button variant="outline" fullWidth onClick={handleLogout}>
+                  <span className="navbar__mobile-logout">
+                    Sair ({shortName(currentUser.full_name)})
+                  </span>
+                </Button>
+              </>
             ) : (
               <>
                 <Button

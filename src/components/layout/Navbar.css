@@ -66,6 +66,8 @@
   align-items: center;
   gap: var(--sp-2);
   flex-shrink: 0;
+  /* Sem a navegação no meio (até 900 px), é isto que leva a conta à direita. */
+  margin-left: auto;
 }
 
 /* Burger */
@@ -75,7 +77,6 @@
   gap: 5px;
   padding: var(--sp-2);
   border-radius: var(--radius-md);
-  margin-left: auto;
 }
 
 .navbar__burger span {
@@ -89,14 +90,18 @@
     opacity var(--t-fast);
 }
 
-/* Mobile menu */
+/* Mobile menu: aparece até 900 px, junto com o botão dele. */
 .navbar__mobile {
-  display: flex;
+  display: none;
   flex-direction: column;
   padding: var(--sp-4) var(--sp-6) var(--sp-6);
   gap: var(--sp-1);
   border-top: 1px solid var(--clr-border);
   background: var(--clr-white);
+  /* A barra é fixa no topo: em tela baixa (celular deitado, zoom alto) o menu
+     passaria do fim da janela sem ter como rolar até "Sair". */
+  max-height: calc(100dvh - var(--navbar-h));
+  overflow-y: auto;
 }
 
 .navbar__mobile-link {
@@ -115,8 +120,9 @@
   background: var(--clr-primary-50);
 }
 
+/* A conta entra no menu só até 640 px, onde os botões do topo somem. */
 .navbar__mobile-actions {
-  display: flex;
+  display: none;
   flex-direction: column;
   gap: var(--sp-2);
   margin-top: var(--sp-4);
@@ -124,10 +130,16 @@
   border-top: 1px solid var(--clr-border);
 }
 
-/* Admin link */
-.navbar__link--admin {
-  color: var(--clr-primary);
-  font-weight: 600;
+/* Palavra comprida demais termina em reticências; o leitor de tela lê inteiro. */
+.navbar__mobile-logout,
+.navbar-menu__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.navbar__mobile-logout {
+  line-height: 1.4; /* o 1 do .btn cortaria a perna do "ç" e do "p" */
 }
 
 /* Mobile admin link */
@@ -136,52 +148,13 @@
   font-weight: 600;
 }
 
-/* Logged-in user pill */
-.navbar__user {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-2);
-}
-
-.navbar__user-avatar {
-  width: 32px;
-  height: 32px;
-  border-radius: var(--radius-full);
-  background: var(--clr-primary);
-  color: var(--clr-white);
-  font-size: var(--text-xs);
-  font-weight: 700;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
-.navbar__user-name {
-  font-size: var(--text-sm);
-  font-weight: 600;
-  color: var(--clr-text);
-}
-
-.navbar__logout {
-  font-size: var(--text-xs);
-  font-weight: 600;
-  color: var(--clr-muted);
-  background: none;
-  border: none;
-  cursor: pointer;
-  padding: var(--sp-1) var(--sp-2);
-  border-radius: var(--radius-sm);
-  transition: color var(--t-fast);
-}
-
-.navbar__logout:hover {
-  color: var(--clr-primary);
-}
-
 @media (max-width: 900px) {
   .navbar__nav {
     display: none;
+  }
+  .navbar__burger,
+  .navbar__mobile {
+    display: flex;
   }
 }
 
@@ -190,6 +163,9 @@
     display: none;
   }
   .navbar__burger {
+    margin-left: auto;
+  }
+  .navbar__mobile-actions {
     display: flex;
   }
 }
@@ -238,6 +214,7 @@
 }
 
 .navbar-menu__name {
+  max-width: 12rem;
   font-weight: 600;
 }
 
@@ -284,6 +261,7 @@
 
 .navbar-menu__header {
   padding: var(--sp-3) var(--sp-3) var(--sp-2);
+  overflow-wrap: anywhere;
 }
 
 .navbar-menu__header-name {
