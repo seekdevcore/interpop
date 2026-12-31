@@ -361,6 +361,28 @@ function PrivacyBody({ Heading }: BodyProps) {
           e-mail e senha;
         </li>
         <li>
+          <strong>YouTube (Google)</strong> — só se você clicar em "Assistir ao
+          vídeo", na página Sobre. O vídeo vem direto do YouTube, que recebe seu
+          endereço IP e os dados do seu navegador e os trata pela própria
+          política de privacidade. Antes do clique, nada é enviado ao YouTube. É
+          uma transferência internacional: o Google trata esses dados em
+          servidores fora do Brasil, como nos EUA. Ela acontece porque é
+          necessária para o vídeo que você pediu (Art. 33, IX, combinado com o
+          Art. 7º, V, da LGPD). Se você não quiser, a página pode ser lida
+          inteira sem o vídeo;
+        </li>
+        <li>
+          <strong>VLibras</strong> — o botão de tradução para Libras, em todas
+          as páginas. Ele vem do VLibras, serviço do governo federal, e da rede
+          de distribuição jsDelivr, que recebem seu endereço IP e os dados do
+          seu navegador quando a página abre. Se você usar o tradutor, o texto
+          em que você clicar também vai para o VLibras, para ser traduzido. O
+          jsDelivr pode tratar esses dados em servidores fora do Brasil, o que é
+          uma transferência internacional. Usamos o VLibras para cumprir o dever
+          de acessibilidade da Lei Brasileira de Inclusão (Lei 13.146/2015, art.
+          63), com base no Art. 7º, II, e no Art. 33, IX, da LGPD;
+        </li>
+        <li>
           <strong>Provedor de hospedagem</strong> — armazena os dados em
           servidores que serão divulgados conforme escolhidos;
         </li>
@@ -391,6 +413,17 @@ function PrivacyBody({ Heading }: BodyProps) {
         Nas páginas Entrar e Criar conta, o botão do Google vem do domínio do
         Google, que pode usar cookies próprios para saber se você está conectado
         a uma conta Google. O Interpop não lê esses cookies.
+      </p>
+      <p>
+        Na página Sobre, o vídeo só carrega depois do clique e vem do YouTube no
+        modo sem cookies: o tocador não gravou cookies na nossa medição, mas
+        guarda preferências na memória do seu navegador (como as da legenda). O
+        Interpop não lê essas informações.
+      </p>
+      <p>
+        Se você abrir o VLibras, ele guarda as próprias preferências (como a
+        velocidade e o avatar) na memória do seu navegador. Ele não gravou
+        cookies na nossa medição.
       </p>
       <p>
         Não usamos cookies analíticos nem publicitários. Não há banner de

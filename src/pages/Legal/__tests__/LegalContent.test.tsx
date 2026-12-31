@@ -1,6 +1,7 @@
 /**
  * Política de Privacidade: o que ela tem de dizer sobre o Entrar com Google
- * (revisão de segurança do PR #79, item LGPD; ADR-048).
+ * (revisão de segurança do PR #79, item LGPD; ADR-048), o vídeo do YouTube na
+ * página Sobre, o VLibras e o tema guardado no navegador.
  *
  * - Art. 33 da LGPD: usar o botão leva os dados ao Google, fora do Brasil.
  *   A política tem de dizer que há transferência internacional e com que base.
@@ -20,6 +21,18 @@ function sectionList(heading: RegExp): HTMLElement {
   while (el && el.tagName !== 'UL') el = el.nextElementSibling;
   if (!el) throw new Error(`sem lista depois de ${heading}`);
   return el as HTMLElement;
+}
+
+/** O texto entre um título e o próximo. */
+function sectionText(heading: RegExp): string {
+  let text = '';
+  for (
+    let el = screen.getByRole('heading', { name: heading }).nextElementSibling;
+    el && el.tagName !== 'H3';
+    el = el.nextElementSibling
+  )
+    text += ` ${el.textContent}`;
+  return text;
 }
 
 describe('Política de Privacidade e o Entrar com Google', () => {
@@ -55,6 +68,52 @@ describe('Política de Privacidade e o Entrar com Google', () => {
   });
 });
 
+describe('Política de Privacidade e o vídeo do YouTube no Sobre (F5)', () => {
+  it('o item 5 diz quando o YouTube recebe dados, quais e com que base', () => {
+    render(<LegalContent type="privacidade" />);
+    const sharing = sectionList(/5\. Compartilhamento com terceiros/);
+    const item = within(sharing).getByText('YouTube (Google)').closest('li');
+    expect(item).not.toBeNull();
+    expect(item).toHaveTextContent(/só se você clicar em "Assistir ao vídeo"/);
+    expect(item).toHaveTextContent(/endereço IP/);
+    expect(item).toHaveTextContent(/Antes do clique, nada é enviado/);
+    expect(item).toHaveTextContent(/transferência internacional/i);
+    expect(item).toHaveTextContent(/Art\. 33, IX/);
+    expect(item).toHaveTextContent(/Art\. 7º, V/);
+  });
+
+  it('o item 6 diz o que o tocador guarda no navegador', () => {
+    render(<LegalContent type="privacidade" />);
+    const text = sectionText(/^6\. Cookies/);
+    expect(text).toContain('o vídeo só carrega depois do clique');
+    expect(text).toContain('guarda preferências na memória do seu navegador');
+  });
+});
+
+describe('Política de Privacidade e o VLibras', () => {
+  it('o item 5 diz quem recebe dados, quais e com que base', () => {
+    render(<LegalContent type="privacidade" />);
+    const sharing = sectionList(/5\. Compartilhamento com terceiros/);
+    const item = within(sharing).getByText('VLibras').closest('li');
+    expect(item).not.toBeNull();
+    expect(item).toHaveTextContent(/em todas as páginas/);
+    expect(item).toHaveTextContent(/jsDelivr/);
+    expect(item).toHaveTextContent(/endereço IP/);
+    expect(item).toHaveTextContent(/o texto em que você clicar/);
+    expect(item).toHaveTextContent(/transferência internacional/i);
+    expect(item).toHaveTextContent(/Lei 13\.146\/2015, art\. 63/);
+    expect(item).toHaveTextContent(/Art\. 33, IX/);
+    expect(item).toHaveTextContent(/Art\. 7º, II/);
+  });
+
+  it('o item 6 diz o que ele guarda no navegador', () => {
+    render(<LegalContent type="privacidade" />);
+    expect(sectionText(/^6\. Cookies/)).toContain(
+      'Se você abrir o VLibras, ele guarda as próprias preferências',
+    );
+  });
+});
+
 describe('Nível dos títulos (axe heading-order)', () => {
   const levels = () =>
     new Set(screen.getAllByRole('heading').map((h) => h.tagName));
@@ -75,14 +134,7 @@ describe('Nível dos títulos (axe heading-order)', () => {
 describe('Política de Privacidade e o tema claro ou escuro (F1, ADR-057)', () => {
   it('o item 6 diz que a escolha fica só no navegador', () => {
     render(<LegalContent type="privacidade" />);
-    const start = screen.getByRole('heading', { name: /^6\. Cookies/ });
-    let text = '';
-    for (
-      let el = start.nextElementSibling;
-      el && el.tagName !== 'H3';
-      el = el.nextElementSibling
-    )
-      text += ` ${el.textContent}`;
+    const text = sectionText(/^6\. Cookies/);
     expect(text).toContain(
       'Se você escolher o tema claro ou escuro, a escolha fica guardada só no seu navegador (armazenamento local). Ela não é enviada para nós.',
     );

@@ -1,31 +1,20 @@
 /**
- * AboutContent — corpo do "Sobre o projeto" reutilizado em duas superfícies:
+ * AboutContent: texto curto do projeto (manifesto, pilares e contato), na
+ * janela "Sobre" das telas de acesso. A página /sobre tem o texto dela, em
+ * `index.tsx`.
  *
- *   1. Página dedicada /sobre — wrapper com PageLayout + header editorial
- *   2. Modal compacto invocado do footer das telas de auth (login/cadastro)
- *
- * Mantém apenas o conteúdo (manifesto + pilares + CTA), sem header/h1, pra
- * encaixar bem dentro de Modal (que já fornece título via prop).
- *
- * Estilos compartilhados em /pages/About/About.css.
+ * Sem título principal: a janela já traz o dela em h2, e as seções vêm em h3.
  */
 import { Link } from 'react-router-dom';
 import { ArrowLink } from '@/components/ui/ArrowLink';
+import './AboutContent.css';
 
 interface AboutContentProps {
-  /** Quando dentro de Modal, queremos que o "Assinar newsletter" feche o
-   *  modal antes de navegar — evita CTA pra outra rota com modal aberto. */
+  /** Fecha a janela antes de "Assinar newsletter" mudar de página. */
   onNavigate?: () => void;
-  /** Nível dos títulos das seções. Em /sobre vêm sob o h1 da página → h2
-   *  (default). Dentro do Modal (título já é h2) → h3, evitando salto. */
-  headingLevel?: 'h2' | 'h3';
 }
 
-export function AboutContent({
-  onNavigate,
-  headingLevel = 'h2',
-}: AboutContentProps) {
-  const H = headingLevel;
+export function AboutContent({ onNavigate }: AboutContentProps) {
   return (
     <div className="about-content">
       <p className="about-content__lede">
@@ -34,7 +23,7 @@ export function AboutContent({
       </p>
 
       <section className="about-content__section">
-        <H>Por que existimos</H>
+        <h3>Por que existimos</h3>
         <p>
           A partir da cultura pop e das dinâmicas midiáticas, o projeto
           investiga como determinados Atores exercem influência política de
@@ -51,7 +40,7 @@ export function AboutContent({
       </section>
 
       <section className="about-content__section">
-        <H>Pilares editoriais</H>
+        <h3>Pilares editoriais</h3>
         <ul className="about-content__pillars">
           <li>
             <strong>Música</strong> — circuitos de exportação cultural,
@@ -77,7 +66,7 @@ export function AboutContent({
       </section>
 
       <section className="about-content__section">
-        <H>Como contribuir</H>
+        <h3>Como contribuir</h3>
         <p>
           Receba nossas análises por e-mail e ajude o projeto a crescer. Toda
           publicação é resultado de pesquisa independente — apoio do leitor é o

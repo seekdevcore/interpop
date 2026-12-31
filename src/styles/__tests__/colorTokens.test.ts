@@ -202,6 +202,7 @@ describe('cada token de cor tem um sentido só', () => {
       '--clr-surface',
       '--clr-panel',
       '--clr-panel-raised',
+      '--clr-panel-band',
       '--clr-inverse',
       '--clr-danger',
       '--clr-danger-hover',

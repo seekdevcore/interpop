@@ -129,7 +129,7 @@ export function AuthLayout({
           </Button>
         }
       >
-        <AboutContent onNavigate={close} headingLevel="h3" />
+        <AboutContent onNavigate={close} />
       </Modal>
 
       <Modal
