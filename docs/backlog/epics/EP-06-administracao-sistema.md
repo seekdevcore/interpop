@@ -75,7 +75,7 @@ Este Epic carrega oito débitos do código em produção. Ordem de severidade:
 | D-AUD-01 | Sentry `_before_send` filtro de healthz bypassed por query string  | 🟠 Importante | F-60 (fix 2 linhas)         |
 | D-AUD-03 | RequestID e AuditLog middlewares divergem em defensive guard       | 🟠 Importante | F-60 (fix 5 linhas)         |
 | D-AUD-04 | `target_repr` e `metadata` nasceram mortos no schema               | 🟡 Menor      | Decisão pendente Sprint 9+  |
-| D-AUD-08 | `get_client_ip` não respeita `NUM_PROXIES`                         | 🟡 Menor      | Backlog oportunístico       |
+| D-AUD-08 | `get_client_ip` não respeita `NUM_PROXIES`                         | 🟡 Menor      | ✅ 2026-12-27               |
 
 Cross-ref completo: [DESIGN.md §8](../../specs/audit/DESIGN.md), [CONCERNS.md](../../specs/codebase/CONCERNS.md).
 

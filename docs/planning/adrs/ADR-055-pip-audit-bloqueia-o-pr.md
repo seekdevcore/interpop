@@ -1,6 +1,6 @@
 # ADR-055: pip-audit deixa o PR vermelho
 
-- **Status:** Proposta (passa a aceita com o merge do PR que sobe o Django para a 5.2).
+- **Status:** Aceita no merge do PR #88 (2026-12-30).
 - **Data:** 2026-12-27
 - **Tags:** segurança, CI, dependências
 - **Stakeholders:** Gabriel Marques (dono do produto)

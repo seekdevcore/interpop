@@ -38,7 +38,7 @@
 - **Status**: Planejado. Configurar **apenas após** registrar domínio (`interpop.cc`).
 - **Por que dependemos**: ADR-005 deixa KVM 1 vulnerável a share viral sem CDN.
 - **Funções no perímetro** (HOSTING-DEPLOY-PLAN §92-111): proxy laranja em `interpop.cc` + `www`; WAF managed rules; Bot Fight Mode; Cache de HTML/CSS/JS/imagens; SSL/TLS modo Full (strict).
-- **Confiança em `X-Forwarded-For`**: extraído em `apps/audit/utils.get_client_ip` (consumido por `AuditLog` e por django-axes). Vulnerabilidade conhecida — observação operacional 873 do auditor: header é trust-leftmost sem validação de proxy. Hardening pendente.
+- **Confiança em `X-Forwarded-For`**: o Django não o lê para auditoria nem para o axes. `apps/audit/utils.get_client_ip` lê o cabeçalho de `CLIENT_IP_HEADER` (em produção, `X-Real-IP`, que o Nginx sobrescreve) e, sem ele, o `REMOTE_ADDR`. O throttle do DRF usa `NUM_PROXIES = 1`. Com o Cloudflare na frente, quem acerta o `$remote_addr` é o Nginx (`set_real_ip_from` + `real_ip_header CF-Connecting-IP`); no Django nada muda.
 - **Plano B**: DNS A apontando direto ao IP do VPS — funciona, perde CDN/WAF, exposto a DDoS.
 - **ADR**: [ADR-003](../../planning/adrs/ADR-003-cloudflare-pos-dominio.md).
 
@@ -116,7 +116,8 @@
 ### 2.9 django-axes (brute-force protection)
 
 - **Status**: Ativo.
-- **Função**: 5 falhas / 30min trava conta; integrado em `MIDDLEWARE` (`base.py:67`).
+- **Função**: 5 falhas em 30 min travam a **conta**, de qualquer IP, e também o **IP**, para qualquer conta. Errar durante o bloqueio não estica o prazo. Login por senha, `/django-admin/login/` e ligação com o Google contam juntos (`apps/users/lockout.py`).
+- **Quando a contagem zera**: quando o dono entra ou redefine a senha pelo e-mail. Só a conta dele é liberada.
 - **Forense**: cada falha logada também em `apps.audit.AuditLog` (login attempt). Fail2ban tem filtro custom planejado para ler esses logs (HOSTING-DEPLOY-PLAN §216-225).
 - **Plano B**: sem proteção (acesso só via `AuditLog`).
 - **Lib**: `django-axes==8.3.1` (`backend/pyproject.toml:9`).

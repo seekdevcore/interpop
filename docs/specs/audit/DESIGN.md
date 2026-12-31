@@ -77,7 +77,7 @@ Cada subseção abaixo é um **app candidato** num split futuro (§8). O agrupam
 `AuditLogMiddleware` (`middleware.py:57-85`):
 
 - Roda **depois** de RequestID (linha 71 da MIDDLEWARE em `base.py:67-71`) — usa `request.user` já populado.
-- Filtra por método (`_WRITE_METHODS` `{POST, PUT, PATCH, DELETE}` — `middleware.py:20`) e skip de path (`_SKIP_PATHS` `{/api/v1/auth/refresh/, /admin/}` — `middleware.py:21`).
+- Filtra por método (`_WRITE_METHODS` `{POST, PUT, PATCH, DELETE}` — `middleware.py:20`) e skip de path (`_SKIP_PATHS` `{/api/v1/auth/refresh/}`).
 - Insert é **post-response** (`__call__` linha 61-70): cliente já recebeu HTTP antes do INSERT ocorrer. Custo de log não conta no p99 do request.
 - `try/except Exception` cobre o insert (`middleware.py:73-85`) — **AuditLog quebrar nunca pode quebrar request**. Comentário no doctring acima reforça o invariante.
 
@@ -85,7 +85,7 @@ Cada subseção abaixo é um **app candidato** num split futuro (§8). O agrupam
 
 - ✅ Captura também via DRF action paths sem precisar instrumentar cada model
 - ❌ Não captura mudanças via `python manage.py shell`, via management command, via signal pré-save de outro app, via fixture-load
-- ❌ `/admin/` é skipado (`_SKIP_PATHS`) — admin Django bypassa o audit custom; `django.contrib.admin.models.LogEntry` cobre, mas em outro formato (CONCERNS D-09)
+- ✅ Escrita no Django admin (`/django-admin/`) também é gravada; o detalhe por campo fica no `django.contrib.admin.models.LogEntry`
 
 ### 3.2 `RequestIDMiddleware` + `RequestContextFilter` (responsabilidade: observability / correlation)
 
@@ -158,9 +158,9 @@ Consumidores documentados (docstring linha 7-12): UptimeRobot (1×/min), nginx u
 
 ### 3.7 `get_client_ip` (`utils.py:12-30`) (responsabilidade: telemetria compartilhada)
 
-- Lê `HTTP_X_FORWARDED_FOR` primeiro elemento → fallback `REMOTE_ADDR` → `None`.
+- Lê o cabeçalho de `settings.CLIENT_IP_HEADER` (em produção, `X-Real-IP`, que o Nginx sobrescreve); sem a setting, `REMOTE_ADDR`. Valor ausente ou que não é IP vira `None`, e o evento é gravado mesmo assim.
 - Justificativa de morar em `audit/utils.py` (docstring linha 1-8): IP é dado de telemetria, e `audit` é o app que naturalmente vê toda request via middleware.
-- **Não respeita `CF-Connecting-IP`** (Cloudflare-specific header) explicitamente — confia que nginx already agrega Cloudflare em XFF. **Frágil**: se Cloudflare for desativado ou bypassed, XFF pode vir do próprio client (spoofable). Não há `NUM_PROXIES` env var no projeto — pattern típico Django ausente.
+- **Não lê o `X-Forwarded-For` nem o `CF-Connecting-IP`**: quem resolve a cadeia de proxies é o Nginx, uma vez só, e o Django confia num cabeçalho apenas (D-AUD-08).
 - Fallback de chamadores em `'0.0.0.0'` (ex.: `apps/articles/views.py:112`) significa que clientes sem IP detectável **compartilham um bucket de rate-limit** — anti-pattern documentado em CONCERNS §"Padrões a NÃO replicar" item 4.
 
 ---
@@ -231,7 +231,7 @@ sequenceDiagram
 
 **O que NÃO é capturado nesse fluxo**:
 
-- Path skip (`/api/v1/auth/refresh/` ou `/admin/`).
+- Path skip (`/api/v1/auth/refresh/`).
 - `action` é texto cru do path, não enum semântico (`'POST /api/v1/articles/foo/ban-author/'` ≠ `action='ban'`).
 - `target_repr` e `metadata` ficam vazios — não há quem popule.
 
@@ -462,17 +462,13 @@ Não decidir é débito invisível. Vinculado ao D-AUD-00 (refactor estrutural).
 
 **Mitigação acoplada a A20**: quando Redis virar default em prod, `_check_cache` automaticamente vira liveness real de Redis. Até lá, healthz só atesta "LocMem do meu worker funciona" — tautológico.
 
-#### D-AUD-07 — `_SKIP_PATHS` rígido sem documentação de "por que skip"
+#### D-AUD-07 — `_SKIP_PATHS` rígido sem documentação de "por que skip" — ✅ fechado em 2026-12-27
 
-**Confirmado por CONCERNS §D-09**. `middleware.py:21` skipa `/api/v1/auth/refresh/` (alto volume, semanticamente não state-changing — defensável) e `/admin/` (mudanças via Django admin **não** aparecem em AuditLog — LGPD-relevante).
+O skip de `/admin/` saiu. Ele não tinha efeito, porque o admin fica em `/django-admin/`: as escritas ali já eram gravadas, ao contrário do que este documento dizia. Resta só `/api/v1/auth/refresh/` (alto volume, não muda estado), e um teste garante que todo caminho da lista existe.
 
-**Decisão pendente**: manter skip e usar `django.contrib.admin.models.LogEntry` para investigação de admin (formato divergente — tooling de export precisa unir os dois); OU remover skip e aceitar overhead. Documentar em ADR.
+#### D-AUD-08 — `get_client_ip` não respeita `NUM_PROXIES` — ✅ fechado em 2026-12-27
 
-#### D-AUD-08 — `get_client_ip` não respeita `NUM_PROXIES`
-
-`utils.py:27-29` pega primeiro elemento de XFF sem skip de N proxies confiáveis. Em ambiente onde **dois** reverse proxies estão no caminho (Cloudflare → nginx → gunicorn), XFF chega `cliente, cloudflare-edge, nginx`. Pegar `[0]` ainda dá o IP correto **porque Cloudflare reescreve**, mas pattern é frágil. Se Cloudflare for desativado e nginx for o único proxy, atacante pode injetar header XFF custom no client → bypass de rate-limit.
-
-**Mitigação**: setting `NUM_PROXIES` + helper que faz `forwarded.split(',')[-NUM_PROXIES-1].strip()`. Pattern Django-rest-framework já tem em `IPAddressThrottle`.
+O `X-Forwarded-For` deixou de ser lido: o cliente escreve nele o que quiser. Auditoria e axes usam o `X-Real-IP` posto pelo Nginx (`CLIENT_IP_HEADER`), e o throttle do DRF usa `NUM_PROXIES = 1`.
 
 ### Gaps de cobertura (cross-ref §6 invariantes)
 
@@ -522,7 +518,7 @@ Não decidir é débito invisível. Vinculado ao D-AUD-00 (refactor estrutural).
 6. **`action` cru vs. enum semântico?** Hoje `'POST /api/v1/articles/foo/ban-author/'`. Para investigação humana funciona; para query agregada ("quantos bans nessa semana?") é frágil (path muda quebra agregação). Vinculado à pergunta 5.
 7. **`AuditLog.id` é `BigAutoField` enquanto resto do projeto é UUID — manter inconsistência?** Sequence é apropriado para tabela append-only (sem risco de enumeration porque endpoint não expõe `id`). Mas inconsistência convencional pode confundir contribuidores. Decisão de estilo + ADR.
 8. **`X-Request-ID` no response é trade-off consciente** (CONCERNS O-07). Manter ou trocar por HMAC do request_id para zero-leak? Hoje aceitável (UUID aleatório, 64 bits).
-9. **`/admin/` skip do AuditLogMiddleware** (D-AUD-07): aceita gap LGPD ou remove skip? Override usar `LogEntry` nativo precisa de tooling de export consolidado.
+9. ~~`/admin/` skip do AuditLogMiddleware~~ (D-AUD-07): resolvida em 2026-12-27, o skip saiu.
 
 ---
 

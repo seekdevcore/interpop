@@ -18,7 +18,10 @@ from .utils import get_client_ip
 logger = logging.getLogger(__name__)
 
 _WRITE_METHODS = frozenset({'POST', 'PUT', 'PATCH', 'DELETE'})
-_SKIP_PATHS    = frozenset({'/api/v1/auth/refresh/', '/admin/'})
+# O refresh roda sozinho a cada poucos minutos e só faria volume. O admin do
+# Django (`/django-admin/`) fica de fora desta lista de propósito: a escrita ali
+# é a mais sensível do site (D-AUD-07).
+_SKIP_PATHS    = frozenset({'/api/v1/auth/refresh/'})
 
 
 class RequestIDMiddleware:

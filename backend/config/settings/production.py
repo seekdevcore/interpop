@@ -3,7 +3,9 @@ from django.core.exceptions import ImproperlyConfigured
 from decouple import Csv, config
 
 from .base import *  # noqa: F401, F403
-from .base import SECRET_KEY, SEARCH_CURSOR_HMAC_SECRET, SIMPLE_JWT
+from .base import (
+    REST_FRAMEWORK, SEARCH_CURSOR_HMAC_SECRET, SECRET_KEY, SIMPLE_JWT,
+)
 from apps.audit.sentry import init_sentry
 
 DEBUG = False
@@ -62,6 +64,25 @@ DATABASES = {
             'sslmode': 'require',
         },
     }
+}
+
+# ── IP do visitante atrás do Nginx (G-01 e G-11) ─────────────────────────────
+# O gunicorn só enxerga o proxy. O Nginx precisa mandar os dois cabeçalhos:
+#   proxy_set_header X-Real-IP       $remote_addr;
+#   proxy_set_header X-Forwarded-For $remote_addr;
+# Sem o X-Real-IP, o bloqueio por IP se desliga e sobra o bloqueio por conta.
+# Com um CDN na frente, o Nginx acerta o $remote_addr (set_real_ip_from); aqui
+# nada muda.
+CLIENT_IP_HEADER = 'HTTP_X_REAL_IP'
+REST_FRAMEWORK = {**REST_FRAMEWORK, 'NUM_PROXIES': 1}
+
+# ── Arquivos estáticos ───────────────────────────────────────────────────────
+# Nome com hash e cópia .gz, feitos pelo `collectstatic`: o Nginx manda guardar
+# `/static/` por um ano, então arquivo novo precisa de nome novo. Fica só aqui
+# porque, sem o `collectstatic`, esta classe dá erro em toda página do admin.
+STORAGES = {
+    'default': {'BACKEND': 'django.core.files.storage.FileSystemStorage'},
+    'staticfiles': {'BACKEND': 'whitenoise.storage.CompressedManifestStaticFilesStorage'},
 }
 
 # Full HTTPS enforcement

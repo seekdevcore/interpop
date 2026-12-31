@@ -8,23 +8,31 @@ de telemetria, não de domínio.
 """
 from __future__ import annotations
 
+import ipaddress
+
+from django.conf import settings
+
 
 def get_client_ip(request) -> str | None:
-    """Extrai IP do cliente respeitando X-Forwarded-For do reverse proxy.
+    """IP do visitante, de uma fonte que ele não consegue escrever.
 
-    Em prod o stack é Cloudflare → nginx → gunicorn. Cloudflare popula
-    CF-Connecting-IP mas o nginx já agrega isso em X-Forwarded-For, então
-    o primeiro elemento do header é o IP real do cliente. Sem proxy
-    (dev local), REMOTE_ADDR é o IP direto.
+    É a única leitura de IP do backend: auditoria, django-axes, sessão do
+    Google e contagem de leituras passam por aqui.
 
-    Retorna None se nenhum dos dois estiver presente — caller decide
-    default (ex: bucket key de cache pode usar '0.0.0.0' como bucket
-    "ip desconhecido").
+    * Com `CLIENT_IP_HEADER` definido (produção), vale só esse cabeçalho, que
+      o Nginx sobrescreve com o IP da conexão. Sem ele, a resposta é None, e
+      não o `REMOTE_ADDR`: atrás do Nginx o `REMOTE_ADDR` é o do proxy, igual
+      para o site inteiro, e o bloqueio por IP travaria todo mundo.
+    * Sem `CLIENT_IP_HEADER` (dev e testes), vale o `REMOTE_ADDR`.
 
-    C13 do reorganization-proposal: consolida lógica antes duplicada em
-    apps/articles/views.py::_client_ip + apps/audit/middleware.py::_get_ip.
+    O `X-Forwarded-For` não entra: o começo dele é texto do cliente (G-11 da
+    revisão de segurança de 2026-12-01).
+
+    Valor que não é IP vira None. No Postgres ele quebraria o INSERT no campo
+    `inet`, e o evento de auditoria se perderia.
     """
-    forwarded = request.META.get('HTTP_X_FORWARDED_FOR')
-    if forwarded:
-        return forwarded.split(',')[0].strip()
-    return request.META.get('REMOTE_ADDR')
+    raw = request.META.get(settings.CLIENT_IP_HEADER or 'REMOTE_ADDR') or ''
+    try:
+        return str(ipaddress.ip_address(raw.strip()))
+    except ValueError:
+        return None

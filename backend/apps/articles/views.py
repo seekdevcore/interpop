@@ -20,7 +20,7 @@ from .serializers import (
 
 
 # IP extraction moved to apps.audit.utils.get_client_ip (C13) — single
-# source of truth para extrair IP via X-Forwarded-For.
+# source of truth para o IP do visitante.
 
 
 def _visible_to(user) -> Q:

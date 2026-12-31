@@ -16,6 +16,7 @@ from apps.moderation.models import BanRequest
 
 from . import google_signin
 from .access import cell_value, change_permission, user_can, why_locked
+from .lockout import clear_account_failures
 from .models import User
 from .permission_catalog import (
     BANS_APPLY,
@@ -218,10 +219,6 @@ class GoogleLinkView(_GoogleBaseView):
         ):
             return _bad_request(google_signin.LINK_NEUTRAL_DETAIL)
 
-        # `email=` e não `username=`: o django-axes lê o usuário da chave
-        # USERNAME_FIELD (`email`) das credenciais do sinal de falha. Com
-        # `username=`, a falha fica gravada sem usuário e só o bloqueio por IP
-        # funciona (é o que acontece hoje no LoginSerializer; ver o PR).
         authenticated = authenticate(
             request=request, email=user.email, password=password,
         )
@@ -237,6 +234,7 @@ class GoogleLinkView(_GoogleBaseView):
             return _bad_request(google_signin.WRONG_PASSWORD_DETAIL)
         if authenticated.is_banned:
             return _bad_request(google_signin.BANNED_DETAIL)
+        clear_account_failures(authenticated.email)
 
         if not google_signin.link_google_sub(authenticated, payload['sub']):
             return _bad_request(google_signin.LINK_NEUTRAL_DETAIL)

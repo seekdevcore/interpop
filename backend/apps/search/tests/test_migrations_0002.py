@@ -24,7 +24,7 @@ def test_gin_index_on_search_vector_exists() -> None:
         )
         row = cur.fetchone()
         assert row is not None, 'GIN index idx_search_vector_gin não criado.'
-        assert 'USING gin' in row[0].lower(), (
+        assert 'using gin' in row[0].lower(), (
             f'Index não é GIN: {row[0]!r}'
         )
         assert 'search_vector' in row[0], (

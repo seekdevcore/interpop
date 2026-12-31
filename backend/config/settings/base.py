@@ -203,7 +203,15 @@ REST_FRAMEWORK = {
         # (1 a cada 6s), agressivo contra abuso (bot ultrapassa em segundos).
         'comments_create': '10/minute',
     },
+    # Quantos proxies confiáveis há na frente. 0 = o throttle usa o
+    # REMOTE_ADDR. Sem este número, o DRF usa o `X-Forwarded-For` inteiro, e
+    # cada valor inventado pelo cliente ganha um limite novo (G-01).
+    'NUM_PROXIES': 0,
 }
+
+# Cabeçalho (nome em `request.META`) com o IP do visitante, posto pelo proxy.
+# None = não há proxy: vale o REMOTE_ADDR. Ver `apps.audit.utils.get_client_ip`.
+CLIENT_IP_HEADER = None
 
 # ── django-axes (brute-force protection) ─────────────────────────────────────────
 
@@ -211,7 +219,12 @@ AXES_FAILURE_LIMIT = 5
 AXES_COOLOFF_TIME = timedelta(minutes=30)
 AXES_LOCK_OUT_AT_FAILURE = True
 AXES_RESET_ON_SUCCESS = True
-AXES_LOCKOUT_PARAMETERS = ['ip_address', 'username']
+# Errar durante o bloqueio não estica o prazo: senão quem ataca mantém a
+# vítima bloqueada para sempre errando a senha dela.
+AXES_RESET_COOL_OFF_ON_FAILURE_DURING_LOCKOUT = False
+AXES_LOCKOUT_PARAMETERS = 'apps.users.lockout.axes_lockout_parameters'
+AXES_USERNAME_CALLABLE = 'apps.users.lockout.axes_username'
+AXES_CLIENT_IP_CALLABLE = 'apps.audit.utils.get_client_ip'
 AXES_ENABLE_ADMIN = True
 
 # ── Entrar com Google (ADR-048) ──────────────────────────────────────────────────
@@ -257,7 +270,6 @@ USE_TZ = True
 
 STATIC_URL = '/static/'
 STATIC_ROOT = BASE_DIR / 'staticfiles'
-STATICFILES_STORAGE = 'whitenoise.storage.CompressedManifestStaticFilesStorage'
 
 MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / 'media'

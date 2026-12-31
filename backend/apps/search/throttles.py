@@ -24,9 +24,9 @@ from rest_framework.throttling import (
 class SearchAnonThrottle(AnonRateThrottle):
     """Throttle por IP para usuários anônimos (30/min).
 
-    Reusa :class:`AnonRateThrottle` que já extrai IP via
-    ``get_client_ip`` (respeita X-Forwarded-For). DRF cuida do bucket por
-    IP — só sobrescrevemos o scope para ler o rate certo.
+    Reusa :class:`AnonRateThrottle`, em que o DRF extrai o IP conforme
+    ``REST_FRAMEWORK['NUM_PROXIES']`` e cuida do bucket — só sobrescrevemos
+    o scope para ler o rate certo.
     """
 
     scope = 'search_anon'

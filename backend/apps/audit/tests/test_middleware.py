@@ -7,12 +7,14 @@ from __future__ import annotations
 import logging
 
 import pytest
+from django.urls import resolve
 
 from apps.audit.logging import (
     RequestContextFilter,
     request_id_var,
     user_id_var,
 )
+from apps.audit.middleware import _SKIP_PATHS
 from apps.audit.models import AuditLog
 
 # Os testes que batem em /api/v1/articles/ via Django test client precisam
@@ -138,6 +140,46 @@ def test_audit_ignora_leitura_e_refresh(client):
     client.get('/api/v1/articles/')
     client.post('/api/v1/auth/refresh/')
     assert not AuditLog.objects.exists()
+
+
+def _ip_registrado(client, **meta):
+    client.post(LOGIN_URL, data={}, content_type='application/json', **meta)
+    return AuditLog.objects.get().ip_address
+
+
+def test_audit_ignora_o_ip_que_o_cliente_escreve(client):
+    """G-11: o `X-Forwarded-For` é texto de quem faz a requisição."""
+    assert _ip_registrado(
+        client, REMOTE_ADDR='203.0.113.7',
+        HTTP_X_FORWARDED_FOR='6.6.6.6', HTTP_X_REAL_IP='6.6.6.6',
+    ) == '203.0.113.7'
+
+
+def test_audit_grava_o_ip_informado_pelo_nginx(client, settings):
+    settings.CLIENT_IP_HEADER = 'HTTP_X_REAL_IP'
+    assert _ip_registrado(
+        client, REMOTE_ADDR='', HTTP_X_REAL_IP='2001:db8::7',
+        HTTP_X_FORWARDED_FOR='6.6.6.6',
+    ) == '2001:db8::7'
+
+
+@pytest.mark.parametrize('valor', ['', 'unix:', "1.1.1.1'; --", '1.1.1.1, 2.2.2.2'])
+def test_ip_invalido_vira_nulo_e_o_evento_fica(valor, client, settings):
+    """No Postgres, um valor que não é IP quebra o INSERT no campo `inet`."""
+    settings.CLIENT_IP_HEADER = 'HTTP_X_REAL_IP'
+    assert _ip_registrado(client, REMOTE_ADDR='127.0.0.1', HTTP_X_REAL_IP=valor) is None
+
+
+def test_audit_registra_escrita_no_django_admin(client):
+    """A escrita no admin do Django é a mais sensível do site (D-AUD-07)."""
+    client.post('/django-admin/login/', data={'username': 'x', 'password': 'y'})
+    assert AuditLog.objects.get().request_path == '/django-admin/login/'
+
+
+def test_nenhum_caminho_ignorado_deixou_de_existir():
+    """Caminho ignorado que não casa com rota nenhuma engana quem lê."""
+    for caminho in _SKIP_PATHS:
+        assert resolve(caminho)
 
 
 def test_falha_do_audit_nao_derruba_a_resposta(reader_user, client, monkeypatch):
