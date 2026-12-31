@@ -13,4 +13,7 @@ afterEach(() => {
 });
 
 // O jsdom não implementa a rolagem; `moveFocus` rola até quem recebe o foco.
-Element.prototype.scrollIntoView ??= () => {};
+// Os testes do modo demonstração rodam no ambiente `node`, sem `Element`.
+if (typeof Element !== 'undefined') {
+  Element.prototype.scrollIntoView ??= () => {};
+}
