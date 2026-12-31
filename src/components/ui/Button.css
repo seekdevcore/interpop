@@ -32,18 +32,18 @@
 /* Variants */
 .btn--primary {
   background: var(--clr-primary);
-  color: var(--clr-white);
+  color: var(--clr-on-primary);
   border: 2px solid transparent;
 }
 .btn--primary:hover:not(:disabled, [aria-disabled='true']) {
-  background: var(--clr-primary-dark);
+  background: var(--clr-primary-hover);
   box-shadow: var(--shadow-sm);
 }
 
 .btn--outline {
   background: transparent;
-  color: var(--clr-primary);
-  border: 2px solid var(--clr-primary);
+  color: var(--clr-primary-text);
+  border: 2px solid var(--clr-primary-text);
 }
 .btn--outline:hover:not(:disabled, [aria-disabled='true']) {
   background: var(--clr-primary-50);
@@ -59,22 +59,22 @@
   color: var(--clr-text);
 }
 
-/* Para superfícies escuras: o "Inscreva-se" do rodapé (--clr-primary-dark)
-   e o "Assinar" do cartão da Newsletter (--clr-primary). Com primary, botão
+/* Para superfícies escuras: o "Inscreva-se" do rodapé (--clr-panel) e o
+   "Assinar" do cartão da Newsletter (--clr-panel-raised). Com primary, botão
    e anel de foco ficavam azul-marinho sobre azul-marinho (1,1:1 e 1:1,
    WCAG 1.4.11 e 2.4.7). Medidas no report da Fatia 1 (réplica animada).
    O anel de foco global é azul-marinho, então aqui ele é branco. */
 .btn--inverse {
-  background: var(--clr-white);
-  color: var(--clr-primary);
-  border: 2px solid var(--clr-white);
+  background: var(--clr-inverse);
+  color: var(--clr-on-inverse);
+  border: 2px solid var(--clr-inverse);
 }
 .btn--inverse:hover:not(:disabled, [aria-disabled='true']) {
-  background: var(--clr-primary-50);
-  border-color: var(--clr-primary-50);
+  background: var(--clr-inverse-hover);
+  border-color: var(--clr-inverse-hover);
 }
 .btn--inverse:focus-visible {
-  outline: 2px solid var(--clr-white);
+  outline: 2px solid var(--clr-on-panel);
   outline-offset: 3px;
 }
 
@@ -148,7 +148,7 @@
 }
 .btn--outline[data-filled],
 .btn--ghost[data-filled] {
-  color: var(--clr-white);
+  color: var(--clr-on-primary);
 }
 /* Com o preenchimento (mouse, movimento liberado), o fundo claro do hover
    sairia por baixo do círculo. Sem ele, o hover de sempre. */
@@ -166,8 +166,8 @@
   width: 18px;
   height: 18px;
   border-radius: 50%;
-  border: 2px solid rgba(255, 255, 255, 0.35);
-  border-top-color: var(--clr-white);
+  border: 2px solid var(--clr-on-primary-35);
+  border-top-color: var(--clr-on-primary);
   opacity: 0;
   visibility: hidden;
   z-index: 1;
@@ -182,8 +182,8 @@
 }
 /* Botão branco (rodapé e Newsletter): giro azul-marinho. */
 .btn--inverse .btn__spin {
-  border-color: rgba(25, 20, 76, 0.22);
-  border-top-color: var(--clr-primary);
+  border-color: var(--clr-on-inverse-22);
+  border-top-color: var(--clr-on-inverse);
 }
 
 .btn__check {
@@ -195,7 +195,7 @@
   opacity: 0;
   visibility: hidden;
   fill: none;
-  stroke: var(--clr-white);
+  stroke: var(--clr-on-success);
   stroke-width: 2.6;
   stroke-linecap: round;
   stroke-linejoin: round;

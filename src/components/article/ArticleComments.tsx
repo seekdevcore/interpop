@@ -162,8 +162,8 @@ export function ArticleComments({
             <p
               role="alert"
               style={{
-                color: '#991B1B',
-                background: '#FEE2E2',
+                color: 'var(--clr-error-text-strong)',
+                background: 'var(--clr-error-soft)',
                 padding: 'var(--sp-2) var(--sp-3)',
                 borderRadius: 'var(--radius-md)',
                 fontSize: 'var(--text-sm)',

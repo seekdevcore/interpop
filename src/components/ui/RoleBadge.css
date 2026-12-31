@@ -14,20 +14,20 @@
 }
 
 .role-badge--dev {
-  background: #fef3c7;
-  color: #92400e;
-  border-color: #fcd34d;
+  background: var(--clr-amber-soft);
+  color: var(--clr-amber-text);
+  border-color: var(--clr-amber-line);
   font-weight: 700;
 }
 
 .role-badge--admin {
   background: var(--clr-primary-100);
-  color: var(--clr-primary-dark);
+  color: var(--clr-primary-text-strong);
 }
 
 .role-badge--editor {
-  background: #faeeeb;
-  color: #a8554c;
+  background: var(--clr-cat-moda-bg);
+  color: var(--clr-cat-moda);
 }
 
 .role-badge--user {

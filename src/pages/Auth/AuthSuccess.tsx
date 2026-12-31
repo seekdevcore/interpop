@@ -18,7 +18,7 @@ export function AuthSuccess({ message, linkLabel }: AuthSuccessProps) {
         height="40"
         viewBox="2.25 2.25 19.5 19.5"
         fill="none"
-        stroke="#16a34a"
+        stroke="var(--clr-success-icon)"
         strokeWidth="1.5"
         aria-hidden="true"
       >

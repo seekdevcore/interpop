@@ -54,7 +54,7 @@
 
 /* ─── Cartão ─── */
 .perfil-card {
-  background: var(--clr-white);
+  background: var(--clr-surface);
   border: 1px solid var(--clr-border);
   border-radius: var(--radius-xl);
   margin-bottom: var(--sp-6);
@@ -99,7 +99,7 @@
   height: 80px;
   border-radius: var(--radius-full);
   background: var(--clr-primary);
-  color: var(--clr-white);
+  color: var(--clr-on-primary);
   font-family: var(--font-serif);
   font-size: 2rem;
   font-weight: 500;
@@ -171,7 +171,7 @@
   margin: 0;
   font-size: var(--text-xs);
   font-weight: 600;
-  color: var(--clr-primary);
+  color: var(--clr-primary-text);
 }
 
 .perfil-foto-nota:empty {
@@ -207,14 +207,14 @@
   align-items: stretch;
   border: 1.5px solid var(--clr-border);
   border-radius: var(--radius-md);
-  background: var(--clr-white);
+  background: var(--clr-surface);
   transition:
     border-color var(--t-fast),
     box-shadow var(--t-fast);
 }
 
 .perfil-prefixed:focus-within {
-  border-color: var(--clr-primary);
+  border-color: var(--clr-primary-text);
   box-shadow: 0 0 0 3px var(--clr-primary-100);
 }
 
@@ -253,15 +253,15 @@
 }
 
 .perfil-feedback--success {
-  background: #ecfdf5;
-  color: #047857;
-  border: 1px solid #a7f3d0;
+  background: var(--clr-success-tint);
+  color: var(--clr-success-text);
+  border: 1px solid var(--clr-success-line);
 }
 
 .perfil-feedback--error {
-  background: #fef2f2;
-  color: #991b1b;
-  border: 1px solid #fca5a5;
+  background: var(--clr-error-tint);
+  color: var(--clr-error-text-strong);
+  border: 1px solid var(--clr-error-line);
 }
 
 .perfil-identidade__foto .perfil-feedback {
@@ -302,7 +302,7 @@
   height: 40px;
   border-radius: var(--radius-md);
   background: var(--clr-primary-50);
-  color: var(--clr-primary);
+  color: var(--clr-primary-text);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -360,7 +360,7 @@
   padding: var(--sp-3) var(--sp-4);
   border-radius: var(--radius-md);
   background: var(--clr-primary-50);
-  color: var(--clr-primary-dark);
+  color: var(--clr-primary-text-strong);
   font-size: var(--text-sm);
   line-height: 1.5;
 }
@@ -386,7 +386,7 @@
   align-items: center;
   gap: var(--sp-3) var(--sp-4);
   padding: var(--sp-4) var(--sp-6);
-  background: var(--clr-white);
+  background: var(--clr-surface);
   border: 1px solid var(--clr-border);
   border-radius: var(--radius-xl);
 }

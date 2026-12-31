@@ -23,7 +23,7 @@
   border: 1.5px solid var(--clr-primary-100);
   border-radius: var(--radius-full);
   background: transparent;
-  color: var(--clr-primary);
+  color: var(--clr-primary-text);
   font: 600 var(--text-sm) / 1.2 var(--font-sans);
   letter-spacing: 0;
   text-decoration: none;
@@ -47,7 +47,7 @@
   height: 30px;
   border-radius: 50%;
   background: var(--clr-primary-50);
-  color: var(--clr-primary);
+  color: var(--clr-primary-text);
   transition:
     transform 280ms cubic-bezier(0.2, 0.7, 0.2, 1),
     background-color var(--t-fast),
@@ -64,7 +64,7 @@
 
 .arrow-link:hover .arrow-link__icon {
   background: var(--clr-primary);
-  color: var(--clr-white);
+  color: var(--clr-on-primary);
 }
 
 .arrow-link--back:hover .arrow-link__icon {
@@ -78,7 +78,7 @@
 /* O :focus-visible global usa --radius-sm, o que deixaria o anel quadrado
    em volta da pílula. */
 .arrow-link:focus-visible {
-  outline: 2px solid var(--clr-primary);
+  outline: 2px solid var(--clr-primary-text);
   outline-offset: 2px;
   border-radius: var(--radius-full);
 }
@@ -87,30 +87,30 @@
   transform: scale(0.98);
 }
 
-/* ── Fundo escuro (sidebar do Admin, --clr-primary-dark) ── */
+/* ── Fundo escuro (sidebar do Admin, --clr-panel) ── */
 .arrow-link--on-dark {
-  border-color: rgba(255, 255, 255, 0.24);
-  color: rgba(255, 255, 255, 0.9);
+  border-color: var(--clr-on-panel-24);
+  color: var(--clr-on-panel-90);
 }
 
 .arrow-link--on-dark .arrow-link__icon {
-  background: rgba(255, 255, 255, 0.12);
-  color: var(--clr-white);
+  background: var(--clr-on-panel-12);
+  color: var(--clr-on-panel);
 }
 
 .arrow-link--on-dark:hover {
-  background: rgba(255, 255, 255, 0.08);
-  border-color: rgba(255, 255, 255, 0.45);
-  color: var(--clr-white);
+  background: var(--clr-on-panel-08);
+  border-color: var(--clr-on-panel-45);
+  color: var(--clr-on-panel);
 }
 
 .arrow-link--on-dark:hover .arrow-link__icon {
-  background: var(--clr-white);
-  color: var(--clr-primary);
+  background: var(--clr-inverse);
+  color: var(--clr-on-inverse);
 }
 
 .arrow-link--on-dark:focus-visible {
-  outline-color: var(--clr-white);
+  outline-color: var(--clr-on-panel);
 }
 
 @media (prefers-reduced-motion: reduce) {

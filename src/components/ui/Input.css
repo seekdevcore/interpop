@@ -17,7 +17,7 @@
   border-radius: var(--radius-md);
   font-size: var(--text-sm);
   color: var(--clr-text);
-  background: var(--clr-white);
+  background: var(--clr-surface);
   transition:
     border-color var(--t-fast),
     box-shadow var(--t-fast);
@@ -28,7 +28,7 @@
   color: var(--clr-subtle);
 }
 .input-control:focus {
-  border-color: var(--clr-primary);
+  border-color: var(--clr-primary-text);
   box-shadow: 0 0 0 3px var(--clr-primary-100);
 }
 
@@ -38,7 +38,7 @@
 }
 .input-field--error .input-control:focus,
 .input-control[aria-invalid='true']:focus {
-  box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.1);
+  box-shadow: 0 0 0 3px var(--clr-error-ring);
 }
 
 .input-error {

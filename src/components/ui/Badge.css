@@ -9,13 +9,13 @@
   line-height: 1.6;
   /* CSS custom props let per-category data-category selectors swap colors
      without exploding into one rule per variant × per surface. */
-  --badge-fg: var(--clr-primary);
+  --badge-fg: var(--clr-primary-text);
   --badge-bg: var(--clr-primary-100);
 }
 
 .badge--primary {
   background: var(--badge-fg);
-  color: var(--clr-white);
+  color: var(--clr-on-cat);
 }
 
 .badge--subtle {

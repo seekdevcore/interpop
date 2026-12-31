@@ -6,7 +6,7 @@
 
 .home-hero__visual.has-globe {
   padding: 0;
-  background: #100d36;
+  background: var(--clr-globe-bg);
 }
 
 .hero-globe {
@@ -17,9 +17,9 @@
   /* o fundo da réplica: um halo atrás do globo */
   background: radial-gradient(
     circle at 50% 50%,
-    #2d2675 0,
-    #19144c 36%,
-    #100d36 74%
+    var(--clr-globe-core) 0,
+    var(--clr-globe-mid) 36%,
+    var(--clr-globe-bg) 74%
   );
   /* decorativo para o ponteiro: não rouba rolagem, toque nem clique */
   pointer-events: none;
@@ -47,9 +47,9 @@
   font-size: 0.7rem;
   font-weight: 600;
   line-height: 1;
-  color: #eceaff;
-  background: rgba(16, 13, 54, 0.78);
-  border: 1px solid var(--c, #b3adf0);
+  color: var(--clr-globe-text);
+  background: var(--clr-globe-label-bg);
+  border: 1px solid var(--c, var(--clr-globe-line));
   padding: 5px 9px;
   border-radius: 999px;
   white-space: nowrap;
@@ -73,9 +73,9 @@
   height: 32px;
   padding: 0;
   border-radius: var(--radius-full);
-  border: 1px solid rgba(236, 234, 255, 0.55);
-  background: rgba(16, 13, 54, 0.78);
-  color: #eceaff;
+  border: 1px solid var(--clr-globe-text-55);
+  background: var(--clr-globe-label-bg);
+  color: var(--clr-globe-text);
   cursor: pointer;
   transition:
     border-color var(--t-fast),
@@ -83,11 +83,11 @@
 }
 
 .hero-globe__pause:hover {
-  border-color: #eceaff;
-  background: rgba(45, 38, 117, 0.9);
+  border-color: var(--clr-globe-text);
+  background: var(--clr-globe-label-bg-hover);
 }
 
 .hero-globe__pause:focus-visible {
-  outline: 2px solid #ffffff;
+  outline: 2px solid var(--clr-on-panel);
   outline-offset: 2px;
 }

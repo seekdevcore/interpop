@@ -24,7 +24,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  color: var(--clr-primary);
+  color: var(--clr-primary-text);
 }
 
 .result-card__thumb img {
@@ -38,7 +38,7 @@
   font-family: var(--font-display);
   font-weight: 700;
   font-size: var(--text-3xl);
-  color: var(--clr-primary);
+  color: var(--clr-primary-text);
   line-height: 1;
   user-select: none;
 }
@@ -68,7 +68,7 @@
 
 .result-card__title a:hover,
 .result-card__title a:focus-visible {
-  color: var(--clr-primary);
+  color: var(--clr-primary-text);
 }
 
 /* mark.js insere <mark> nativo — estilamos a tag global, não a classe. */
@@ -107,7 +107,7 @@
 .result-card__category {
   /* Fix H-04: cor herda do token editorial via data-variant no wrapper.
      Default usa --clr-primary (navy) quando categoria desconhecida ou ausente. */
-  color: var(--cat-color, var(--clr-primary));
+  color: var(--cat-color, var(--clr-primary-text));
   font-weight: 500;
 }
 

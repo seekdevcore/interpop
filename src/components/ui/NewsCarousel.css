@@ -22,7 +22,7 @@
 }
 
 .news-carousel__track:focus-visible {
-  outline: 2px solid var(--clr-primary);
+  outline: 2px solid var(--clr-primary-text);
   outline-offset: 4px;
   border-radius: var(--radius-md);
 }
@@ -62,7 +62,7 @@
   width: 36px;
   height: 36px;
   border-radius: var(--radius-full);
-  background: var(--clr-white);
+  background: var(--clr-surface);
   border: 1.5px solid var(--clr-border);
   color: var(--clr-text);
   cursor: pointer;
@@ -73,12 +73,12 @@
 }
 
 .news-carousel__btn:hover {
-  border-color: var(--clr-primary);
-  color: var(--clr-primary);
+  border-color: var(--clr-primary-text);
+  color: var(--clr-primary-text);
 }
 
 .news-carousel__btn:focus-visible {
-  outline: 2px solid var(--clr-primary);
+  outline: 2px solid var(--clr-primary-text);
   outline-offset: 2px;
 }
 
@@ -125,7 +125,7 @@
 }
 
 .news-carousel__dot:focus-visible {
-  outline: 2px solid var(--clr-primary);
+  outline: 2px solid var(--clr-primary-text);
   outline-offset: 3px;
 }
 

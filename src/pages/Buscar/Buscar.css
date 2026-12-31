@@ -65,8 +65,8 @@
 
 .search-results__more-button {
   background: var(--clr-surface);
-  color: var(--clr-primary);
-  border: 1px solid var(--clr-primary);
+  color: var(--clr-primary-text);
+  border: 1px solid var(--clr-primary-text);
   padding: var(--sp-3) var(--sp-6);
   border-radius: var(--radius-md);
   font-weight: 500;
@@ -79,7 +79,7 @@
 .search-results__more-button:hover:not([aria-disabled='true']),
 .search-results__more-button:focus-visible:not([aria-disabled='true']) {
   background: var(--clr-primary);
-  color: var(--clr-white);
+  color: var(--clr-on-primary);
 }
 
 .search-results__more-button[aria-disabled='true'] {

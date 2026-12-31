@@ -32,7 +32,7 @@
   font-size: clamp(3.5rem, 7vw, 5rem);
   font-weight: 900;
   line-height: 0.8;
-  color: var(--clr-primary);
+  color: var(--clr-primary-text);
   margin-right: var(--sp-2);
   margin-top: var(--sp-2);
 }
@@ -40,7 +40,7 @@
 .article-quote {
   border: none;
   background: var(--clr-primary-50);
-  border-left: 4px solid var(--clr-primary);
+  border-left: 4px solid var(--clr-primary-text);
   border-radius: 0 var(--radius-lg) var(--radius-lg) 0;
   padding: var(--sp-6) var(--sp-8);
   margin: var(--sp-8) 0;
@@ -51,7 +51,7 @@
   font-size: clamp(1.0625rem, 2vw, 1.25rem);
   font-style: italic;
   font-optical-sizing: auto;
-  color: var(--clr-primary-dark);
+  color: var(--clr-primary-text-strong);
   line-height: 1.65;
   margin: 0 0 var(--sp-3);
 }
@@ -60,6 +60,6 @@
   font-size: var(--text-sm);
   font-style: normal;
   font-weight: 600;
-  color: var(--clr-primary);
+  color: var(--clr-primary-text);
   font-family: var(--font-sans);
 }

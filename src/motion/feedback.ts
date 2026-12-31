@@ -34,11 +34,12 @@ const SAFETY_MS = 3000;
 const CLEAR_BUTTON =
   'width,paddingLeft,paddingRight,borderRadius,marginLeft,marginRight,display,backgroundColor,borderColor,color';
 
-function successColor(): string {
+/** Valor do token no tema atual: o GSAP anima cor, não `var()`. */
+function tokenColor(name: string, fallback: string): string {
   const v = getComputedStyle(document.documentElement)
-    .getPropertyValue('--clr-success')
+    .getPropertyValue(name)
     .trim();
-  return v || '#059669';
+  return v || fallback;
 }
 
 function grows(el: HTMLElement): boolean {
@@ -116,7 +117,7 @@ function createFeedback(el: HTMLElement, end: () => void): Controller {
   function playDone(gsap: GsapApi) {
     if (phase !== 'done' || doneTl) return;
     el.setAttribute('data-feedback', 'done');
-    const success = successColor();
+    const success = tokenColor('--clr-success', '#059669');
     doneTl = gsap
       .timeline()
       .addLabel('done')
@@ -126,7 +127,7 @@ function createFeedback(el: HTMLElement, end: () => void): Controller {
         {
           backgroundColor: success,
           borderColor: success,
-          color: '#fff',
+          color: tokenColor('--clr-on-success', '#ffffff'),
           duration: 0.2,
         },
         'done',

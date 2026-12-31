@@ -48,7 +48,7 @@
 }
 
 .legal a {
-  color: var(--clr-primary);
+  color: var(--clr-primary-text);
   text-decoration: underline;
   text-underline-offset: 2px;
   transition: opacity var(--t-fast);
@@ -62,7 +62,7 @@
   font-family: 'SF Mono', Menlo, Consolas, monospace;
   font-size: 0.85em;
   background: var(--clr-primary-50);
-  color: var(--clr-primary);
+  color: var(--clr-primary-text);
   padding: 1px 6px;
   border-radius: var(--radius-sm);
 }
@@ -81,7 +81,7 @@
   border-collapse: collapse;
   margin: var(--sp-3) 0 var(--sp-5);
   font-size: var(--text-sm);
-  background: var(--clr-white);
+  background: var(--clr-surface);
   border: 1px solid var(--clr-border);
   border-radius: var(--radius-md);
   overflow: hidden;
@@ -116,7 +116,7 @@
   margin-top: var(--sp-8);
   padding: var(--sp-4) var(--sp-5);
   background: var(--clr-primary-50);
-  border-left: 3px solid var(--clr-primary);
+  border-left: 3px solid var(--clr-primary-text);
   border-radius: 0 var(--radius-md) var(--radius-md) 0;
   font-size: var(--text-sm);
   color: var(--clr-muted);
@@ -130,7 +130,7 @@
 .legal-page__header {
   margin-bottom: var(--sp-8);
   padding-bottom: var(--sp-6);
-  border-bottom: 2px solid var(--clr-primary);
+  border-bottom: 2px solid var(--clr-primary-text);
 }
 
 .legal-page__eyebrow {
@@ -139,7 +139,7 @@
   font-weight: 700;
   letter-spacing: 0.18em;
   text-transform: uppercase;
-  color: var(--clr-primary);
+  color: var(--clr-primary-text);
   margin-bottom: var(--sp-2);
 }
 

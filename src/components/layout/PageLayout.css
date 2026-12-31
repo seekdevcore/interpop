@@ -17,7 +17,7 @@
   left: var(--sp-3);
   padding: var(--sp-3) var(--sp-4);
   background: var(--clr-primary);
-  color: var(--clr-white);
+  color: var(--clr-on-primary);
   font-weight: 700;
   font-size: var(--text-sm);
   text-decoration: none;
@@ -30,6 +30,6 @@
 .skip-link:focus,
 .skip-link:focus-visible {
   transform: translateY(0);
-  outline: 2px solid var(--clr-white);
+  outline: 2px solid var(--clr-primary-text);
   outline-offset: 2px;
 }
