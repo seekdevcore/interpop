@@ -201,13 +201,18 @@
   --clr-on-cat: var(--clr-white); /* texto sobre a cor da editoria */
 
   /* Globo da Home (as outras cores do canvas estão em globe/geo.ts) */
-  --clr-globe-bg: #100d36;
-  --clr-globe-mid: #19144c;
-  --clr-globe-core: #2d2675;
+  --clr-globe-bg: #0c0a2b;
+  --clr-globe-mid: #17133f;
+  --clr-globe-core: #2a2370;
+  --clr-globe-vignette: rgba(4, 5, 24, 0.38);
+  /* corpo da esfera, da luz para a sombra (lido pelo canvas) */
+  --clr-globe-sphere-lit: #3b3394;
+  --clr-globe-sphere: #1f195c;
+  --clr-globe-sphere-shade: #0b0927;
   --clr-globe-text: #eceaff;
   --clr-globe-text-55: rgba(236, 234, 255, 0.55);
   --clr-globe-line: #b3adf0;
-  --clr-globe-label-bg: rgba(16, 13, 54, 0.78);
+  --clr-globe-label-bg: rgba(9, 8, 35, 0.84);
   --clr-globe-label-bg-hover: rgba(45, 38, 117, 0.9);
 
   /* O logo é navy. No escuro o filtro o deixa branco, como no rodapé */
@@ -275,6 +280,7 @@
   --shadow-badge: 0 1px 2px rgba(0, 0, 0, 0.18);
   --shadow-menu: 0 4px 16px rgba(0, 0, 0, 0.08), 0 1px 3px rgba(0, 0, 0, 0.04);
   --shadow-chart-dot: 0 1px 4px rgba(25, 20, 76, 0.18); /* em drop-shadow() */
+  --shadow-globe-label: 0 6px 18px rgba(0, 0, 0, 0.28); /* sempre sobre fundo escuro */
 
   /* Transitions */
   --ease: cubic-bezier(0.4, 0, 0.2, 1);
@@ -420,10 +426,11 @@ html.dark {
   --clr-cat-default: #9da7b8;
   --clr-on-cat: #19144c;
 
-  /* Globo: o oceano do canvas acompanha --clr-globe-bg */
+  /* Globo: a esfera é a mesma; só a sombra dela acompanha o painel */
   --clr-globe-bg: #070d18;
   --clr-globe-mid: #101a2f;
-  --clr-globe-label-bg: rgba(7, 13, 24, 0.78);
+  --clr-globe-sphere-shade: var(--clr-globe-bg);
+  --clr-globe-label-bg: rgba(7, 13, 24, 0.84);
 
   --logo-filter: brightness(0) invert(1);
 

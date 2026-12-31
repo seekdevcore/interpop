@@ -8,14 +8,14 @@ import type { GlobeMotion } from './globe/globeMotion';
 import './HeroGlobe.css';
 
 /**
- * Globo do painel do hero (Fatia 7, ADR-051).
+ * Globo do painel do hero (ADR-051 e ADR-058).
  *
  * Na montagem, desenha o pôster (o globo parado) no canvas: ele vem no
  * pacote de entrada, não disputa o LCP (canvas não é candidato) e ocupa o
  * espaço que o painel já reserva. Depois do `load` e do ócio, o chunk de
  * movimento chega e assume o desenho:
- * - com movimento reduzido, um quadro parado e completo, sem laço;
- * - sem ele, o giro, que para fora da tela, com a aba escondida e na pausa,
+ * - com movimento reduzido, um quadro parado, com um fluxo completo, sem laço;
+ * - sem ele, o giro e o ciclo dos fluxos, que para fora da tela, com a aba escondida e na pausa,
  *   e assenta parado (sem o botão de pausa) se o aparelho não o aguentar.
  * Com economia de dados, fica o pôster. Ao sair da home, tudo é liberado.
  *
@@ -57,10 +57,19 @@ export function HeroGlobe() {
     let onScreen = typeof IntersectionObserver === 'undefined';
     let userPaused = false;
 
+    // tamanho e densidade do último ajuste
+    let fitted = '';
+    /** Ajusta a base ao painel; `false` se não há o que refazer. */
     const fit = () => {
       const { width, height } = panel.getBoundingClientRect();
       if (!width || !height) return false;
-      base.resize(width, height, window.devicePixelRatio || 1);
+      const dpr = window.devicePixelRatio || 1;
+      // o ResizeObserver avisa já ao ser ligado, sem nada ter mudado: refazer
+      // o pôster aí atrasaria a primeira pintura da home (LCP)
+      const size = `${width}x${height}@${dpr}`;
+      if (size === fitted) return false;
+      fitted = size;
+      base.resize(width, height, dpr);
       return true;
     };
     const redraw = () => {

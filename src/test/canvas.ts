@@ -1,82 +1,95 @@
 /**
- * Canvas 2D falso para os testes do globo do hero (Fatia 7, ADR-051).
+ * Canvas 2D falso para os testes do globo do hero (ADR-051 e ADR-058).
  *
  * O jsdom não desenha: sem o pacote `canvas`, `getContext` devolve `null`
  * e reclama no console. Este dublê devolve um contexto que só anota as
- * chamadas, e o teste confere o que foi desenhado (disco, pontos, arcos).
+ * chamadas, e o teste confere o que foi desenhado (esfera, pontos, arcos).
  */
 import { vi } from 'vitest';
 
-export interface FakeContext2d {
-  setTransform: ReturnType<typeof vi.fn>;
-  clearRect: ReturnType<typeof vi.fn>;
-  beginPath: ReturnType<typeof vi.fn>;
-  arc: ReturnType<typeof vi.fn>;
-  rect: ReturnType<typeof vi.fn>;
-  moveTo: ReturnType<typeof vi.fn>;
-  lineTo: ReturnType<typeof vi.fn>;
-  fill: ReturnType<typeof vi.fn>;
-  stroke: ReturnType<typeof vi.fn>;
-  fillStyle: string;
-  strokeStyle: string;
+const METHODS = [
+  'setTransform',
+  'clearRect',
+  'beginPath',
+  'arc',
+  'rect',
+  'moveTo',
+  'lineTo',
+  'fill',
+  'stroke',
+  'drawImage',
+  'createRadialGradient',
+  'createLinearGradient',
+] as const;
+
+type Methods = Record<(typeof METHODS)[number], ReturnType<typeof vi.fn>>;
+
+export interface FakeContext2d extends Methods {
+  fillStyle: unknown;
+  strokeStyle: unknown;
   globalAlpha: number;
   lineWidth: number;
   lineCap: string;
   /** Cores usadas em cada `stroke`, na ordem. */
-  strokes: string[];
+  strokes: unknown[];
+  /** Cores postas nos degradês, na ordem. */
+  stops: string[];
   /** Zera as anotações (as funções continuam as mesmas). */
   reset(): void;
 }
 
 export function fakeContext2d(): FakeContext2d {
+  const strokes: unknown[] = [];
+  const stops: string[] = [];
+  const gradient = () => ({
+    addColorStop: (_at: number, color: string) => void stops.push(color),
+  });
   const ctx = {
     fillStyle: '#000',
     strokeStyle: '#000',
     globalAlpha: 1,
     lineWidth: 1,
     lineCap: 'butt',
-    strokes: [] as string[],
+    strokes,
+    stops,
   } as FakeContext2d;
-  ctx.setTransform = vi.fn();
-  ctx.clearRect = vi.fn();
-  ctx.beginPath = vi.fn();
-  ctx.arc = vi.fn();
-  ctx.rect = vi.fn();
-  ctx.moveTo = vi.fn();
-  ctx.lineTo = vi.fn();
-  ctx.fill = vi.fn();
-  ctx.stroke = vi.fn(() => {
-    ctx.strokes.push(ctx.strokeStyle);
+  for (const name of METHODS) ctx[name] = vi.fn();
+  ctx.stroke.mockImplementation(() => void strokes.push(ctx.strokeStyle));
+  ctx.createRadialGradient.mockImplementation(gradient);
+  ctx.createLinearGradient.mockImplementation(gradient);
+  // como no navegador: copiar um canvas zerado é erro
+  ctx.drawImage.mockImplementation((img: HTMLCanvasElement) => {
+    if (!img.width || !img.height) throw new Error('InvalidStateError');
   });
   ctx.reset = () => {
-    for (const fn of [
-      ctx.setTransform,
-      ctx.clearRect,
-      ctx.beginPath,
-      ctx.arc,
-      ctx.rect,
-      ctx.moveTo,
-      ctx.lineTo,
-      ctx.fill,
-      ctx.stroke,
-    ])
-      fn.mockClear();
-    ctx.strokes.length = 0;
+    for (const name of METHODS) ctx[name].mockClear();
+    strokes.length = 0;
+    stops.length = 0;
   };
   return ctx;
 }
 
 /**
  * Troca o `getContext` de todo `canvas` pelo dublê (`null` simula um
- * navegador sem canvas 2D). Devolve o contexto e a função que desfaz.
+ * navegador sem canvas 2D). O primeiro canvas a pedir contexto é o da
+ * página e fica com `ctx`; os seguintes são as camadas fora da tela, cada
+ * uma com o seu, em `layers`.
  */
 export function stubCanvas2d(available = true) {
   const ctx = fakeContext2d();
+  const layers: { canvas: HTMLCanvasElement; ctx: FakeContext2d }[] = [];
+  let main: HTMLCanvasElement | null = null;
+  const contextOf = (canvas: HTMLCanvasElement) => {
+    main ??= canvas;
+    if (canvas === main) return ctx;
+    let layer = layers.find((l) => l.canvas === canvas);
+    if (!layer) layers.push((layer = { canvas, ctx: fakeContext2d() }));
+    return layer.ctx;
+  };
   const spy = vi
     .spyOn(HTMLCanvasElement.prototype, 'getContext')
-    .mockImplementation(((type: string) =>
-      available && type === '2d'
-        ? ctx
-        : null) as unknown as HTMLCanvasElement['getContext']);
-  return { ctx, restore: () => spy.mockRestore() };
+    .mockImplementation(function (this: HTMLCanvasElement, type: string) {
+      return available && type === '2d' ? contextOf(this) : null;
+    } as unknown as HTMLCanvasElement['getContext']);
+  return { ctx, layers, restore: () => spy.mockRestore() };
 }

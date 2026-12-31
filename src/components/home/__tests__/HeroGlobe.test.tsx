@@ -1,5 +1,5 @@
 /**
- * Globo do painel do hero (Fatia 7, ADR-051).
+ * Globo do painel do hero (ADR-051 e ADR-058).
  *
  * O pôster sai no pacote de entrada e é desenhado na montagem. O chunk de
  * movimento só é pedido depois do `load` e do ócio, nunca com economia de
@@ -58,6 +58,7 @@ function setHidden(hidden: boolean) {
 }
 
 let ctx: FakeContext2d;
+let layers: ReturnType<typeof stubCanvas2d>['layers'];
 let restoreCanvas: () => void;
 let restoreRects: () => void;
 let idle: ReturnType<typeof holdIdle>;
@@ -68,7 +69,7 @@ beforeEach(() => {
   fake.loadGlobeMotion.mockImplementation(() =>
     Promise.resolve({ createGlobeMotion: fake.createGlobeMotion }),
   );
-  ({ ctx, restore: restoreCanvas } = stubCanvas2d());
+  ({ ctx, layers, restore: restoreCanvas } = stubCanvas2d());
   restoreRects = stubRects((el) =>
     el.classList.contains('home-hero__visual')
       ? { top: 0, width: 560, height: 380 }
@@ -121,9 +122,33 @@ describe('HeroGlobe — pôster e acessibilidade', () => {
     render(<HeroGlobe />);
     expect([canvas().width, canvas().height]).toEqual([560, 380]);
     expect(ctx.clearRect).toHaveBeenCalledWith(0, 0, 560, 380);
-    expect(ctx.rect).toHaveBeenCalled();
+    expect(ctx.drawImage).toHaveBeenCalledTimes(2);
+    expect(ctx.arc).toHaveBeenCalled();
     expect(fake.loadGlobeMotion).not.toHaveBeenCalled();
     expect(screen.queryByRole('button', { name: PAUSE })).toBeNull();
+  });
+
+  it('o primeiro aviso do ResizeObserver, com o mesmo tamanho, não desenha de novo', () => {
+    // o navegador avisa assim que o painel passa a ser observado; um segundo
+    // pôster aí atrasaria a primeira pintura da home (LCP)
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        private cb: ResizeObserverCallback;
+        constructor(cb: ResizeObserverCallback) {
+          this.cb = cb;
+        }
+        observe() {
+          this.cb([], this as unknown as ResizeObserver);
+        }
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+    render(<HeroGlobe />);
+    expect(ctx.clearRect).toHaveBeenCalledTimes(1);
+    expect(ctx.drawImage).toHaveBeenCalledTimes(2);
+    vi.unstubAllGlobals();
   });
 
   it('sem canvas 2D, fica o fundo do painel e o chunk nunca vem', () => {
@@ -377,25 +402,23 @@ describe('HeroGlobe — sair da home libera tudo', () => {
 describe('HeroGlobe — troca de tema com a página aberta (F1, ADR-057)', () => {
   const root = document.documentElement;
   afterEach(() => {
-    root.style.removeProperty('--clr-globe-bg');
+    root.style.removeProperty('--clr-globe-sphere');
     resetTheme();
   });
-  /** Cores de preenchimento, na ordem em que foram usadas. */
-  const fills = () => {
-    const seen: string[] = [];
-    ctx.fill.mockImplementation(() => void seen.push(ctx.fillStyle));
-    return seen;
-  };
 
-  it('o pôster é redesenhado com o oceano do tema novo', () => {
-    root.style.setProperty('--clr-globe-bg', 'oceano-claro');
-    const seen = fills();
+  it('o pôster é redesenhado com a esfera do tema novo', () => {
+    root.style.setProperty('--clr-globe-sphere', 'esfera-clara');
     render(<HeroGlobe />);
-    expect(seen[0]).toBe('oceano-claro');
-    seen.length = 0;
-    root.style.setProperty('--clr-globe-bg', 'oceano-escuro');
+    const [under] = layers;
+    expect(under.ctx.stops).toContain('esfera-clara');
+
+    under.ctx.reset();
+    ctx.reset();
+    root.style.setProperty('--clr-globe-sphere', 'esfera-escura');
     act(() => setTheme('dark'));
-    expect(seen[0]).toBe('oceano-escuro');
+    expect(under.ctx.stops).toContain('esfera-escura');
+    expect(under.ctx.stops).not.toContain('esfera-clara');
+    expect(ctx.drawImage).toHaveBeenCalled();
   });
 
   it('com o movimento no comando, quem redesenha é ele; ao sair, ninguém', async () => {

@@ -1,5 +1,5 @@
 /**
- * Dados e geometria do globo do hero (Fatia 7, ADR-051).
+ * Dados e geometria do globo do hero (ADR-051 e ADR-058).
  *
  * Vai no pacote de entrada com o pôster: cores, cidades, fluxos, a máscara
  * da terra e a câmera. Os arcos, que só o chunk de movimento desenha, ficam
@@ -14,27 +14,59 @@ export interface Rotation {
   y: number;
 }
 
-/** Rotação inicial: o Atlântico de frente, um pouco inclinado. */
+/**
+ * Rotação inicial: o Atlântico de frente, um pouco inclinado. Com 24° na
+ * largura, os seis fluxos aparecem nos primeiros 35 s (ADR-058).
+ */
 export const START_ROTATION: Readonly<Rotation> = Object.freeze({
   x: 12 * DEG,
-  y: 30 * DEG,
+  y: 24 * DEG,
 });
 
-/**
- * Cores da réplica (tons da marca sobre o fundo escuro do painel). São as
- * mesmas nos dois temas, menos o oceano: `base.ts` lê `--clr-globe-bg`, e o
- * valor daqui é a reserva para quando o CSS não carregou.
- */
+/** Cores do globo (tons da marca sobre fundo escuro), iguais nos dois temas. */
 export const COLORS = {
-  ocean: '#100d36',
-  rim: '#b3adf0',
-  land: '#8f88dc',
+  /** Terra do lado de trás, vista através da esfera. */
+  landBack: '#8f88dc',
   musica: '#f8b046',
   moda: '#f2937f',
   cinema: '#c8c2ff',
   lit: '#86dcaa',
   dig: '#6fd6ec',
   point: '#ffffff',
+} as const;
+
+/** Terra da frente, da sombra para a luz, com a opacidade de cada faixa. */
+export const LAND_RAMP = [
+  { color: '#7f78d8', alpha: 0.5 },
+  { color: '#918ade', alpha: 0.58 },
+  { color: '#a29ce5', alpha: 0.67 },
+  { color: '#b4afec', alpha: 0.75 },
+  { color: '#c5c1f2', alpha: 0.83 },
+  { color: '#d7d3f9', alpha: 0.92 },
+  { color: '#e8e5ff', alpha: 1 },
+] as const;
+
+/**
+ * Corpo da esfera, da luz para a sombra. Muda com o tema: `base.ts` lê os
+ * tokens `--clr-globe-sphere*`, e estes valores são a reserva para quando o
+ * CSS não carregou.
+ */
+export const SPHERE = {
+  lit: '#3b3394',
+  mid: '#1f195c',
+  shade: '#0b0927',
+} as const;
+
+/** Halo, sombra da borda, brilho e contorno, iguais nos dois temas. */
+export const LIGHTING = {
+  halo: [
+    'rgba(150, 140, 255, 0.34)',
+    'rgba(130, 120, 240, 0.12)',
+    'rgba(120, 110, 230, 0)',
+  ],
+  limb: ['rgba(6, 5, 24, 0)', 'rgba(6, 5, 24, 0.42)'],
+  gloss: ['rgba(255, 255, 255, 0.1)', 'rgba(255, 255, 255, 0)'],
+  rim: ['rgba(200, 194, 255, 0.75)', 'rgba(200, 194, 255, 0.12)'],
 } as const;
 
 export type FlowCategory = 'musica' | 'moda' | 'cinema' | 'lit' | 'dig';
@@ -122,11 +154,11 @@ export function v3(lat: number, lon: number): Vec3 {
 export const T15 = Math.tan(15 * DEG);
 
 /**
- * Distância da câmera ao centro: o globo ocupa 82% da altura no painel
- * largo e 86% da largura no estreito.
+ * Distância da câmera ao centro: o globo ocupa 76% da altura no painel
+ * largo e 82% da largura no estreito. A folga é do halo e dos arcos.
  */
 export function camDist(w: number, h: number): number {
-  return Math.max(1 / (T15 * 0.82), 1 / (T15 * (w / h) * 0.86));
+  return Math.max(1 / (T15 * 0.76), 1 / (T15 * (w / h) * 0.82));
 }
 
 let land: Float32Array | null = null;

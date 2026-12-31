@@ -25,7 +25,7 @@ const CSS_EXCEPTIONS: Record<string, string> = {
 /** TypeScript que pode ter cor escrita direto. */
 const TS_EXCEPTIONS: Record<string, string> = {
   'components/home/globe/geo.ts':
-    'cores do globo no canvas, iguais nos dois temas; o oceano vem do token',
+    'cores do globo no canvas, iguais nos dois temas; as da esfera vêm dos tokens',
   'components/ui/NewsCard.tsx':
     'imagem reserva em data URI: o SVG não enxerga os tokens da página',
   'motion/feedback.ts':
@@ -34,7 +34,7 @@ const TS_EXCEPTIONS: Record<string, string> = {
 
 /** Variáveis que só o JavaScript define; o CSS traz valor reserva. */
 const SET_BY_JS: Record<string, string> = {
-  '--c': 'cor da etiqueta de cada país, posta por globeMotion.ts',
+  '--c': 'cor da etiqueta do fluxo ativo, posta por globeMotion.ts',
 };
 
 const files = Object.keys(sources);
