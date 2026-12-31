@@ -105,6 +105,49 @@ describe('News — "Ver mais notícias"', () => {
     expect(pages()).toEqual(['1', '2', '2']);
   });
 
+  it('se a página não chega, avisa e mantém a lista; o aviso sai na nova tentativa', async () => {
+    const user = userEvent.setup();
+    renderNews();
+    await card(1);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    list.mockRejectedValueOnce(new Error('Network Error'));
+    more().focus();
+    await user.keyboard('{Enter}');
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Não foi possível carregar mais notícias. Tente de novo.',
+    );
+    expect(screen.queryByText(/network error/i)).not.toBeInTheDocument();
+    expect(await card(1)).toBeInTheDocument();
+    expect(more()).toHaveFocus();
+
+    // Sai já no clique: se falhar de novo, o leitor de tela lê de novo.
+    let fail!: (reason: Error) => void;
+    list.mockReturnValueOnce(new Promise((_, reject) => (fail = reject)));
+    await user.keyboard('{Enter}');
+    await screen.findByRole('button', { name: 'Carregando…' });
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    await act(async () => fail(new Error('Network Error')));
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+
+    await user.keyboard('{Enter}');
+    expect(await card(3)).toHaveFocus();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(pages()).toEqual(['1', '2', '2', '2']);
+  });
+
+  it('o aviso é da lista que falhou: trocar o filtro o tira da tela', async () => {
+    const user = userEvent.setup();
+    renderNews();
+    await card(1);
+    list.mockRejectedValueOnce(new Error('rede'));
+    await user.click(more());
+    await screen.findByRole('alert');
+    await user.click(screen.getByRole('button', { name: 'Música' }));
+    await card(1);
+    expect(more()).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
   it('se a pessoa já foi para outro lugar, o foco não é puxado', async () => {
     const user = userEvent.setup();
     renderNews();
