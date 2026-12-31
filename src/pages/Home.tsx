@@ -92,11 +92,14 @@ export function Home() {
           <div className="container">
             {/* h2 (não div): dá heading real à seção e evita o salto h1→h3 do
                 título do card destaque (WAVE: "skipped heading level"). */}
-            <h2 className="home-featured__label" id="featured-heading">
-              <span className="home-featured__dot" />
-              Destaque
-            </h2>
-            <NewsCard article={featured} variant="featured" />
+            <div className="home-featured__header">
+              <h2 className="home-featured__label" id="featured-heading">
+                <span className="home-featured__dot" />
+                Destaque
+              </h2>
+              <p className="home-featured__note">Uma história para começar</p>
+            </div>
+            <NewsCard article={featured} variant="featured" priority />
           </div>
         </section>
       )}
@@ -106,6 +109,10 @@ export function Home() {
         <div className="container">
           <div className="home-news__header">
             <h2 id="news-heading">Últimas Notícias</h2>
+            <p className="home-news__deck">
+              Novas análises sobre os movimentos culturais que redesenham o
+              mundo.
+            </p>
             {/* aria-label diferente do botão "Ver todas as notícias" abaixo
                 — ambos apontam pra /noticias mas WAVE flagga como Redundant
                 link se accessible name for igual. Texto visual fica curto pra

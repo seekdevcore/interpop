@@ -17,7 +17,8 @@ import './News.css';
  * per-category footer/navbar shortcuts (e.g. /noticias?categoria=música).
  *
  * Differs from Home (which is an editorial showcase with hero + featured):
- *   - No hero, no featured callout; archive density up front.
+ *   - No hero. The first card opens the archive in the wide format, unless a
+ *     search was submitted: results are all the same size (F7).
  *   - URL is the source of truth for category + search, so deep-links
  *     from navbar/footer roundtrip cleanly and the active chip syncs.
  *   - Page size follows the backend default (DRF PAGE_SIZE=20). "Ver mais"
@@ -33,6 +34,7 @@ export function News() {
   const [categories, setCategories] = useState<ApiCategory[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [moreFailed, setMoreFailed] = useState(false);
   const [totalCount, setTotalCount] = useState(0);
   const [page, setPage] = useState(1);
   const [activeCategory, setActiveCategory] = useState(urlCategory);
@@ -101,6 +103,7 @@ export function News() {
     listId.current += 1;
     setLoading(true);
     setLoadingMore(false);
+    setMoreFailed(false);
     setPage(1);
     fetchArticles(1, search, activeCategory, false).finally(() =>
       setLoading(false),
@@ -113,11 +116,16 @@ export function News() {
     const list = listId.current;
     const next = page + 1;
     setLoadingMore(true);
+    // Sai durante a nova tentativa: se ela falhar, é lido de novo.
+    setMoreFailed(false);
     const arrived = await fetchArticles(next, search, activeCategory, true);
     if (list !== listId.current) return;
     setLoadingMore(false);
     // Falhou: a página não avança, e o próximo clique pede a mesma.
-    if (!arrived) return;
+    if (!arrived) {
+      setMoreFailed(true);
+      return;
+    }
     setPage(next);
     if (focusIsStillOn(button)) {
       setFirstNew(articles.length);
@@ -153,6 +161,8 @@ export function News() {
   };
 
   const hasMore = articles.length < totalCount;
+  // `search` é a busca enviada; o texto ainda no campo não muda a lista.
+  const wideFirst = !search;
   const activeCategoryName =
     categories.find((c) => c.slug === activeCategory)?.name ?? '';
 
@@ -242,7 +252,10 @@ export function News() {
               aria-label="Carregando artigos"
             >
               {Array.from({ length: 6 }).map((_, i) => (
-                <div key={i} className="home-skeleton" />
+                <div
+                  key={i}
+                  className={`home-skeleton ${wideFirst && i === 0 ? 'home-skeleton--featured' : ''}`}
+                />
               ))}
             </div>
           ) : articles.length > 0 ? (
@@ -252,7 +265,9 @@ export function News() {
                   key={article.id}
                   ref={i === firstNew ? newCardRef : undefined}
                   article={article}
+                  variant={wideFirst && i === 0 ? 'featured' : 'default'}
                   titleAs="h2"
+                  priority={i === 0}
                 />
               ))}
             </div>
@@ -291,6 +306,11 @@ export function News() {
 
           {!loading && hasMore && (
             <div className="home-load-more">
+              {moreFailed && (
+                <p role="alert" className="news-page__more-error">
+                  Não foi possível carregar mais notícias. Tente de novo.
+                </p>
+              )}
               <Button
                 variant="outline"
                 size="lg"

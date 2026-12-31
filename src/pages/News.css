@@ -26,16 +26,48 @@
 .news-page__title {
   font-family: var(--font-serif);
   font-optical-sizing: auto;
-  font-size: clamp(2rem, 4vw, 3rem);
-  font-weight: 500;
+  font-size: clamp(3rem, 7vw, 5rem);
+  font-weight: 400;
   line-height: 1.1;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.04em;
   color: var(--clr-text);
 }
 
 .news-page__count {
   font-size: var(--text-sm);
   color: var(--clr-muted);
+}
+
+/* ─── Primeiro card, largo (F7) ───
+   Só o que difere do Destaque da Home; o resto vem de .news-card--featured.
+   O `.news-page` na frente também vence a regra de 720 px do NewsCard.css. */
+.news-page .news-card--featured {
+  grid-column: 1 / -1;
+}
+
+.news-page .news-card--featured .news-card__body {
+  padding: clamp(28px, 4vw, 52px);
+}
+
+.news-page .news-card--featured .news-card__title {
+  font-size: clamp(1.8rem, 3vw, 2.6rem);
+}
+
+.news-page .news-card--featured .news-card__excerpt {
+  -webkit-line-clamp: 3;
+}
+
+/* Bloco de carregamento do tamanho do card largo, para a página não pular. */
+.news-page .home-skeleton--featured {
+  grid-column: 1 / -1;
+  height: clamp(402px, 35vw, 478px);
+}
+
+.news-page__more-error {
+  color: var(--clr-error);
+  font-size: var(--text-sm);
+  text-align: center;
+  text-wrap: balance;
 }
 
 @media (max-width: 720px) {
@@ -45,5 +77,9 @@
   .news-page__header {
     padding-bottom: var(--sp-4);
     margin-bottom: var(--sp-6);
+  }
+  /* O card largo vira coluna: imagem em cima, texto embaixo. */
+  .news-page .home-skeleton--featured {
+    height: 590px;
   }
 }

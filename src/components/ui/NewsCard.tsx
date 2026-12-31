@@ -14,6 +14,9 @@ interface NewsCardProps {
   /** Nível do título do card. Em /noticias os cards vêm direto sob o h1 da
    *  página → h2 (evita salto h1→h3). Na Home ficam sob h2 de seção → h3 (default). */
   titleAs?: 'h2' | 'h3';
+  /** Imagem que abre a página (Destaque da Home, primeiro card de Notícias):
+   *  carrega já e na frente das outras. No máximo uma por tela. */
+  priority?: boolean;
   /** O link do card (o card inteiro), para receber o foco por código. */
   ref?: Ref<HTMLAnchorElement>;
 }
@@ -35,6 +38,7 @@ export function NewsCard({
   article,
   variant = 'default',
   titleAs = 'h3',
+  priority = false,
   ref,
 }: NewsCardProps) {
   const catVariant = categoryVariant(
@@ -60,7 +64,9 @@ export function NewsCard({
         <img
           src={article.cover_image ?? PLACEHOLDER_SVG}
           alt=""
-          loading="lazy"
+          {...(priority
+            ? { loading: 'eager', decoding: 'async', fetchPriority: 'high' }
+            : { loading: 'lazy' })}
           width={800}
           height={450}
         />

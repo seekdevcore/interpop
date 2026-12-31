@@ -70,6 +70,18 @@
   padding: var(--sp-10) 0;
 }
 
+/* Título à esquerda e subtítulo à direita, com uma linha embaixo (F7). */
+.home-featured__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp-1) var(--sp-4);
+  margin-bottom: var(--sp-6);
+  padding-bottom: var(--sp-3);
+  border-bottom: 1px solid var(--clr-border);
+}
+
 .home-featured__label {
   display: flex;
   align-items: center;
@@ -79,8 +91,13 @@
   text-transform: uppercase;
   letter-spacing: 0.1em;
   color: var(--clr-primary);
-  /* margin explícito: zera o default do <h2> (mantém só o espaço inferior). */
-  margin: 0 0 var(--sp-5);
+}
+
+.home-featured__note {
+  font-family: var(--font-serif);
+  font-size: var(--text-sm);
+  font-style: italic;
+  color: var(--clr-subtle);
 }
 
 .home-featured__dot {
@@ -118,9 +135,10 @@
 }
 
 .home-news__header {
-  display: flex;
-  align-items: baseline;
-  gap: var(--sp-3);
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 5px var(--sp-3);
   margin-bottom: var(--sp-6);
   padding-top: var(--sp-2);
   border-top: 2px solid var(--clr-primary);
@@ -132,14 +150,33 @@
   color: var(--clr-text);
 }
 
+.home-news__deck {
+  font-family: var(--font-serif);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+  text-wrap: balance;
+  color: var(--clr-muted);
+}
+
 .home-news__count {
   font-size: var(--text-sm);
   color: var(--clr-subtle);
 }
 
-/* Link de seta (ArrowLink): aqui só a posição. */
+/* Link de seta (ArrowLink): aqui só a posição, à direita do título e do
+   subtítulo. Em tela estreita fica só ao lado do título, e o subtítulo usa a
+   largura toda. */
 .home-news__see-all {
-  margin-left: auto;
+  grid-area: 1 / 2 / span 2;
+}
+
+@media (max-width: 720px) {
+  .home-news__see-all {
+    grid-row: 1;
+  }
+  .home-news__deck {
+    grid-column: 1 / -1;
+  }
 }
 
 /* ─── Filters ─── */
@@ -265,7 +302,9 @@
 /* ─── Load more ─── */
 .home-load-more {
   display: flex;
-  justify-content: center;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-3);
   margin-top: var(--sp-10);
 }
 

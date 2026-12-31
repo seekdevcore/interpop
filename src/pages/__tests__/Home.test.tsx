@@ -9,10 +9,11 @@
  */
 import type { ReactNode } from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import articleService from '@/services/articleService';
 import { loadSplitText } from '@/motion/splitText';
+import { makeArticle } from '@/test/articles';
 import { stubCanvas2d } from '@/test/canvas';
 import {
   gsapClock,
@@ -115,6 +116,81 @@ describe('Home — "Ver todas" de Últimas Notícias', () => {
       'aria-hidden',
       'true',
     );
+  });
+});
+
+/** Subtítulos das duas seções e a ordem das imagens (F7). */
+describe('Home — Destaque e Últimas Notícias (F7)', () => {
+  const withCover = (n: number, is_featured = false) =>
+    makeArticle(n, {
+      is_featured,
+      cover_image: `https://exemplo.test/${n}.webp`,
+    });
+
+  beforeEach(() => {
+    vi.mocked(articleService.list).mockResolvedValue({
+      data: { results: [withCover(1), withCover(2, true), withCover(3)] },
+    } as never);
+  });
+
+  it('cada seção tem um subtítulo, fora do nome do título', async () => {
+    render(
+      <MemoryRouter>
+        <Home />
+      </MemoryRouter>,
+    );
+    const destaque = await screen.findByRole('region', { name: 'Destaque' });
+    const ultimas = screen.getByRole('region', { name: 'Últimas Notícias' });
+    for (const [section, title, subtitle] of [
+      [destaque, 'Destaque', 'Uma história para começar'],
+      [
+        ultimas,
+        'Últimas Notícias',
+        'Novas análises sobre os movimentos culturais que redesenham o mundo.',
+      ],
+    ] as const) {
+      const h2 = within(section).getByRole('heading', { level: 2 });
+      expect(h2).toHaveAccessibleName(title);
+      const p = within(section).getByText(subtitle);
+      expect(p.tagName).toBe('P');
+      expect(h2).not.toContainElement(p);
+    }
+  });
+
+  it('só a imagem do Destaque vem antes; as do carrossel esperam', async () => {
+    render(
+      <MemoryRouter>
+        <Home />
+      </MemoryRouter>,
+    );
+    const destaque = await screen.findByRole('region', { name: 'Destaque' });
+    const hero = destaque.querySelector('img')!;
+    expect(hero).toHaveAttribute('src', 'https://exemplo.test/2.webp');
+    expect(hero).toHaveAttribute('loading', 'eager');
+    expect(hero).toHaveAttribute('fetchpriority', 'high');
+
+    const others = screen
+      .getByRole('region', { name: 'Últimas Notícias' })
+      .querySelectorAll('.news-card img');
+    expect(others.length).toBeGreaterThanOrEqual(2);
+    others.forEach((img) => {
+      expect(img).toHaveAttribute('loading', 'lazy');
+      expect(img).not.toHaveAttribute('fetchpriority');
+    });
+  });
+
+  it('sem matérias, não há Destaque nem o subtítulo dele', async () => {
+    vi.mocked(articleService.list).mockResolvedValue({
+      data: { results: [] },
+    } as never);
+    render(
+      <MemoryRouter>
+        <Home />
+      </MemoryRouter>,
+    );
+    await screen.findByText('Nenhum artigo disponível no momento.');
+    expect(screen.queryByRole('region', { name: 'Destaque' })).toBeNull();
+    expect(screen.queryByText('Uma história para começar')).toBeNull();
   });
 });
 
