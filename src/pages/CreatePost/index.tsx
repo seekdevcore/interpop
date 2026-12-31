@@ -196,7 +196,7 @@ export function CreatePost({ editingSlug }: CreatePostProps = {}) {
 
   const backLink = can('panel.access') ? (
     <ArrowLink to="/admin" direction="back">
-      Painel Admin
+      Painel
     </ArrowLink>
   ) : (
     <ArrowLink to="/" direction="back">

@@ -1,7 +1,7 @@
 /**
  * ArrowLink: o "link de seta" (Fatia 5 da réplica animada).
  *
- * Um componente só para "Voltar ao site", "Painel Admin", "Ver todas" e
+ * Um componente só para "Voltar ao site", "Painel", "Ver todas" e
  * "Falar com a redação". Antes eram quatro estilos soltos: dois <button>
  * que só navegavam e dois links com "→" no texto, que o leitor de tela lê
  * como "seta para a direita".
@@ -143,7 +143,7 @@ describe('ArrowLink — superfície e props', () => {
     const { container } = inRouter(
       <>
         <ArrowLink to="/" direction="back">
-          Painel Admin
+          Painel
         </ArrowLink>
         <ArrowLink to="/" direction="back" onDark>
           Voltar ao site

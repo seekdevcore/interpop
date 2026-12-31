@@ -8,6 +8,7 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import type { ApiUser } from '@/services/authService';
 import type { PermissionCode } from '@/services/permissionService';
@@ -57,7 +58,7 @@ describe('NavbarUserMenu — ícones', () => {
     mockAuth('admin');
     renderMenu();
 
-    for (const name of ['Meu perfil', 'Painel administrativo', 'Sair']) {
+    for (const name of ['Meu perfil', 'Painel', 'Sair']) {
       const item = screen.getByRole('menuitem', { name });
       expect(item.textContent).not.toMatch(GLYPH);
       const svg = item.querySelector('svg');
@@ -80,26 +81,25 @@ describe('NavbarUserMenu — ícones', () => {
     expect(badge.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
   });
 
-  it('editor vê o Painel administrativo; leitor não vê painel nem selo', () => {
+  it('editor vê o Painel; leitor não vê painel nem selo', () => {
     mockAuth('editor');
     const { unmount } = renderMenu();
     expect(
-      screen.getByRole('menuitem', { name: 'Painel administrativo' }),
+      screen.getByRole('menuitem', { name: 'Painel' }),
     ).toBeInTheDocument();
     unmount();
 
     mockAuth('user');
     renderMenu();
     expect(
-      screen.queryByRole('menuitem', { name: 'Painel administrativo' }),
+      screen.queryByRole('menuitem', { name: 'Painel' }),
     ).not.toBeInTheDocument();
     expect(screen.queryByText('Leitor')).not.toBeInTheDocument();
   });
 });
 
 describe('NavbarUserMenu — entrada no Painel', () => {
-  const link = () =>
-    screen.queryByRole('menuitem', { name: 'Painel administrativo' });
+  const link = () => screen.queryByRole('menuitem', { name: 'Painel' });
 
   it.each([
     ['dev', true],
@@ -116,5 +116,51 @@ describe('NavbarUserMenu — entrada no Painel', () => {
     mockAuth('editor', ['articles.create', 'articles.manage_own']);
     renderMenu();
     expect(link()).toBeNull();
+  });
+});
+
+describe('NavbarUserMenu — sair com o teclado', () => {
+  it('Tab entre os itens mantém aberto; Tab para fora fecha', async () => {
+    mockAuth('editor');
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter>
+        <NavbarUserMenu />
+        <a href="#materia">Matéria</a>
+      </MemoryRouter>,
+    );
+    const trigger = screen.getByRole('button', { name: /Menu do usuário/ });
+    await user.click(trigger);
+    for (const name of ['Meu perfil', 'Painel', 'Sair']) {
+      await user.tab();
+      expect(screen.getByRole('menuitem', { name })).toHaveFocus();
+      expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    }
+
+    await user.tab();
+    expect(screen.getByText('Matéria')).toHaveFocus();
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+  });
+});
+
+describe('NavbarUserMenu — nome completo', () => {
+  it('no botão, o primeiro e o segundo nome; no cabeçalho, o nome inteiro', () => {
+    const names = {
+      first_name: 'Maria Aparecida do Nascimento',
+      last_name: 'Lima',
+      full_name: 'Maria Aparecida do Nascimento Lima',
+    };
+    vi.mocked(useAuth).mockReturnValue(
+      fakeAuth({ user: { role: 'user', avatar_initial: 'M', ...names } }),
+    );
+    renderMenu();
+    // O nome acessível contém o texto visível (WCAG 2.5.3).
+    const trigger = screen.getByRole('button', {
+      name: 'Menu do usuário Maria Aparecida',
+    });
+    expect(within(trigger).getByText('Maria Aparecida')).toBeInTheDocument();
+    expect(
+      within(screen.getByRole('menu')).getByText(names.full_name),
+    ).toBeInTheDocument();
   });
 });
