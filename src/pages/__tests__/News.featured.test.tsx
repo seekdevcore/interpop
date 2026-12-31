@@ -6,7 +6,7 @@
  */
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import articleService from '@/services/articleService';
@@ -121,7 +121,8 @@ describe('News — primeiro card largo', () => {
     renderNews();
     await card(1);
     await user.click(screen.getByRole('button', { name: 'Ver mais notícias' }));
-    expect(await card(3)).toHaveFocus();
+    const novo = await card(3);
+    await waitFor(() => expect(novo).toHaveFocus());
     expect(wide()).toEqual([true, false, false, false]);
     expect(first()).toEqual([true, false, false, false]);
   });

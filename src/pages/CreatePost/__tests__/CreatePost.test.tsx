@@ -7,7 +7,7 @@
  * aria-hidden.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
@@ -260,7 +260,7 @@ describe('Depois de salvar', () => {
       level: 1,
       name: 'Alterações salvas!',
     });
-    expect(title).toHaveFocus();
+    await waitFor(() => expect(title).toHaveFocus());
     const main = screen.getByRole('main');
     expect(main).toHaveTextContent('já aparece atualizada para os leitores');
     expect(main).not.toHaveTextContent('enviada');
