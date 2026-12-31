@@ -292,7 +292,7 @@ def test_falha_de_rede_ao_buscar_certificados_da_resposta_neutra(keys, _ambiente
 # ── Filtro antes da rede (revisão de segurança, G-03) ────────────────────────
 # Qualquer coisa sem a forma de um JWT do Google é recusada antes de buscar os
 # certificados. Sem o filtro, cada lixo fazia uma ida à rede de até 8 s, com o
-# worker parado, e o limite de tentativas é contornável com X-Forwarded-For.
+# worker parado, e o limite de tentativas não basta contra muitos IPs.
 
 def _seg(raw: bytes) -> str:
     return base64.urlsafe_b64encode(raw).rstrip(b'=').decode()

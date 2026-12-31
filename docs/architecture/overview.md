@@ -54,7 +54,7 @@ Detalhes de dependências: `backend/pyproject.toml` (Python), `package.json` (No
                                                        [Celery beat]
 ```
 
-- **Cloudflare** absorve DDoS, popula `CF-Connecting-IP` consumido pelo nginx → Django via `X-Forwarded-For` (extraído em `apps.audit.utils.get_client_ip`).
+- **Cloudflare** absorve DDoS, popula `CF-Connecting-IP` consumido pelo nginx, que manda o IP real ao Django em `X-Real-IP` (lido em `apps.audit.utils.get_client_ip`).
 - **nginx** termina TLS, injeta HSTS, serve SPA (dist do Vite) em `/` e proxy_pass `/api/` para gunicorn.
 - **gunicorn** roda Django via systemd; restart automático.
 - **Celery worker** e **beat** rodam em processos systemd separados; broker Redis local.

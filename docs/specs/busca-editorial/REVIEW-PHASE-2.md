@@ -72,7 +72,7 @@ A Fase 2 entrega os 12 invariantes com fidelidade alta (CTE Postgres correta, cu
 - **F2-W-01** `services.py:371-383` — `_explain_estimate` re-executa SQL como EXPLAIN no caminho quente (10-50ms planning de CTE). Cachear por `(q_norm, filtros)` 60s.
 - **F2-W-02** `services.py:293-305` — `_article_to_result(article, score=score)` usa `article.published_at` do ORM, não da CTE — race condition pode dessincronizar com cursor (Inv #1 vulnerável). Passar `_pub` da CTE.
 - **F2-W-03** `services.py:223,341,350,371` — `_query_postgres` e helpers Postgres com `# pragma: no cover`; sem CI Postgres, **0% real** sobre o núcleo. `test_uses_plainto_tsquery_not_to_tsquery` PULA em SQLite-dev → verde falso.
-- **F2-W-04** `throttles.py:24-32` — `AnonRateThrottle` confia em X-Forwarded-For; confirmar `NUM_PROXIES` em production.py + documentar dependência CF-Connecting-IP/Nginx.
+- **F2-W-04** `throttles.py:24-32` — `AnonRateThrottle` confia em X-Forwarded-For; confirmar `NUM_PROXIES` em production.py + documentar dependência CF-Connecting-IP/Nginx. ✅ Fechado em 2026-12-27: `NUM_PROXIES = 1`.
 - **F2-W-05** `utils.py:44` (`\w` Python ASCII default) vs `serializers.py:31` (whitelist `À-ſ`) — divergência simétrica latente; extrair `ALLOWED_Q_CHARSET` para constante única.
 - **F2-W-06** `cache.py:128-132` — `cache.clear()` em fallback apaga TODO cache (sessions, throttle DRF). Restringir a `DEBUG=True` ou raise.
 - **F2-W-07** `migrations/0005_*.py:38-41` — `ALTER TABLE ... ENABLE ALWAYS TRIGGER` sem `IF EXISTS`/DO-block quebra idempotência das migrations 0001-0004.

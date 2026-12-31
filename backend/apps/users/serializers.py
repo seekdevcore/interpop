@@ -8,6 +8,7 @@ from rest_framework import serializers
 
 from .access import user_can
 from .avatar import process_avatar
+from .lockout import clear_account_failures
 from .models import PasswordResetToken, User
 from .permission_catalog import PERMISSIONS
 
@@ -114,6 +115,7 @@ class LoginSerializer(serializers.Serializer):
             raise serializers.ValidationError('Conta desativada.')
         if user.is_banned:
             raise serializers.ValidationError('Conta suspensa.')
+        clear_account_failures(user.email)
         data['user'] = user
         return data
 
@@ -270,6 +272,8 @@ class PasswordResetConfirmSerializer(serializers.Serializer):
             # usuário reseta porque suspeita de invasão — atacante autenticado
             # em outro device é cortado imediatamente.
             blacklist_all_user_tokens(user)
+            # Quem esqueceu a senha costuma ter travado a conta tentando.
+            clear_account_failures(user.email)
             return user
 
 

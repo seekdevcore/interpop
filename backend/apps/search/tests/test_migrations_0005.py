@@ -83,7 +83,7 @@ def test_remove_trigger_is_enable_always() -> None:
 
 
 @pytest.mark.requires_postgres
-@pytest.mark.django_db(transaction=True)
+@pytest.mark.django_db
 def test_trigger_fires_under_replica_role(admin_user) -> None:
     """Funcional — sob ``session_replication_role='replica'``, o INSERT em
     artigo publicado AINDA popula ``search_index`` (porque a trigger é ALWAYS).
@@ -103,7 +103,10 @@ def test_trigger_fires_under_replica_role(admin_user) -> None:
 
     # Simula atacante / replica session
     with connection.cursor() as cur:
+        # SET LOCAL só vale dentro de uma transação: aqui, a do próprio teste.
         cur.execute("SET LOCAL session_replication_role = 'replica';")
+        cur.execute('SHOW session_replication_role;')
+        assert cur.fetchone()[0] == 'replica', 'a sessão não entrou em modo réplica'
         # INSERT direto via SQL (Django ORM via SET LOCAL é tricky em mesma tx)
         article_id = uuid.uuid4()
         cur.execute(

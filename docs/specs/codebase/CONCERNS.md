@@ -52,7 +52,7 @@
 - **O QUE:** `backend/config/settings/base.py:206` — `AXES_LOCKOUT_PARAMETERS = ['ip_address', 'username']`. Rate por (IP+username) significa que atacante com 5k IPs residenciais (DigitalOcean droplet farm, proxy pool) pode fazer 5 × 5000 = **25k tentativas / 30 min** contra o mesmo username sem trigger global.
 - **IMPACTO:** brute-force distribuído contra alvo conhecido (ex.: `gabriel`) viável. ScopedRateThrottle `auth: 10/minute` em `LoginView` (`users/views.py:32-33`) ajuda mas escala por IP/anon — mesma fraqueza.
 - **MITIGAR:** adicionar throttle global por username (`SearchGlobalThrottle` em `apps/search/throttles.py` é o pattern já vivo no projeto — replicar para login). Considerar Cloudflare Turnstile em `/login` após N tentativas, não só em newsletter.
-- **STATUS:** mitigado parcial por `ScopedRateThrottle 'auth' 10/min`, mas defesa única.
+- **STATUS:** ✅ FECHADO no PR #89 (2026-12-30). A conta trava com 5 erros vindos de qualquer IP (`apps/users/lockout.py`). Troca aceita: quem sabe o e-mail de alguém consegue travar o login por senha dessa conta por 30 min; redefinir a senha pelo e-mail libera.
 
 ### S-06 — `view_count` bucket vazaentre workers gunicorn (LocMemCache per-process)
 
@@ -171,7 +171,7 @@
 - **CONFIRMADO:** `apps/audit/middleware.py:21` — `_SKIP_PATHS = frozenset({'/api/v1/auth/refresh/', '/admin/'})`. `/refresh` skip faz sentido (não-state-changing semanticamente, faz audit explodir em volume). `/admin/` skip é mais preocupante — auditar mudanças via admin é exatamente o que LGPD pede.
 - **IMPACTO:** ações de admin via Django admin (mudar role, banir, deletar artigo) **não geram AuditLog**. Compliance LGPD (rastreabilidade de tratamento de dados) tem gap. Django admin tem `LogEntry` próprio, mas não no mesmo formato do AuditLog.
 - **MITIGAR:** decidir — manter skip e usar `django.contrib.admin.models.LogEntry` para investigação de admin; OU remover skip e aceitar overhead. Documentar a decisão em ADR.
-- **STATUS:** débito de auditoria LGPD; trade-off não-explícito.
+- **STATUS:** ✅ FECHADO no PR #89 (2026-12-30). O skip saiu. Ele nem valia: o admin fica em `/django-admin/`, então as escritas já eram gravadas. Um teste garante que todo caminho ignorado existe.
 
 ---
 
@@ -285,7 +285,7 @@
 13. **Repo transferido de `GabeMarques-Intetsu` → `seekdevcore`** — remote local pode estar desatualizado, funciona via redirect mas atualize `git remote set-url`.
 14. **Cache do search invalida com `cache.clear()` global em LocMem** (`apps/search/cache.py:131`). Em prod sem Redis = catástrofe de hit rate.
 15. **`is_featured` único** — `apps/articles/models.py:78-92` faz update em massa para desmarcar outros. Side effect silencioso ao salvar.
-16. **`AuditLog` ignora `/admin/`** — `apps/audit/middleware.py:21`. Mudanças via Django admin não aparecem na trilha de auditoria custom. Use `LogEntry` nativo para investigar.
+16. **`AuditLog` guarda a escrita feita no Django admin**, mas só método, caminho, status, pessoa e IP. O que mudou em cada campo está no `LogEntry` nativo.
 17. **`AuditLog.user_agent` truncado em 500 chars** — `apps/audit/middleware.py:82`. UA realmente longos (alguns bots Apple) ficam mutilados — pode atrapalhar fingerprint.
 18. **`OG middleware` intercepta `/noticia/<slug>` para crawlers sociais** — `apps/articles/og_middleware.py`. Confundir-se ao debugar response: testar com `User-Agent: WhatsApp` ≠ teste regular.
 19. **Throttle scopes do search são tier-aware mas legados** — `apps/search/throttles.py` documenta cascateamento; cuidado ao adicionar novo scope.
@@ -302,7 +302,7 @@
 
 | App          | Status     | Débitos identificados                                                                                                                                                                                                                        |
 | ------------ | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `users`      | ✅ Estável | S-02 (JWT_SIGNING_KEY fallback `SECRET_KEY`); S-04 (sem 2FA); S-05 (axes só IP+user); S-08 (sem `cycle_key` pós-login).                                                                                                                      |
+| `users`      | ✅ Estável | S-02 (JWT_SIGNING_KEY fallback `SECRET_KEY`); S-04 (sem 2FA); S-08 (sem `cycle_key` pós-login).                                                                                                                                              |
 | `articles`   | 🟡 OK      | S-01 (body não sanitizado backend); S-06/P-01 (view_count bucket vaza entre workers); D-07 (lógica em view, não service); `is_featured` race em multi-save concorrente mitigado por `transaction.atomic` mas vale auditar.                   |
 | `comments`   | 🟡 OK      | S-01 (content não sanitizado); D-04 (índice redundante `CommentLike`); soft-delete cleanup policy não documentada (sem cron de purge de `is_deleted=True` antigo).                                                                           |
 | `moderation` | 🟡 OK      | BanRequest workflow precisa runbook de "como editor solicita ban → admin aprova"; risco de queue sem SLA visível.                                                                                                                            |
@@ -336,20 +336,20 @@ Estes são padrões que existem **hoje** no codebase mas **não** devem ser usad
 
 ## Defense-in-depth audit (CIA × controle)
 
-| Ativo                  | Controle 1                                 | Controle 2                                 | Gap?                                             |
-| ---------------------- | ------------------------------------------ | ------------------------------------------ | ------------------------------------------------ |
-| Senha de usuário       | Argon2 hasher (`base.py:106`)              | django-axes (5 fail/30min)                 | Sim — sem 2FA (S-04), throttle só por IP (S-05). |
-| JWT signing            | `JWT_SIGNING_KEY` env                      | `SECRET_KEY` fallback (`base.py:150`)      | Sim — fallback compartilhado (S-02).             |
-| Cursor de busca HMAC   | `SEARCH_CURSOR_HMAC_SECRET` env            | Hard-fail em prod (`production.py:18-23`)  | Não — fechado em `96cdad5`.                      |
-| HTTPS                  | nginx + Let's Encrypt                      | `SECURE_SSL_REDIRECT` (`production.py:50`) | Não.                                             |
-| HSTS                   | `SECURE_HSTS_*` 1 ano (`production.py:51`) | Preload (`SECURE_HSTS_PRELOAD = True`)     | Não.                                             |
-| XSS                    | React escapa por default                   | (nenhum) — sem sanitização backend         | **Sim** — defesa única (S-01).                   |
-| CSRF                   | `CsrfViewMiddleware`                       | `SameSite=Lax` cookie                      | Não — adequado para state-change.                |
-| Click-jacking          | `X_FRAME_OPTIONS=DENY`                     | CSP `frame-ancestors 'none'`               | Não.                                             |
-| Brute-force login      | django-axes                                | `ScopedRateThrottle 'auth: 10/min'`        | Parcial — distribuído ainda passa (S-05).        |
-| Inflação de view_count | LocMem bucket 5min (`views.py:109`)        | (nenhum) — vaza entre workers              | **Sim** — defesa única (S-06).                   |
-| AuditLog integridade   | `try/except` não-bloqueante                | (nenhum) — sem assinatura, sem WORM        | Sim — atacante com DB write apaga rastro.        |
-| LGPD retenção          | (nenhum) — sem TTL declarado               | (nenhum)                                   | **Sim** — gap O-06.                              |
+| Ativo                  | Controle 1                                 | Controle 2                                 | Gap?                                      |
+| ---------------------- | ------------------------------------------ | ------------------------------------------ | ----------------------------------------- |
+| Senha de usuário       | Argon2 hasher (`base.py:106`)              | django-axes (5 fail/30min)                 | Sim — sem 2FA (S-04).                     |
+| JWT signing            | `JWT_SIGNING_KEY` env                      | `SECRET_KEY` fallback (`base.py:150`)      | Sim — fallback compartilhado (S-02).      |
+| Cursor de busca HMAC   | `SEARCH_CURSOR_HMAC_SECRET` env            | Hard-fail em prod (`production.py:18-23`)  | Não — fechado em `96cdad5`.               |
+| HTTPS                  | nginx + Let's Encrypt                      | `SECURE_SSL_REDIRECT` (`production.py:50`) | Não.                                      |
+| HSTS                   | `SECURE_HSTS_*` 1 ano (`production.py:51`) | Preload (`SECURE_HSTS_PRELOAD = True`)     | Não.                                      |
+| XSS                    | React escapa por default                   | (nenhum) — sem sanitização backend         | **Sim** — defesa única (S-01).            |
+| CSRF                   | `CsrfViewMiddleware`                       | `SameSite=Lax` cookie                      | Não — adequado para state-change.         |
+| Click-jacking          | `X_FRAME_OPTIONS=DENY`                     | CSP `frame-ancestors 'none'`               | Não.                                      |
+| Brute-force login      | django-axes                                | `ScopedRateThrottle 'auth: 10/min'`        | Não — a conta trava de qualquer IP.       |
+| Inflação de view_count | LocMem bucket 5min (`views.py:109`)        | (nenhum) — vaza entre workers              | **Sim** — defesa única (S-06).            |
+| AuditLog integridade   | `try/except` não-bloqueante                | (nenhum) — sem assinatura, sem WORM        | Sim — atacante com DB write apaga rastro. |
+| LGPD retenção          | (nenhum) — sem TTL declarado               | (nenhum)                                   | **Sim** — gap O-06.                       |
 
 ## Cross-references
 

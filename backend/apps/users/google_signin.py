@@ -87,7 +87,7 @@ CLOCK_SKEW_SECONDS = 10
 # ── Cache dos certificados do Google (revisão de segurança do PR #79, G-03) ──
 # A `google-auth` busca os certificados a CADA verificação, antes de olhar o
 # token. Sem cache, cada POST (até lixo) prendia um worker por até 8 s, e o
-# limite de tentativas se contorna trocando o X-Forwarded-For. O Google manda
+# limite de tentativas não basta contra muitos IPs. O Google manda
 # `Cache-Control: max-age` (umas 6 horas) e publica a chave nova antes de
 # usá-la, então guardar pelo `max-age` é o que ele mesmo recomenda.
 CERTS_URL = id_token._GOOGLE_OAUTH2_CERTS_URL

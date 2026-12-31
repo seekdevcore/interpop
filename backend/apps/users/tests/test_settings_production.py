@@ -18,6 +18,7 @@ porque settings já está carregado pela sessão pytest atual e
 from __future__ import annotations
 
 import os
+import re
 import subprocess
 import sys
 import textwrap
@@ -121,3 +122,48 @@ def test_production_settings_accept_distinct_jwt_signing_key():
         f'rc={result.returncode}\nstdout={result.stdout}\nstderr={result.stderr}'
     )
     assert 'OK' in result.stdout
+
+
+# ── Arquivos estáticos e IP atrás do Nginx ────────────────────────────────────
+
+def _rodar_em_producao(codigo: str, **env_extra) -> subprocess.CompletedProcess:
+    env = {**_base_env(), 'JWT_SIGNING_KEY': 'distinta-da-secret-key', **env_extra}
+    return subprocess.run(
+        [sys.executable, '-c', 'import django; django.setup()\n' + textwrap.dedent(codigo)],
+        capture_output=True, text=True, env=env, cwd=str(_BACKEND_ROOT), timeout=60,
+    )
+
+
+def test_producao_comprime_e_da_nome_com_hash_aos_estaticos(tmp_path):
+    """O Django 5.1 removeu `STATICFILES_STORAGE`: a configuração era ignorada
+    em silêncio, e o Nginx serve `/static/` com um ano de cache `immutable`.
+    Sem o hash no nome, quem já visitou o admin fica com o CSS velho."""
+    result = _rodar_em_producao(
+        f"""
+        from django.conf import settings
+        from django.core.management import call_command
+        from django.templatetags.static import static
+        settings.STATIC_ROOT = {str(tmp_path)!r}
+        call_command('collectstatic', interactive=False, verbosity=0)
+        print('URL:' + static('admin/css/base.css'))
+        """
+    )
+    assert result.returncode == 0, result.stderr
+    url = result.stdout.split('URL:')[1].strip()
+    assert re.fullmatch(r'/static/admin/css/base\.[0-9a-f]{12}\.css', url), url
+    servido = tmp_path / url.removeprefix('/static/')
+    assert servido.is_file()
+    assert servido.with_name(servido.name + '.gz').is_file()
+
+
+def test_producao_le_o_ip_do_cabecalho_do_nginx():
+    result = _rodar_em_producao(
+        """
+        from django.conf import settings
+        from rest_framework.settings import api_settings
+        print(settings.CLIENT_IP_HEADER, api_settings.NUM_PROXIES,
+              api_settings.DEFAULT_THROTTLE_RATES['auth'])
+        """
+    )
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.split() == ['HTTP_X_REAL_IP', '1', '10/minute']

@@ -2,10 +2,9 @@
 
 Cenário (Postgres-only — `SHOW statement_timeout` não é portátil):
 
-Em autocommit, cada `with connection.cursor()` abre uma TX implícita
-própria. `SET LOCAL statement_timeout = '500ms'` aplicado em um cursor
-era VÁLIDO só durante esse `with` — o main query, rodado em OUTRO cursor
-abria nova TX e perdia o cap. Invariante #12 quebrada em runtime.
+Em autocommit, cada comando é uma TX própria. `SET LOCAL statement_timeout
+= '500ms'` valia só durante ele mesmo, e o main query, logo depois, rodava
+sem o cap. Invariante #12 quebrada em runtime.
 
 Fix (commit que entrega F2-B-01): `_query_postgres` é
 `@transaction.atomic`. Todos os cursores aninhados (statement_timeout,
@@ -21,15 +20,25 @@ cap).
 from __future__ import annotations
 
 import pytest
+from django.apps import apps
 from django.db import connection, transaction
 
+pytestmark = [
+    pytest.mark.requires_postgres,
+    # `available_apps` faz a limpeza usar TRUNCATE ... CASCADE: a search_index
+    # nasce de SQL próprio, o Django não a conhece e ela aponta para articles.
+    pytest.mark.django_db(
+        transaction=True, available_apps=[app.name for app in apps.get_app_configs()],
+    ),
+    pytest.mark.skipif(
+        connection.vendor != 'postgresql',
+        reason='Postgres-only: SHOW statement_timeout não é portátil',
+    ),
+]
 
-@pytest.mark.requires_postgres
-@pytest.mark.django_db(transaction=True)
+
 def test_set_local_statement_timeout_persists_across_cursors_inside_tx():
     """Dentro de transaction.atomic, SET LOCAL aplica ao TX inteiro."""
-    if connection.vendor != 'postgresql':
-        pytest.skip('Postgres-only — SHOW statement_timeout não é portátil')
     target_ms = 500
 
     with transaction.atomic():
@@ -57,32 +66,18 @@ def test_set_local_statement_timeout_persists_across_cursors_inside_tx():
     )
 
 
-@pytest.mark.requires_postgres
-@pytest.mark.django_db(transaction=True)
-def test_set_local_statement_timeout_dies_outside_tx():
-    """Defensivo — confirma o bug original (sem @transaction.atomic).
+def test_set_local_statement_timeout_does_nothing_outside_tx():
+    """O defeito original, sem ``@transaction.atomic``.
 
-    Documenta o motivo do fix: prova que sem TX explícita, o SET LOCAL
-    morre quando o cursor fecha. Esse teste é a "evidência negativa" que
-    justifica `@transaction.atomic` em `_query_postgres`.
+    Em autocommit cada comando é a sua própria transação: o SET LOCAL acaba
+    junto com ele, e a consulta seguinte roda sem limite, mesmo no mesmo cursor.
     """
-    if connection.vendor != 'postgresql':
-        pytest.skip('Postgres-only — SHOW statement_timeout não é portátil')
-    # 1º cursor: implicit TX. Set + read no MESMO cursor → vê o valor.
-    with connection.cursor() as cur1:
-        cur1.execute("SET LOCAL statement_timeout = '500ms';")
-        cur1.execute('SHOW statement_timeout;')
-        value_in_setter = cur1.fetchone()[0]
+    with connection.cursor() as cur:
+        cur.execute('SHOW statement_timeout;')
+        default = cur.fetchone()[0]
+        cur.execute("SET LOCAL statement_timeout = '500ms';")
+        cur.execute('SHOW statement_timeout;')
+        after_set_local = cur.fetchone()[0]
 
-    # 2º cursor: implicit TX nova → não vê o SET LOCAL antigo.
-    with connection.cursor() as cur2:
-        cur2.execute('SHOW statement_timeout;')
-        value_after_cursor_closed = cur2.fetchone()[0]
-
-    assert '500' in value_in_setter
-    # Confirma o bug que foi corrigido: cap perdido fora da TX explícita.
-    assert value_after_cursor_closed != value_in_setter, (
-        'Reproducao do bug F2-B-01: SET LOCAL devia morrer ao trocar de TX '
-        'implicita. Se este assert falhar, o autocommit do Django mudou '
-        'comportamento e o fix pode nao ser mais necessario — revisar.'
-    )
+    assert default != '500ms'
+    assert after_set_local == default

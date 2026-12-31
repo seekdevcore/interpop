@@ -94,7 +94,7 @@ Trade-off honesto: este requisito existe **antes** de Sprint 1 ter formalizado o
 
 - **Endpoint público de leitura de AuditLog**: fora de escopo. Investigação é feita pelo administrador via Django admin (`/admin/audit/auditlog/`) ou shell. Decisão consciente — AuditLog é insumo de incident response, não produto. Trade-off: se LGPD-DSAR exigir mostrar histórico ao próprio titular, esse gap reabre (decisão pendente em DESIGN §10 Q5).
 - **Captura via signals Django**: rejeitada em favor de middleware HTTP-method-driven. Trade-off: mudanças via `manage.py shell`, management command ou fixture-load **não** aparecem em AuditLog (DESIGN §3.1).
-- **Skip de `/admin/`**: AuditLogMiddleware ignora `/admin/` — mudanças via Django admin **não** aparecem em AuditLog custom; ficam em `django.contrib.admin.models.LogEntry` (formato divergente). Decisão pendente DESIGN §10 Q9 — gap LGPD-relevante.
+- **Detalhe por campo no Django admin**: a escrita em `/django-admin/` entra no AuditLog (método, caminho, status, pessoa e IP). O que mudou em cada campo fica no `django.contrib.admin.models.LogEntry`.
 - **2FA para staff**: separado deste RF. Backlog dedicado a definir (não cobrir aqui evita inflar escopo).
 - **`target_repr` e `metadata` no AuditLog**: campos existem no schema mas **nunca** são populados na prática hoje (DESIGN §8 D-AUD-04). Decisão "implementar de fato vs. remover do schema" pendente — vinculada ao refactor de Sprint 9+.
 
