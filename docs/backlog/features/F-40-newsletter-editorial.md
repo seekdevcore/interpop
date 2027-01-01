@@ -10,7 +10,7 @@
 
 ## Descrição (visão de produto)
 
-Leitor (anônimo ou autenticado) digita seu email num formulário público (footer do site, modal de fim de artigo) e clica em "Inscrever". Sistema confirma na hora ("Inscrição realizada com sucesso!") e dispara em background um **email de boas-vindas** com link único de descadastro.
+Leitor (anônimo ou autenticado) digita seu email num formulário público: o convite acima do rodapé (botão "Inscreva-se") ou a página `/newsletter` (botão "Assinar"). Sistema confirma na hora ("Inscrição realizada com sucesso!") e dispara em background um **email de boas-vindas** com link único de descadastro.
 
 A partir desse momento, **toda sexta-feira às 9h de Brasília**, o leitor recebe um e-mail com as matérias publicadas na semana: título, resumo, autor, editoria, capa e link de cada uma. Semana sem matéria não gera e-mail. Quando quiser cancelar, basta clicar no link de descadastro presente em qualquer email — uma única ação resolve, sem precisar logar.
 
@@ -66,7 +66,7 @@ Esta Feature é a **fundação completa do canal newsletter** — F-41 (bounce +
 ### US40.1 — Leitor anônimo cadastra email para receber newsletter
 
 > **Como** leitor anônimo do Interpop (sem conta no site)
-> **Quero** digitar meu email no footer e receber um confirmação por email
+> **Quero** digitar meu email no convite acima do rodapé, ou na página `/newsletter`, e receber um confirmação por email
 > **Para** garantir que serei avisado de novas matérias sem precisar voltar manualmente.
 
 - **Prioridade**: 🔴 Imediato (canal owned — base de retenção)
@@ -85,10 +85,10 @@ Funcionalidade: Cadastro de leitor anônimo na newsletter
   Para receber novos artigos sem precisar voltar manualmente ao site
 
 Cenário: Inscrição inédita com email válido (caminho feliz)
-  Dado que estou no footer do site
+  Dado que estou no convite da newsletter, acima do rodapé
   E que ainda não estou inscrito na newsletter
   Quando preencho "leitor@exemplo.com" no campo de email
-  E clico em "Inscrever"
+  E clico em "Inscreva-se"
   Então vejo a mensagem "Inscrição realizada com sucesso!"
   E uma nova linha em "newsletter_subscribers" é criada com is_active=True
   E subscribed_at recebe o timestamp atual
@@ -98,7 +98,7 @@ Cenário: Inscrição inédita com email válido (caminho feliz)
 Cenário: Inscrição com email já existente e ativo
   Dado que "leitor@exemplo.com" já está inscrito com is_active=True
   Quando preencho o mesmo email novamente
-  E clico em "Inscrever"
+  E clico em "Inscreva-se"
   Então vejo a mensagem "E-mail já inscrito e reativado."
   E nenhuma nova linha é criada (constraint unique respeitada)
   E o welcome email é re-enviado mesmo assim
@@ -106,16 +106,16 @@ Cenário: Inscrição com email já existente e ativo
 Cenário: Reativação de inscrição cancelada anteriormente
   Dado que "leitor@exemplo.com" estava com is_active=False (já tinha cancelado)
   Quando preencho o mesmo email novamente
-  E clico em "Inscrever"
+  E clico em "Inscreva-se"
   Então vejo a mensagem "E-mail já inscrito e reativado."
   E is_active passa para True
   E o unsubscribe_token original é preservado (mesmo UUID de antes)
   E subscribed_at NÃO é atualizado (carimbo do opt-in original)
 
 Cenário: Email normalizado antes do lookup
-  Dado que estou no footer do site
+  Dado que estou no convite da newsletter, acima do rodapé
   Quando preencho "  LEITOR@Exemplo.com  " (com espaços e maiúsculas)
-  E clico em "Inscrever"
+  E clico em "Inscreva-se"
   Então o email gravado no DB é "leitor@exemplo.com" (lowercase + trim)
   E uma busca por "leitor@exemplo.com" encontra esse registro
 ```
@@ -222,7 +222,7 @@ Cenário: Double-unsubscribe retorna 400 amigável (não 500)
 
 Cenário: Token preservado permite re-subscribe completo
   Dado que sou subscriber cancelado (is_active=False, token "abc-123-uuid")
-  Quando faço novo subscribe com o mesmo email no footer
+  Quando faço novo subscribe com o mesmo email no convite acima do rodapé
   Então is_active volta para True
   E meu unsubscribe_token continua "abc-123-uuid" (PRESERVADO)
   E o link da newsletter velha que recebi 6 meses atrás ainda funciona
@@ -344,4 +344,4 @@ Cenário (RFC 8058 ausente — GAP-3): Gmail não mostra botão nativo de cancel
 
 ---
 
-_F-40 documentada retroativamente em 2026-06-09 (chore/docs-reorg) e atualizada em 2026-12-31 para o resumo semanal (fatia 8a, ADR-059). **Próxima ação recomendada**: trocar o Gmail por um provedor de envio em massa antes de a lista chegar a cerca de 400 inscritos ativos._
+_F-40 documentada retroativamente em 2026-06-09 (chore/docs-reorg) e atualizada em 2026-12-31 para o resumo semanal (fatia 8a, ADR-059) e em 2027-01-01 para os formulários de inscrição de hoje (fatia 8b). **Próxima ação recomendada**: trocar o Gmail por um provedor de envio em massa antes de a lista chegar a cerca de 400 inscritos ativos._

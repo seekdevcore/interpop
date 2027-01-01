@@ -26,6 +26,8 @@ type Ground = string | string[];
 const PAGE = ['--clr-bg', '--clr-surface'];
 const TINTS = ['--clr-primary-50', '--clr-primary-100'];
 const PANELS = ['--clr-panel', '--clr-panel-raised', '--clr-panel-band'];
+/** Campo e caixa de confirmação do cartão da página Newsletter. */
+const SIGNUP_BOX = ['--clr-on-panel-08', '--clr-panel-raised'];
 const NAVBAR = ['--clr-navbar-bg', '--clr-bg'];
 /** Faixa do convite da newsletter, acima do rodapé. */
 const INVITE = '--clr-accent-soft';
@@ -61,15 +63,15 @@ const GROUNDS: Record<string, Ground[]> = {
   '--clr-cat-literatura': PAGE,
   '--clr-cat-cultura-digital': PAGE,
 
-  '--clr-on-panel': PANELS,
+  '--clr-on-panel': [...PANELS, SIGNUP_BOX],
   '--clr-on-panel-90': PANELS,
   '--clr-on-panel-85': PANELS,
   '--clr-on-panel-80': PANELS,
   '--clr-on-panel-70': PANELS,
   '--clr-on-panel-65': PANELS,
   '--clr-on-panel-60': PANELS,
-  '--clr-accent': ['--clr-panel-band'],
-  '--clr-panel-placeholder': [['--clr-on-panel-08', '--clr-panel-raised']],
+  '--clr-accent': ['--clr-panel-band', '--clr-panel-raised'],
+  '--clr-panel-placeholder': [SIGNUP_BOX],
   '--clr-on-panel-error': PANELS,
   '--clr-on-panel-error-80': PANELS,
   '--clr-on-panel-alert': PANELS,

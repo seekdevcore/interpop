@@ -68,12 +68,12 @@ describe('Convite da newsletter — o que mostra', () => {
     ).toContainElement(title);
   });
 
-  it('não promete resumo semanal enquanto o envio é por matéria', () => {
+  it('promete o resumo semanal, que é o que o e-mail entrega (ADR-059)', () => {
     const { container } = setup();
+    expect(screen.getByText('Newsletter semanal')).toBeInTheDocument();
     expect(container).toHaveTextContent(
-      'As análises que publicamos sobre cultura, poder e política internacional, direto na sua caixa de entrada.',
+      'Uma vez por semana, as análises que publicamos sobre cultura, poder e política internacional.',
     );
-    expect(container).not.toHaveTextContent(/seman/i);
   });
 
   it('leva à página que explica a newsletter', () => {

@@ -55,7 +55,7 @@ export function NewsletterInvite() {
     <section className="invite" aria-labelledby="invite-title">
       <div className="container invite__inner">
         <div>
-          <p className="invite__eyebrow">Newsletter</p>
+          <p className="invite__eyebrow">Newsletter semanal</p>
           <h2 id="invite-title" className="invite__title">
             O mundo não para.
             <br />
@@ -65,8 +65,8 @@ export function NewsletterInvite() {
 
         <div>
           <p className="invite__lede">
-            As análises que publicamos sobre cultura, poder e política
-            internacional, direto na sua caixa de entrada.
+            Uma vez por semana, as análises que publicamos sobre cultura, poder
+            e política internacional.
           </p>
 
           {status === 'success' ? (
