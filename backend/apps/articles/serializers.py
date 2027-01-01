@@ -49,9 +49,12 @@ class ArticleWriteSerializer(serializers.ModelSerializer):
     class Meta:
         model  = Article
         fields = [
-            'title', 'excerpt', 'body', 'cover_image', 'cover_caption',
+            'id', 'slug', 'title', 'excerpt', 'body', 'cover_image', 'cover_caption',
             'category_id', 'status', 'is_featured',
         ]
+        # Voltam na resposta: o editor precisa do id e do endereço do rascunho que
+        # acabou de criar, e do endereço que a primeira publicação refez.
+        read_only_fields = ['id', 'slug']
 
     def validate(self, attrs):
         errors = article_errors(self.instance, attrs)

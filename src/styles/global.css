@@ -200,6 +200,9 @@
   --clr-cat-default: #6b7280; /* editoria sem cor própria, no gráfico */
   --clr-on-cat: var(--clr-white); /* texto sobre a cor da editoria */
 
+  /* O asterisco de campo obrigatório e os detalhes do editor de publicação */
+  --clr-terracotta: var(--clr-cat-moda);
+
   /* Globo da Home (as outras cores do canvas estão em globe/geo.ts) */
   --clr-globe-bg: #0c0a2b;
   --clr-globe-mid: #17133f;

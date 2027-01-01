@@ -155,7 +155,8 @@ function validateWrite(body: Body, before: DemoArticle | null) {
     category_id: categoryField(bag, body),
     status: statusField(bag, body),
     is_featured: 'is_featured' in body ? bool(body.is_featured) : undefined,
-    cover_image: fileUrl(body.cover_image) ?? undefined,
+    cover_image:
+      body.cover_image === '' ? null : (fileUrl(body.cover_image) ?? undefined),
   };
   if (bag.has()) return { error: bag.response() } as const;
   // Só os campos enviados: o que faltar fica como está.
@@ -168,13 +169,19 @@ function validateWrite(body: Body, before: DemoArticle | null) {
     : ({ fields } as const);
 }
 
-/** `publication_dates`, antes de aplicar o PATCH: a data original não muda. */
-function stampDates(a: DemoArticle, f: ArticleChanges) {
+/**
+ * `publication_fields`, antes de aplicar o PATCH: a data original não muda, e o
+ * endereço só é refeito na primeira publicação.
+ */
+function stampPublication(a: DemoArticle, f: ArticleChanges) {
   if ((f.status ?? a.status) !== 'published') return;
   const now = demoDb.nowIso();
   const text = ['title', 'excerpt', 'body', 'cover_caption'] as const;
-  if (!a.published_at) a.published_at = now;
-  else if (a.status !== 'published') a.republished_at = now;
+  if (!a.published_at) {
+    a.published_at = now;
+    if (a.status !== 'published')
+      a.slug = demoDb.uniqueSlug(f.title ?? a.title, a.id);
+  } else if (a.status !== 'published') a.republished_at = now;
   else if (
     f.cover_image ||
     text.some(
@@ -184,16 +191,18 @@ function stampDates(a: DemoArticle, f: ArticleChanges) {
     a.edited_at = now;
 }
 
-/** Só um destaque por vez (Article.save do backend). */
+/** Só um destaque entre as que estão no ar (Article.save do backend). */
 function enforceSingleFeatured(a: DemoArticle) {
-  if (!a.is_featured) return;
+  if (!a.is_featured || a.status !== 'published') return;
   demoDb.state.articles.forEach((o) => {
-    if (o.id !== a.id) o.is_featured = false;
+    if (o.id !== a.id && o.status === 'published') o.is_featured = false;
   });
 }
 
 /** Resposta de create/update: os campos do ArticleWriteSerializer. */
 const writeOut = (a: DemoArticle) => ({
+  id: a.id,
+  slug: a.slug,
   title: a.title,
   excerpt: a.excerpt,
   body: a.body,
@@ -321,7 +330,7 @@ export const articleHandlers = [
       const result = validateWrite(await readBody(request), a);
       if (result.error) return result.error;
       const f = result.fields;
-      stampDates(a, f);
+      stampPublication(a, f);
       Object.assign(a, f);
       a.updated_at = demoDb.nowIso();
       enforceSingleFeatured(a);

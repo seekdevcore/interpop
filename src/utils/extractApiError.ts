@@ -81,15 +81,23 @@ export function extractApiError(err: unknown, fallback: string): string {
   return fallback;
 }
 
+/** As mensagens de cada campo recusado (400); em outro erro, objeto vazio. */
+export function extractFieldErrors(err: unknown): Record<string, string[]> {
+  const { status, data } = (err as ApiErrorShape)?.response ?? {};
+  if (status !== 400 || !data || typeof data !== 'object') return {};
+  return Object.fromEntries(
+    Object.entries(data).map(([field, messages]) => [
+      field,
+      [messages].flat().map(String),
+    ]),
+  );
+}
+
 /**
  * Todas as mensagens de todos os campos, na ordem da resposta, para a tela que
  * as mostra em lista. Sem erro de campo, a mensagem única de `extractApiError`.
  */
 export function extractApiErrors(err: unknown, fallback: string): string[] {
-  const { status, data } = (err as ApiErrorShape)?.response ?? {};
-  if (status === 400 && data && typeof data === 'object') {
-    const messages = Object.values(data).flat().map(String);
-    if (messages.length > 0) return messages;
-  }
-  return [extractApiError(err, fallback)];
+  const messages = Object.values(extractFieldErrors(err)).flat();
+  return messages.length > 0 ? messages : [extractApiError(err, fallback)];
 }

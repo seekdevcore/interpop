@@ -1,4 +1,5 @@
-"""Datas de publicação, republicação e edição de uma matéria (ADR-060).
+"""Datas e endereço que mudam quando uma matéria é publicada, republicada ou
+editada (ADR-060).
 
 Uma regra só para os dois caminhos de gravação: a API e o admin do Django.
 """
@@ -18,12 +19,14 @@ def comparable(value):
     return value.replace('\r\n', '\n').strip() if isinstance(value, str) else value
 
 
-def publication_dates(before: Article | None, after: Mapping) -> dict:
-    """Datas a gravar junto com a mudança.
+def publication_fields(before: Article | None, after: Mapping) -> dict:
+    """Campos a gravar junto com a mudança.
 
     `before` é a matéria como está no banco (None ao criar); `after`, os campos
     que vão mudar. A primeira publicação preenche `published_at`, que não muda
-    mais: é ela que ordena o site e escolhe as matérias do resumo semanal.
+    mais: é ela que ordena o site e escolhe as matérias do resumo semanal. Nela o
+    endereço é refeito (vazio, o `save()` monta outro): o rascunho pode ter nascido
+    com título provisório, e até ali ninguém recebeu o link. Depois não muda.
 
     Limite: um rascunho com data passada posta à mão no admin conta como já
     publicado, porque o banco não guarda se ele esteve no ar.
@@ -34,7 +37,9 @@ def publication_dates(before: Article | None, after: Mapping) -> dict:
 
     now = timezone.now()
     if after.get('published_at', before.published_at if before else None) is None:
-        return {'published_at': now}
+        # Matéria antiga no ar sem data: ganha a data, mas o link já circula.
+        goes_on_air = before is not None and before.status != Article.Status.PUBLISHED
+        return {'published_at': now, **({'slug': ''} if goes_on_air else {})}
     if before is None:
         return {}
     if before.status != Article.Status.PUBLISHED:

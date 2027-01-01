@@ -26,6 +26,9 @@ beforeEach(() => {
       <Link to="/outra" state={{ keepScroll: true }}>
         outra tela
       </Link>
+      <Link to="/lista/nova" state={{ sameScreen: true }}>
+        endereço novo
+      </Link>
     </MemoryRouter>,
   );
   scrollTo.mockClear(); // a rolagem da abertura
@@ -53,6 +56,20 @@ it('Voltar de uma página da lista também deixa a rolagem', async () => {
 });
 
 it('Voltar de uma navegação comum vai para o topo', async () => {
+  await userEvent.click(screen.getByText('comum'));
+  scrollTo.mockClear();
+  await userEvent.click(screen.getByText('Voltar'));
+  expect(scrollTo).toHaveBeenCalledOnce();
+});
+
+// O editor troca /criar-publicacao por /editar-publicacao/<slug> ao salvar.
+it('com sameScreen, a rolagem fica mesmo com outro endereço', async () => {
+  await userEvent.click(screen.getByText('endereço novo'));
+  expect(scrollTo).not.toHaveBeenCalled();
+});
+
+it('Voltar para esse endereço, vindo de outra tela, vai para o topo', async () => {
+  await userEvent.click(screen.getByText('endereço novo'));
   await userEvent.click(screen.getByText('comum'));
   scrollTo.mockClear();
   await userEvent.click(screen.getByText('Voltar'));

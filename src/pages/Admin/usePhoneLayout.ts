@@ -5,17 +5,9 @@
  * o papel de tabela, e o leitor de tela perde linhas e colunas. Sem
  * `matchMedia` (jsdom) vale a tabela.
  */
-import { useSyncExternalStore } from 'react';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
 
 /** Mesmo ponto de corte do Admin.css e da gaveta (useAdminMenu). */
 const PHONE = '(max-width: 768px)';
 
-function subscribe(onChange: () => void) {
-  const phone = window.matchMedia?.(PHONE);
-  phone?.addEventListener('change', onChange);
-  return () => phone?.removeEventListener('change', onChange);
-}
-
-const isPhone = () => window.matchMedia?.(PHONE).matches ?? false;
-
-export const usePhoneLayout = () => useSyncExternalStore(subscribe, isPhone);
+export const usePhoneLayout = () => useMediaQuery(PHONE);

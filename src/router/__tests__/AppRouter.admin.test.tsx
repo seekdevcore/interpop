@@ -1,4 +1,5 @@
 /** Os endereços do Painel chegam ao Painel e continuam fechados ao leitor. */
+import { createContext, useContext } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { useLocation } from 'react-router-dom';
@@ -19,7 +20,7 @@ vi.mock('@/pages/CreatePost', () => {
   function Editor() {
     return <p>Editor em {useLocation().pathname}</p>;
   }
-  return { CreatePost: Editor, EditPost: Editor };
+  return { CreatePost: Editor };
 });
 
 const PATHS = [
@@ -60,17 +61,24 @@ describe('AppRouter — sessão ainda carregando', () => {
   it.each(['/admin/usuarios', '/criar-publicacao'])(
     '%s espera a sessão, sem mandar para o início',
     async (path) => {
-      vi.mocked(useAuth).mockReturnValue(fakeAuth({ isLoading: true }));
+      // Um contexto, como na aplicação: quem usa a sessão se redesenha
+      // sozinho quando ela muda.
+      const Session = createContext(fakeAuth({}));
+      vi.mocked(useAuth).mockImplementation(() => useContext(Session));
       window.history.pushState({}, '', path);
-      const { rerender } = render(<AppRouter />);
+      const site = (session: ReturnType<typeof useAuth>) => (
+        <Session value={session}>
+          <AppRouter />
+        </Session>
+      );
+      const { rerender } = render(site(fakeAuth({ isLoading: true })));
 
       expect(
         screen.getByRole('status', { name: 'Carregando' }),
       ).toBeInTheDocument();
       expect(window.location.pathname).toBe(path);
 
-      vi.mocked(useAuth).mockReturnValue(fakeAuth({ user: { role: 'admin' } }));
-      rerender(<AppRouter />);
+      rerender(site(fakeAuth({ user: { role: 'admin' } })));
 
       expect(
         await screen.findByText(new RegExp(`^(Painel|Editor) em ${path}$`)),

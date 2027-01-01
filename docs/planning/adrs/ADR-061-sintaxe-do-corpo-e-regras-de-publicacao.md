@@ -1,6 +1,6 @@
 # ADR-061: a sintaxe do corpo da matéria e o que é preciso para publicar
 
-- **Status:** Proposta. Passa a aceita no merge do PR da fatia 12a.
+- **Status:** Aceita em 01/01/2027, no merge do PR #107 (fatia 12a).
 - **Data:** 2027-01-01
 - **Tags:** backend, frontend, editorial, segurança
 - **Stakeholders:** Gabriel Marques (dono do produto)

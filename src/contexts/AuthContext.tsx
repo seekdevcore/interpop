@@ -26,6 +26,7 @@ import {
   type MfaChallenge,
 } from '../services/authService';
 import type { PermissionCode } from '../services/permissionService';
+import { removeDraftCopiesOf } from '../utils/draftCopy';
 
 interface AuthContextValue {
   currentUser: ApiUser | null;
@@ -95,14 +96,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [],
   );
 
+  // Só aqui as cópias locais do editor são apagadas. Sessão expirada
+  // ('auth:logout') e endSession() não são sair da conta: a cópia fica.
+  const userId = currentUser?.id;
   const logout = useCallback(async () => {
     try {
       await authService.logout();
     } catch {
       /* ignore network errors */
     }
+    if (userId) removeDraftCopiesOf(userId);
     setCurrentUser(null);
-  }, []);
+  }, [userId]);
 
   const endSession = useCallback(() => setCurrentUser(null), []);
 

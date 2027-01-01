@@ -151,16 +151,19 @@ describe('capa da matéria', () => {
   });
 
   it('editar sem trocar a capa: não manda o campo da capa', async () => {
-    await articleService.update('materia', {
-      title: 'Título novo',
-      cover_image: null,
-    });
+    await articleService.update('materia', { title: 'Título novo' });
 
     expect(sent[0]).toMatchObject({
       method: 'PATCH',
       path: '/api/v1/articles/materia/',
     });
     expectForm(sent[0], { title: 'Título novo' });
+  });
+
+  it('editar tirando a capa: manda o campo vazio, e o servidor a remove', async () => {
+    await articleService.update('materia', { cover_image: null });
+
+    expectForm(sent[0], { cover_image: '' });
   });
 
   it('editar trocando a capa: manda o arquivo novo', async () => {

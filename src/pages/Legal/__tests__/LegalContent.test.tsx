@@ -167,6 +167,13 @@ describe('Política de Privacidade e o tema claro ou escuro (F1, ADR-057)', () =
     );
   });
 
+  it('o item 6 diz onde fica a matéria ainda não salva e quando ela sai (ADR-061)', () => {
+    render(<LegalContent type="privacidade" />);
+    expect(sectionText(/^6\. Cookies/)).toContain(
+      'Se você escreve matérias no Interpop, o texto ainda não salvo fica guardado só no seu navegador. Ele é apagado quando você salva, descarta a cópia ou sai da conta.',
+    );
+  });
+
   // Cada documento tem a sua data: mudar a Política não muda os Termos.
   it.each([
     ['termos', '31 de dezembro de 2026'],

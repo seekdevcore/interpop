@@ -62,6 +62,20 @@ export interface ArticleWritePayload {
   cover_caption?: string;
 }
 
+/** O que a gravação devolve: os campos de escrita, o id e o endereço. */
+export type SavedArticle = Pick<
+  ApiArticle,
+  | 'id'
+  | 'slug'
+  | 'title'
+  | 'excerpt'
+  | 'body'
+  | 'cover_image'
+  | 'cover_caption'
+  | 'status'
+  | 'is_featured'
+>;
+
 // ── Cache de categorias ───────────────────────────────────────────────
 // Categorias mudam muito raramente (admin Django). Em vez de cada página
 // (News, CreatePost) refazer GET /api/v1/categories/ a cada montagem, mantemos
@@ -76,6 +90,16 @@ export function invalidateCategoriesCache(): void {
   _categoriesPromise = null;
 }
 
+/** Campo ausente não muda; `null` vai vazio, e o servidor o limpa. */
+function toForm(payload: Partial<ArticleWritePayload>) {
+  const form = new FormData();
+  Object.entries(payload).forEach(([name, value]) => {
+    if (value === undefined) return;
+    form.append(name, value instanceof Blob ? value : String(value ?? ''));
+  });
+  return form;
+}
+
 const articleService = {
   list: (params?: Record<string, string>) =>
     api.get<{ results: ApiArticle[]; count: number }>('/api/v1/articles/', {
@@ -87,25 +111,15 @@ const articleService = {
 
   get: (slug: string) => api.get<ApiArticle>(`/api/v1/articles/${slug}/`),
 
-  create: (payload: ArticleWritePayload) => {
-    const form = new FormData();
-    Object.entries(payload).forEach(([k, v]) => {
-      if (v !== undefined && v !== null) form.append(k, v as string | Blob);
-    });
-    return api.post<ApiArticle>('/api/v1/articles/', form, {
+  create: (payload: ArticleWritePayload) =>
+    api.post<SavedArticle>('/api/v1/articles/', toForm(payload), {
       headers: { 'Content-Type': 'multipart/form-data' },
-    });
-  },
+    }),
 
-  update: (slug: string, payload: Partial<ArticleWritePayload>) => {
-    const form = new FormData();
-    Object.entries(payload).forEach(([k, v]) => {
-      if (v !== undefined && v !== null) form.append(k, v as string | Blob);
-    });
-    return api.patch<ApiArticle>(`/api/v1/articles/${slug}/`, form, {
+  update: (slug: string, payload: Partial<ArticleWritePayload>) =>
+    api.patch<SavedArticle>(`/api/v1/articles/${slug}/`, toForm(payload), {
       headers: { 'Content-Type': 'multipart/form-data' },
-    });
-  },
+    }),
 
   remove: (slug: string) => api.delete(`/api/v1/articles/${slug}/`),
 
