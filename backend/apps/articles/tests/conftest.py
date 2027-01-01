@@ -10,6 +10,13 @@ from PIL import Image
 from apps.articles.models import Article, Category
 
 
+@pytest.fixture(autouse=True)
+def media(settings, tmp_path):
+    """Nenhum teste de matéria grava no `media/` de quem desenvolve."""
+    settings.MEDIA_ROOT = tmp_path
+    return tmp_path
+
+
 @pytest.fixture
 def category(db):
     """get_or_create porque data migration pode já ter populado as
@@ -18,6 +25,13 @@ def category(db):
         slug='test-cinema', defaults={'name': 'Test Cinema'},
     )
     return obj
+
+
+@pytest.fixture
+def superuser(db, django_user_model):
+    return django_user_model.objects.create_superuser(
+        username='raiz', email='raiz@admin.test', password='S3nh@Forte!2026',
+    )
 
 
 @pytest.fixture

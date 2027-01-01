@@ -1,6 +1,6 @@
 # ADR-062: a biblioteca de fotos da matéria
 
-- **Status:** Proposta. Passa a aceita no merge do PR da fatia 15.
+- **Status:** Aceita no merge do PR #109. A parte "A capa" foi acrescentada depois, no mesmo dia.
 - **Data:** 2027-01-01
 - **Tags:** backend, frontend, banco, editorial, segurança, LGPD
 - **Stakeholders:** Gabriel Marques (dono do produto)
@@ -49,6 +49,12 @@ A P6 já definiu o alcance: fotos sim, até 5 por matéria, em JPEG, PNG ou WebP
 
 13. Tabela nova `article_photos`: matéria (apaga junto), nome, caminho, largura, altura e data. A largura e a altura reservam o espaço da foto na página, para o texto não pular. A ligação com a matéria não tem índice próprio: o do nome único já começa por ela.
 
+### A capa
+
+14. A capa passa pelo mesmo `apps/images.py`, na API e no admin: JPG, PNG ou WebP de até 10 MB, sem os dados da câmera, com o lado maior reduzido a 1920 px. GIF deixa de ser aceito.
+15. Ela sai em JPEG, e não em WebP como as fotos do texto. A capa também vai no e-mail da newsletter, e o Outlook para Windows não mostra WebP. O que era transparente fica branco.
+16. O JPG de celular que traz uma segunda imagem dentro (MPO) é aceito, e fica só a principal. Vale também para as fotos do texto e para a foto de perfil.
+
 ## Opções recusadas
 
 - **Enviar cada foto assim que é escolhida.** Deixaria fotos sem matéria no disco, e pediria uma rotina de limpeza e um endereço a mais para proteger.
@@ -63,7 +69,9 @@ A P6 já definiu o alcance: fotos sim, até 5 por matéria, em JPEG, PNG ou WebP
 - Regravar leva cerca de 1 segundo por foto de 50 MP na máquina de desenvolvimento. Cinco fotos desse tamanho cabem nos 30 segundos do Nginx, mas a KVM 1 é mais lenta e isso não foi medido nela.
 - **Limite:** a cópia que o navegador guarda enquanto se escreve não inclui as fotos. Ao recuperar o texto, a tela avisa quais é preciso escolher de novo.
 - **Limite:** duas gravações simultâneas da mesma matéria podem passar de 5 fotos. Só quem edita a matéria chega lá, e o pior caso são algumas fotos a mais.
-- **Limite:** a capa continua guardada como veio, com os dados da câmera. Dar a ela o mesmo tratamento é decisão à parte.
+- **Limite:** as capas gravadas antes desta regra continuam como vieram.
+- **Limite:** some também o crédito gravado dentro do arquivo. O crédito que o leitor vê é a legenda, obrigatória para publicar.
+- **Limite:** foto em CMYK (de impressão) é convertida para RGB sem o perfil de cor, e as cores podem mudar um pouco.
 - Privacidade: a Política passa a contar o que o navegador guarda enquanto se escreve.
 - Banco: versão nova do modelo, v1.4.0 (acréscimo compatível). A versão planejada, que tinha esse número, passa a v1.5.0.
 

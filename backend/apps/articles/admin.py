@@ -1,7 +1,10 @@
 from django import forms
 from django.contrib import admin
 from django.contrib.admin.widgets import AdminTextareaWidget, AdminTextInputWidget
+from django.core.files.uploadedfile import UploadedFile
+from rest_framework.exceptions import ValidationError
 
+from .cover import process_cover
 from .models import Article, Category
 from .publication import READER_FIELDS, publication_fields
 from .validation import MAX_LENGTH, article_errors
@@ -24,6 +27,16 @@ class ArticleForm(forms.ModelForm):
         widget=AdminTextareaWidget(attrs={'maxlength': MAX_LENGTH['excerpt'][0]}),
     )
     body = forms.CharField(required=False, strip=False, widget=AdminTextareaWidget)
+
+    def clean_cover_image(self):
+        cover = self.cleaned_data['cover_image']
+        # A capa que não mudou vem como está no banco, e a retirada vem como `False`.
+        if not isinstance(cover, UploadedFile):
+            return cover
+        try:
+            return process_cover(cover)
+        except ValidationError as error:
+            raise forms.ValidationError(error.detail)
 
     def clean(self):
         cleaned = super().clean()

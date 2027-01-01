@@ -191,14 +191,6 @@ def _submit(default_category, editor, instance=None, files=None, **data):
     return form_class({**values, **data}, files, instance=instance)
 
 
-@pytest.fixture
-def superuser(db):
-    from django.contrib.auth import get_user_model
-    return get_user_model().objects.create_superuser(
-        username='raiz', email='raiz@admin.test', password='S3nh@Forte!2026',
-    )
-
-
 def test_admin_saves_a_draft_with_only_the_title(category, superuser):
     form = _submit(
         category, superuser, excerpt='', body='', cover_caption='', category='',

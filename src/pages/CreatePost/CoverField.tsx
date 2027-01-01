@@ -1,6 +1,7 @@
 import { useRef, useState, type DragEvent, type ReactNode } from 'react';
 import { Eye, Plus, X } from 'lucide-react';
 import { RequiredMark } from './Field';
+import { PHOTO_TYPES, problemOf } from './usePhotos';
 
 interface CoverFieldProps {
   id: string;
@@ -24,11 +25,19 @@ export function CoverField({
 }: CoverFieldProps) {
   const fileInput = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
-  const describedBy = error ? `${id}-error` : undefined;
+  /** O arquivo escolhido que não entrou, e por quê. */
+  const [refused, setRefused] = useState<string | null>(null);
+  const describedBy =
+    [refused && `${id}-refused`, error && `${id}-error`]
+      .filter(Boolean)
+      .join(' ') || undefined;
 
   const choose = () => fileInput.current?.click();
   const pick = (file?: File) => {
-    if (file?.type.startsWith('image/')) onPick(file);
+    if (!file) return;
+    const problem = problemOf(file);
+    setRefused(problem);
+    if (!problem) onPick(file);
   };
   const drop = (event: DragEvent) => {
     event.preventDefault();
@@ -36,8 +45,7 @@ export function CoverField({
     pick(event.dataTransfer.files[0]);
   };
   const remove = () => {
-    // Sem isso, escolher o mesmo arquivo de novo não dispara o `change`.
-    if (fileInput.current) fileInput.current.value = '';
+    setRefused(null);
     onRemove();
   };
 
@@ -93,7 +101,7 @@ export function CoverField({
           className={[
             'create-post__dropzone',
             dragging && 'create-post__dropzone--active',
-            error && 'create-post__dropzone--error',
+            describedBy && 'create-post__dropzone--error',
           ]
             .filter(Boolean)
             .join(' ')}
@@ -126,11 +134,21 @@ export function CoverField({
         ref={fileInput}
         type="file"
         tabIndex={-1} // invisível: quem usa o Tab abre pelo quadro da capa
-        accept="image/png,image/jpeg,image/webp,image/gif"
+        accept={PHOTO_TYPES.join(',')}
         className="create-post__file-input"
         aria-label="Selecionar imagem de capa do dispositivo"
-        onChange={(event) => pick(event.target.files?.[0])}
+        onChange={(event) => {
+          const file = event.target.files?.[0];
+          // Sem isso, escolher o mesmo arquivo de novo não dispara o `change`.
+          event.target.value = '';
+          pick(file);
+        }}
       />
+      {refused && (
+        <span id={`${id}-refused`} className="input-error" role="alert">
+          {refused}
+        </span>
+      )}
       {error && (
         <span id={`${id}-error`} className="input-error">
           {error}

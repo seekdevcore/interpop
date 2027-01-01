@@ -131,9 +131,16 @@ export function typeBody(marked: string) {
   fireEvent.keyUp(field(BODY));
 }
 
-export const pickCover = () =>
+/** Arquivo de mentira, com o tamanho que o teste disser. */
+export const file = (name: string, fileType = 'image/jpeg', bytes = 1) => {
+  const made = new File(['x'], name, { type: fileType });
+  Object.defineProperty(made, 'size', { value: bytes });
+  return made;
+};
+
+export const pickCover = (chosen = file('capa.png', 'image/png')) =>
   fireEvent.change(field('Selecionar imagem de capa do dispositivo'), {
-    target: { files: [new File(['x'], 'capa.png', { type: 'image/png' })] },
+    target: { files: [chosen] },
   });
 
 export async function fillForm(title = 'Matéria nova') {

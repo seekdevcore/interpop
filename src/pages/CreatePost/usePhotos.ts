@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { BodyPhoto } from '@/components/article/ArticleBody';
 
-/** Os mesmos limites do servidor (`photos.py`), sem contar a capa. */
+/** Os mesmos limites do servidor (`photos.py`). O formato e o tamanho valem na capa. */
 export const MAX_PHOTOS = 5;
 export const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 const MAX_MB = 10;
@@ -34,7 +34,8 @@ export function photoName(given: string, taken: ReadonlySet<string>): string {
   return name;
 }
 
-function problemOf({ name, type, size }: File): string | null {
+/** O que dizer do arquivo que o servidor recusaria. */
+export function problemOf({ name, type, size }: File): string | null {
   if (!PHOTO_TYPES.includes(type))
     return `“${name}”: envie uma imagem JPG, PNG ou WebP.`;
   if (size > MAX_MB * 1024 * 1024)
