@@ -141,6 +141,8 @@ interface CharOpts {
   allowBlank?: boolean;
   maxLength?: number;
   minLength?: number;
+  /** `trim_whitespace`, ligado por padrão como no DRF. */
+  trim?: boolean;
   messages?: { required?: string; blank?: string };
 }
 
@@ -161,7 +163,7 @@ export function charField(
       bag.add(name, opts.messages?.required ?? MSG.required);
     return undefined;
   }
-  const value = String(raw).trim();
+  const value = opts.trim === false ? String(raw) : String(raw).trim();
   if (!value) {
     if (opts.allowBlank) return '';
     bag.add(name, opts.messages?.blank ?? MSG.blank);

@@ -108,7 +108,7 @@ Cada app é módulo Django padrão (models + serializers + views + urls + tests 
 | `src/contexts/AuthContext.tsx` | User autenticado + role check; consumido por `AdminRoute`.                                                                                                |
 | `src/router/`                  | `AppRouter` (rotas), `AdminRoute` (gate por role), `ScrollToHashOrTop` (UX).                                                                              |
 | `src/styles/`                  | Tokens CSS globais (`global.css`) + tipografia editorial (`article-body.css`).                                                                            |
-| `src/utils/`                   | Helpers puros (`categoryVariant`, `renderArticleBody`).                                                                                                   |
+| `src/utils/`                   | Helpers puros (`categoryVariant`, `articleBody`).                                                                                                         |
 
 **Validação obrigatória de toda entrega frontend**: WCAG 2.2 AA + Core Web Vitals (WAVE + axe DevTools + Lighthouse). Atual: AIM Score 10/10 WAVE.
 

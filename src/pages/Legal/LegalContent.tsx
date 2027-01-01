@@ -23,7 +23,10 @@
  */
 import './Legal.css';
 
-const LAST_UPDATE = '31 de dezembro de 2026';
+const LAST_UPDATE = {
+  termos: '31 de dezembro de 2026',
+  privacidade: '1º de janeiro de 2027',
+};
 const CONTACT_EMAIL = 'interpop.cc@gmail.com';
 
 interface LegalContentProps {
@@ -41,7 +44,7 @@ export function LegalContent({ type, headingLevel = 3 }: LegalContentProps) {
   return (
     <div className="legal">
       <p className="legal__last-update">
-        Última atualização: <strong>{LAST_UPDATE}</strong>
+        Última atualização: <strong>{LAST_UPDATE[type]}</strong>
       </p>
 
       {type === 'termos' ? (
@@ -362,14 +365,25 @@ function PrivacyBody({ Heading }: BodyProps) {
         </li>
         <li>
           <strong>YouTube (Google)</strong> — só se você clicar em "Assistir ao
-          vídeo", na página Sobre. O vídeo vem direto do YouTube, que recebe seu
-          endereço IP e os dados do seu navegador e os trata pela própria
-          política de privacidade. Antes do clique, nada é enviado ao YouTube. É
-          uma transferência internacional: o Google trata esses dados em
+          vídeo", na página Sobre ou numa matéria. O vídeo vem direto do
+          YouTube, que recebe seu endereço IP e os dados do seu navegador e os
+          trata pela própria política de privacidade. Antes do clique, nada é
+          enviado ao YouTube. É uma transferência internacional: o Google trata
+          esses dados em servidores fora do Brasil, como nos EUA. Ela acontece
+          porque é necessária para o vídeo que você pediu (Art. 33, IX,
+          combinado com o Art. 7º, V, da LGPD). Se você não quiser, a página
+          pode ser lida inteira sem o vídeo;
+        </li>
+        <li>
+          <strong>Vimeo</strong> — só se você clicar em "Assistir ao vídeo" numa
+          matéria que use um vídeo do Vimeo. O vídeo vem direto do Vimeo, que
+          recebe seu endereço IP e os dados do seu navegador e os trata pela
+          própria política de privacidade. Antes do clique, nada é enviado ao
+          Vimeo. É uma transferência internacional: o Vimeo trata esses dados em
           servidores fora do Brasil, como nos EUA. Ela acontece porque é
           necessária para o vídeo que você pediu (Art. 33, IX, combinado com o
-          Art. 7º, V, da LGPD). Se você não quiser, a página pode ser lida
-          inteira sem o vídeo;
+          Art. 7º, V, da LGPD). Se você não quiser, a matéria pode ser lida sem
+          o vídeo;
         </li>
         <li>
           <strong>VLibras</strong> — o botão de tradução para Libras, em todas
@@ -415,10 +429,13 @@ function PrivacyBody({ Heading }: BodyProps) {
         a uma conta Google. O Interpop não lê esses cookies.
       </p>
       <p>
-        Na página Sobre, o vídeo só carrega depois do clique e vem do YouTube no
-        modo sem cookies: o tocador não gravou cookies na nossa medição, mas
-        guarda preferências na memória do seu navegador (como as da legenda). O
-        Interpop não lê essas informações.
+        Na página Sobre e nas matérias, o vídeo só carrega depois do clique. O
+        do YouTube vem no modo sem cookies: o tocador não gravou cookies na
+        nossa medição, mas guarda preferências na memória do seu navegador (como
+        as da legenda). O do Vimeo vem com a opção de não rastrear, mas grava
+        cookies de segurança, usados para separar pessoas de robôs; na nossa
+        medição, o mais longo durava um ano. O Interpop não lê essas
+        informações.
       </p>
       <p>
         Se você abrir o VLibras, ele guarda as próprias preferências (como a

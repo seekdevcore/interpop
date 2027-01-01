@@ -92,7 +92,7 @@ interpop/
 │   ├── components/             # UI compartilhada (NewsCard, Modal, ArticleShareBar, ...)
 │   ├── services/               # Camada axios → Django
 │   ├── router/                 # Rotas + AdminRoute + ScrollToHashOrTop
-│   └── utils/                  # Helpers puros (renderArticleBody, etc.)
+│   └── utils/                  # Helpers puros (articleBody, readingTime, etc.)
 ├── skills/                     # Skills locais do projeto (com symlinks globais)
 │   ├── claude-cookbooks/       # Catálogo dos notebooks Anthropic (84 recipes)
 │   ├── ecossistemas-ui-ux/     # Padrão UI/UX do projeto (5 categorias de fontes)

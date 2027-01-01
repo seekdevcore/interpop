@@ -190,7 +190,7 @@
   box-shadow: 0 0 0 3px var(--clr-primary-100);
 }
 
-/* ─── Hint de sintaxe markdown abaixo do textarea do body ─── */
+/* ─── Hint de sintaxe abaixo do textarea do body ─── */
 .create-post__hint {
   margin-top: var(--sp-2);
   padding: var(--sp-3) var(--sp-4);
@@ -200,6 +200,13 @@
   font-size: var(--text-xs);
   line-height: 1.6;
   color: var(--clr-muted);
+}
+
+.create-post__hint ul {
+  display: grid;
+  gap: var(--sp-1);
+  margin-top: var(--sp-2);
+  padding-left: var(--sp-4);
 }
 
 .create-post__hint strong {
@@ -215,6 +222,14 @@
   padding: 1px 5px;
   border-radius: 3px;
   border: 1px solid var(--clr-primary-100);
+  overflow-wrap: anywhere;
+}
+
+.create-post__errors {
+  display: grid;
+  gap: var(--sp-1);
+  padding-left: var(--sp-5);
+  list-style: disc;
 }
 
 /* ─── Caption input (mesmo visual do select/textarea) ─── */

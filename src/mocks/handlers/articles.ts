@@ -6,6 +6,12 @@
  * Rascunho: quem cria publicações vê todos; quem só gerencia as próprias vê os
  * seus. Os demais recebem 404 pelo endereço.
  */
+import {
+  articleErrors,
+  comparable,
+  TITLE_REQUIRED,
+  type ArticleChanges,
+} from '@/mocks/demo/articleRules';
 import { demoDb } from '@/mocks/demo/db';
 import type { DemoArticle, DemoUser } from '@/mocks/demo/fixtures';
 import {
@@ -127,26 +133,24 @@ function statusField(
   return undefined;
 }
 
-const CAPTION = {
-  required: 'A legenda da capa é obrigatória.',
-  blank: 'A legenda da capa é obrigatória (ex.: "Foto: Agência").',
-};
-
 /**
- * ArticleWriteSerializer. `partial` = PATCH (nada é obrigatório).
- * Devolve os campos válidos ou o erro no formato do DRF.
+ * ArticleWriteSerializer: o formato de cada campo e, sem erro de formato, as
+ * regras de rascunho e de publicação sobre o estado final. `before` é null ao
+ * criar. Devolve os campos enviados ou o erro no formato do DRF.
  */
-function validateWrite(body: Body, partial: boolean) {
+function validateWrite(body: Body, before: DemoArticle | null) {
   const bag = errorBag();
-  const required = !partial;
-  const fields = {
-    title: charField(bag, body, 'title', { required, maxLength: 500 }),
-    excerpt: charField(bag, body, 'excerpt', { required, maxLength: 1000 }),
-    body: charField(bag, body, 'body', { required }),
+  const optional = { required: false, allowBlank: true };
+  const sent = {
+    title: charField(bag, body, 'title', {
+      required: !before,
+      messages: { required: TITLE_REQUIRED, blank: TITLE_REQUIRED },
+    }),
+    excerpt: charField(bag, body, 'excerpt', optional),
+    body: charField(bag, body, 'body', { ...optional, trim: false }),
     cover_caption: charField(bag, body, 'cover_caption', {
-      required,
+      ...optional,
       maxLength: 300,
-      messages: CAPTION,
     }),
     category_id: categoryField(bag, body),
     status: statusField(bag, body),
@@ -154,22 +158,18 @@ function validateWrite(body: Body, partial: boolean) {
     cover_image: fileUrl(body.cover_image) ?? undefined,
   };
   if (bag.has()) return { error: bag.response() } as const;
-  // validate(): só roda sem erro de campo
-  if (!partial && !fields.cover_image)
-    return {
-      error: json({ cover_image: ['A imagem de capa é obrigatória.'] }, 400),
-    } as const;
-  return { fields } as const;
+  // Só os campos enviados: o que faltar fica como está.
+  const fields: ArticleChanges = Object.fromEntries(
+    Object.entries(sent).filter(([, value]) => value !== undefined),
+  );
+  const errors = articleErrors(before, fields, demoDb.state.articles);
+  return Object.keys(errors).length
+    ? ({ error: json(errors, 400) } as const)
+    : ({ fields } as const);
 }
 
-/** O multipart troca `\n` por `\r\n`; isso não conta como edição. */
-const comparable = (text: string) => text.replaceAll('\r\n', '\n').trim();
-
 /** `publication_dates`, antes de aplicar o PATCH: a data original não muda. */
-function stampDates(
-  a: DemoArticle,
-  f: ReturnType<typeof validateWrite>['fields'] & object,
-) {
+function stampDates(a: DemoArticle, f: ArticleChanges) {
   if ((f.status ?? a.status) !== 'published') return;
   const now = demoDb.nowIso();
   const text = ['title', 'excerpt', 'body', 'cover_caption'] as const;
@@ -277,7 +277,7 @@ export const articleHandlers = [
   route('post', '/articles/', async ({ request }) => {
     const auth = authenticate({ needs: 'articles.create' });
     if (auth.error) return auth.error;
-    const result = validateWrite(await readBody(request), false);
+    const result = validateWrite(await readBody(request), null);
     if (result.error) return result.error;
     const f = result.fields;
     const now = demoDb.nowIso();
@@ -286,10 +286,10 @@ export const articleHandlers = [
       id: crypto.randomUUID(),
       slug: demoDb.uniqueSlug(f.title!),
       title: f.title!,
-      excerpt: f.excerpt!,
-      body: f.body!,
+      excerpt: f.excerpt ?? '',
+      body: f.body ?? '',
       cover_image: f.cover_image ?? null,
-      cover_caption: f.cover_caption!,
+      cover_caption: f.cover_caption ?? '',
       author_id: auth.user.id,
       category_id: f.category_id ?? null,
       status,
@@ -318,18 +318,11 @@ export const articleHandlers = [
       const found = writable(params.slug, 'articles.edit_others');
       if (found.error) return found.error;
       const a = found.article;
-      const result = validateWrite(await readBody(request), true);
+      const result = validateWrite(await readBody(request), a);
       if (result.error) return result.error;
       const f = result.fields;
       stampDates(a, f);
-      if (f.title !== undefined) a.title = f.title;
-      if (f.excerpt !== undefined) a.excerpt = f.excerpt;
-      if (f.body !== undefined) a.body = f.body;
-      if (f.cover_caption !== undefined) a.cover_caption = f.cover_caption;
-      if (f.category_id !== undefined) a.category_id = f.category_id;
-      if (f.is_featured !== undefined) a.is_featured = f.is_featured;
-      if (f.cover_image) a.cover_image = f.cover_image;
-      if (f.status !== undefined) a.status = f.status;
+      Object.assign(a, f);
       a.updated_at = demoDb.nowIso();
       enforceSingleFeatured(a);
       return json(writeOut(a));

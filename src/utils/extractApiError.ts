@@ -80,3 +80,16 @@ export function extractApiError(err: unknown, fallback: string): string {
   // 9. Fallback do caller
   return fallback;
 }
+
+/**
+ * Todas as mensagens de todos os campos, na ordem da resposta, para a tela que
+ * as mostra em lista. Sem erro de campo, a mensagem única de `extractApiError`.
+ */
+export function extractApiErrors(err: unknown, fallback: string): string[] {
+  const { status, data } = (err as ApiErrorShape)?.response ?? {};
+  if (status === 400 && data && typeof data === 'object') {
+    const messages = Object.values(data).flat().map(String);
+    if (messages.length > 0) return messages;
+  }
+  return [extractApiError(err, fallback)];
+}

@@ -5,7 +5,7 @@
  * volta a fragmentação que tínhamos antes (6 cópias divergentes).
  */
 import { describe, it, expect } from 'vitest';
-import { extractApiError } from '@/utils/extractApiError';
+import { extractApiError, extractApiErrors } from '@/utils/extractApiError';
 
 describe('extractApiError', () => {
   // ── 1. HTTP 401 ─────────────────────────────────────────────────────────
@@ -117,5 +117,33 @@ describe('extractApiError', () => {
     };
     // array vazio → não retorna [0], cai pro status genérico
     expect(extractApiError(err, 'fallback')).toContain('HTTP 400');
+  });
+});
+
+describe('extractApiErrors', () => {
+  it('devolve todas as mensagens de todos os campos, na ordem da resposta', () => {
+    const data = {
+      title: ['Um.'],
+      body: ['Dois.', 'Três.'],
+      non_field_errors: ['Quatro.'],
+    };
+    expect(extractApiErrors({ response: { status: 400, data } }, '')).toEqual([
+      'Um.',
+      'Dois.',
+      'Três.',
+      'Quatro.',
+    ]);
+  });
+
+  it.each([
+    [{ response: { status: 401, data: { body: ['x'] } } }, 'sessão expirou'],
+    [{ response: { status: 403, data: { detail: 'Não pode.' } } }, 'Não pode.'],
+    [{ response: { status: 400, data: {} } }, 'HTTP 400'],
+    [{ request: {} }, 'alcançar o servidor'],
+    [undefined, 'reserva'],
+  ])('sem erro de campo, é a mensagem de extractApiError', (err, text) => {
+    expect(extractApiErrors(err, 'reserva')).toEqual([
+      expect.stringContaining(text),
+    ]);
   });
 });

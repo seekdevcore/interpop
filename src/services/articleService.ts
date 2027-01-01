@@ -50,10 +50,11 @@ export interface ArticleSummary {
   draft: number;
 }
 
+/** O rascunho só precisa do título; o servidor cobra o resto ao publicar. */
 export interface ArticleWritePayload {
   title: string;
-  excerpt: string;
-  body: string;
+  excerpt?: string;
+  body?: string;
   category_id?: number | null;
   status?: 'draft' | 'published';
   is_featured?: boolean;

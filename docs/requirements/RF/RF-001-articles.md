@@ -12,7 +12,9 @@
 
 ### Subseção §publicação
 
-> Editor (papel `editor`, `admin` ou `dev`) cria artigo em rascunho, preenche título, resumo, corpo de texto, imagem de capa com legenda obrigatória e escolhe uma das 5 editorias canônicas. Quando publica, o sistema registra automaticamente o momento da publicação e notifica assinantes de newsletter por e-mail.
+> Editor (papel `editor`, `admin` ou `dev`) cria artigo em rascunho, que só precisa do título. Para publicar, são obrigatórios título (até 120 caracteres), resumo (até 240), corpo de texto sem erro de sintaxe, imagem de capa com legenda e uma das 5 editorias canônicas; se algo faltar, o sistema recusa e lista todos os erros ([ADR-061](../../planning/adrs/ADR-061-sintaxe-do-corpo-e-regras-de-publicacao.md)). Quando publica, o sistema registra automaticamente o momento da publicação, e a matéria entra no resumo semanal da newsletter (ADR-059).
+>
+> O corpo aceita comandos para título, negrito, itálico, citação com autoria, link e vídeo do YouTube ou do Vimeo.
 
 ### Subseção §leitura
 
@@ -73,7 +75,7 @@ Este requisito é executado pelos seguintes Epics e Features:
 ## Restrições e fora-de-escopo
 
 - **Tags livres por artigo**: fora de escopo (ADR-002). Vocabulário taxonômico fica restrito às 5 editorias canônicas. Re-avaliar quando volume de artigos passar de ~500.
-- **Corpo de texto estruturado em blocos**: fora de escopo hoje (ADR-014). `body` é texto puro (`TextField` sem `max_length`). Migração para JSON estruturado (com blocos tipados: parágrafo, citação, embed) é decisão editorial futura — depende de demanda do time de redação.
+- **Corpo de texto estruturado em blocos**: fora de escopo hoje (ADR-014). `body` é texto (`TextField` sem `max_length`), com os comandos da ADR-061 escritos dentro dele. Migração para JSON estruturado (com blocos tipados) é decisão editorial futura — depende de demanda do time de redação.
 - **Sanitização HTML server-side no boundary**: hoje é **defesa em camada única** (React escapa via JSX). Documentado como débito S-01. Não bloqueia o RF porque o frontend hoje cobre o caso; entra como hardening quando `body` virar JSON estruturado.
 - **Status expandido (`submitted`, `archived`)**: fora de escopo. Hoje só `draft` e `published`. Decisão editorial: time aceita "publicar = revisado" sem etapa formal de review-before-publish.
 - **Soft-delete**: fora de escopo. `DELETE` é físico e cascateia em `Comment` (LGPD-OK: dado pessoal do leitor sai junto). Padrão NYT/Folha (never delete) será re-avaliado quando volume de artigos publicados passar de ~200.
@@ -91,7 +93,8 @@ Detalhe completo em [`docs/planning/Improvement-system.md`](../../planning/Impro
 - **ADR-009** — Newsletter via Celery. Desde a **ADR-059**, publicar não manda e-mail: a matéria entra no resumo semanal
 - **ADR-010** — Prefixo `/api/v1/` em todos os endpoints REST (justifica `GET /api/v1/articles/` vs URL pública `/noticia/<slug>`)
 - **ADR-012** — `transaction.atomic` em saves com side-effect múltiplo: garante invariante "apenas 1 artigo featured por vez" (`Article.save()` linha 87-92)
-- **ADR-014** — `body` texto puro hoje, JSON estruturado deferido (justifica fora-de-escopo "corpo estruturado")
+- **ADR-014** — JSON estruturado no `body` deferido (justifica fora-de-escopo "corpo estruturado")
+- **ADR-061** — Sintaxe do corpo e regras de rascunho e publicação (justifica §publicação)
 - **ADR-018** — `SearchIndex` mantido por trigger PL/pgSQL e não por signal (CQRS-lite — `articles` é write model, `search` é read projection)
 
 ---
@@ -104,6 +107,7 @@ Detalhe completo em [`docs/planning/Improvement-system.md`](../../planning/Impro
 | Sprint 2   | Pivô editorial: 5 categorias canônicas (`migrations/0003`); `cover_caption` obrigatório; `SocialOGMiddleware`; sitemap.xml + robots.txt; conversor `<uslug:>` unicode           |
 | Sprint 4   | Refactor: `send_article_notification` migrou de chamada síncrona para `.delay()` Celery (ADR-009 — C12); read-projection `apps.search` instalada via trigger PL/pgSQL (ADR-018) |
 | 2026-06-09 | DESIGN.md retroativo materializado ([`docs/specs/articles/DESIGN.md`](../../specs/articles/DESIGN.md)); RF-001 + EP-02 + F-10 preenchidos retroativamente (esta entrega)        |
+| 2027-01-01 | Corpo com comandos (título, negrito, itálico, citação com autoria, links e vídeo); rascunho só com título; publicação conferida no servidor; limites de 120 e 240 (ADR-061)     |
 
 ---
 

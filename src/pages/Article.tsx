@@ -6,6 +6,7 @@ import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
 import { ArticleShareBar } from '../components/article/ArticleShareBar';
 import { ArticleAdminActions } from '../components/article/ArticleAdminActions';
+import { ArticleBody } from '../components/article/ArticleBody';
 import { articleAccess } from '../utils/contentAccess';
 import { formatDateLong } from '../utils/formatDate';
 import { ArticleComments } from '../components/article/ArticleComments';
@@ -13,10 +14,9 @@ import { ReadingProgress } from '../components/article/ReadingProgress';
 import { useAuth } from '../contexts/AuthContext';
 import articleService, { type ApiArticle } from '../services/articleService';
 import { authService } from '../services/authService';
-import { renderArticleBody } from '../utils/renderArticleBody';
+import { readingTime } from '../utils/readingTime';
 import { useLineReveal } from '../motion/useLineReveal';
 import { useCoverFlight, type CoverState } from '../motion/coverFlight';
-import '../styles/article-body.css';
 import './Article.css';
 
 /** Estado da capa para o voo do card (Fatia 6c). */
@@ -52,11 +52,6 @@ async function fetchArticle(slug: string, hasSession: () => boolean) {
     }
     return articleService.get(slug);
   }
-}
-
-function readingTime(body: string): number {
-  const words = body.trim().split(/\s+/).length;
-  return Math.max(1, Math.ceil(words / 200));
 }
 
 /** O aviso ao lado da data original: vale a mudança mais recente. */
@@ -289,7 +284,7 @@ export function Article() {
 
         <div className="container-sm">
           <div className="article-body">
-            {renderArticleBody(article.body ?? '', article.author.full_name)}
+            <ArticleBody body={article.body ?? ''} />
           </div>
 
           <hr className="article-divider" />

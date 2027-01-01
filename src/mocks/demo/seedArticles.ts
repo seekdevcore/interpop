@@ -1,8 +1,8 @@
 /**
  * Conteúdo editorial do modo demo — extraído de backend/seed_test_articles.py
  * (mesmos 12 artigos que o seed local cria), para o demo mostrar o mesmo
- * conteúdo que o time vê em dev. O artigo 1 ganhou um subtítulo (## ) e uma
- * citação (> ) para exibir todas as variações de renderArticleBody.
+ * conteúdo que o time vê em dev. O artigo 1 ganhou um subtítulo e uma citação,
+ * na sintaxe do corpo (ADR-061).
  *
  * Gerado uma vez; editar à mão é ok (não há gerador a reexecutar).
  */
@@ -21,7 +21,7 @@ export const SEED_ARTICLES: SeedArticle[] = [
       'K-pop como diplomacia: como a Coreia do Sul transformou idols em política externa',
     excerpt:
       'Por trás dos grupos bilionários, uma estratégia de Estado: a Hallyu como vetor de Soft Power planejado desde os anos 1990.',
-    body: 'Em 1997, durante a crise asiática, o governo sul-coreano tomou uma decisão que parecia improvável: investir pesado em indústria criativa. Duas décadas depois, BTS encheria estádios em São Paulo, Nova York e Riad.\n\nA Hallyu — onda coreana — não foi acidente. Foi política industrial cultural com KPI claro: aumentar a influência da Coreia do Sul no exterior usando música, cinema e dramas como vitrine.\n\n## A engrenagem por trás dos palcos\n\nO resultado mensurável: em 2024, a exportação cultural do país superou US$ 13 bilhões. Mas o ganho geopolítico é maior — em pesquisa do Soft Power 30, a Coreia subiu da 23ª para a 11ª posição mundial em uma década.\n\n> A Hallyu não foi acidente: foi política industrial com metas, orçamento e prazo.\n\nO modelo coreano interessa a outros países da América Latina, que começam a estudar como replicar o casamento entre Estado e indústria cultural sem cair em propaganda explícita.',
+    body: 'Em 1997, durante a crise asiática, o governo sul-coreano tomou uma decisão que parecia improvável: investir pesado em indústria criativa. Duas décadas depois, BTS encheria estádios em São Paulo, Nova York e Riad.\n\nA Hallyu — onda coreana — não foi acidente. Foi política industrial cultural com KPI claro: aumentar a influência da Coreia do Sul no exterior usando música, cinema e dramas como vitrine.\n\n\\section{A engrenagem por trás dos palcos}\n\nO resultado mensurável: em 2024, a exportação cultural do país superou US$ 13 bilhões. Mas o ganho geopolítico é maior — em pesquisa do Soft Power 30, a Coreia subiu da 23ª para a 11ª posição mundial em uma década.\n\n\\begin{quote}[Ana Lima]\nA Hallyu não foi acidente: foi política industrial com metas, orçamento e prazo.\n\\end{quote}\n\nO modelo coreano interessa a outros países da América Latina, que começam a estudar como replicar o casamento entre Estado e indústria cultural sem cair em propaganda explícita.',
   },
   {
     category_slug: 'música',

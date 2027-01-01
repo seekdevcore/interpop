@@ -215,9 +215,11 @@ src/
 │   │   ├── CommentItem.tsx + CommentItem.css
 │   │   ├── PasswordChecklist.tsx + PasswordChecklist.css
 │   │   ├── DevelopedBy.tsx + DevelopedBy.css
+│   │   ├── VideoEmbed.tsx + VideoEmbed.css  # Player que só carrega depois do clique (Sobre + matéria)
 │   │   └── __tests__/             # Modal, CommentItem
 │   │
 │   ├── article/                   # Sub-componentes específicos da página Article
+│   │   ├── ArticleBody.tsx        # Desenha o corpo (compartilhado Article + CreatePost)
 │   │   ├── ArticleShareBar.tsx
 │   │   ├── ArticleComments.tsx
 │   │   ├── ArticleAdminActions.tsx
@@ -244,14 +246,15 @@ src/
 │
 ├── styles/                        # CSS GLOBAL (não pareado com componente)
 │   ├── global.css                 # Reset + tokens + helpers (.container, .btn, .container-sm)
-│   └── article-body.css           # Estilos do markdown renderizado em Article + CreatePost preview
+│   └── article-body.css           # Estilos do corpo da matéria em Article + CreatePost preview
 │
 ├── utils/                         # Helpers puros (zero hooks, zero side-effect de React)
+│   ├── articleBody.ts             # Parser do corpo da matéria: blocos + erros (ADR-061; par do body_syntax.py)
 │   ├── categoryVariant.ts
 │   ├── extractApiError.ts
 │   ├── formatDate.ts              # formatDateLong, formatDateShort
 │   ├── passwordRules.ts           # Regras + validate (compartilhado com PasswordChecklist)
-│   ├── renderArticleBody.tsx      # Parser markdown leve → ReactNode[] (compartilhado Article + CreatePost)
+│   ├── readingTime.ts             # Minutos de leitura, só do texto visível
 │   └── __tests__/
 │
 ├── mocks/                         # MSW DEV-only (✱ recém-criada — fix BLOQUEIO-1)
@@ -295,7 +298,7 @@ public/                            # Servido em /
 | Componente compartilhado           | `src/components/<categoria>/`                                          | Categorias semânticas: `layout/`, `ui/`, `article/`. NUNCA por tipo (`atoms/molecules/`).                              |
 | Componente fallback global         | `src/components/ErrorFallback.tsx`                                     | Único componente sem categoria — fica solto em `components/`.                                                          |
 | Contexto global                    | `src/contexts/`                                                        | Só `AuthContext.tsx` hoje.                                                                                             |
-| Estilo global / tokens             | `src/styles/global.css`                                                | Único arquivo de tokens. `article-body.css` é estilo do markdown.                                                      |
+| Estilo global / tokens             | `src/styles/global.css`                                                | Único arquivo de tokens. `article-body.css` é estilo do corpo da matéria.                                              |
 | Estilo por componente              | Pareado: `Component.tsx` + `Component.css` (mesma pasta)               | Import explícito `import './Component.css'`. Sem CSS Modules, sem Tailwind.                                            |
 | Estilo por página                  | `src/pages/<Page>/<Page>.css` ou `src/pages/<Page>.css`                | Mesmo arquivo para todas as telas de Auth (`Auth/Auth.css`).                                                           |
 | Tests unit/integration             | `__tests__/` ao lado do código testado                                 | NÃO há `tests/` global. Naming: `Component.test.tsx`, `helper.test.ts`.                                                |
@@ -316,7 +319,7 @@ public/                            # Servido em /
 
 3. **`src/hooks/` global NÃO existe**. Hooks compartilhados entre páginas ficam em pasta TBD; `useAuth` é o único hook global e vive em `src/contexts/AuthContext.tsx:110` (junto do Provider — viola `react-refresh/only-export-components`, rebaixado para `warn` no `eslint.config.js:29-34`). Hooks locais de feature vivem em `src/pages/<Page>/hooks/`.
 
-4. **`src/utils/` é estritamente helpers puros** — zero hooks React, zero state. `formatDate.ts`, `passwordRules.ts`, `extractApiError.ts`, `categoryVariant.ts` são pure functions; `renderArticleBody.tsx` devolve `ReactNode[]` mas é função pura (não-hook). Hooks que parecem helpers devem ir para `src/hooks/` quando essa pasta for criada.
+4. **`src/utils/` é estritamente helpers puros** — zero hooks React, zero state. `formatDate.ts`, `passwordRules.ts`, `extractApiError.ts`, `categoryVariant.ts`, `articleBody.ts` e `readingTime.ts` são pure functions. Hooks que parecem helpers devem ir para `src/hooks/` quando essa pasta for criada.
 
 5. **MSW worker registrado em `main.tsx` antes do React montar** (`main.tsx:33-42`): chamada async aguardada antes de `createRoot().render()`. Em PROD não importa (tree-shake). `?msw=off` na URL desliga manualmente (útil pra apontar dev front pro Django local sem precisar editar código). Pré-requisito: rodar `npx msw init public/ --save` uma vez para gerar `public/mockServiceWorker.js`.
 
