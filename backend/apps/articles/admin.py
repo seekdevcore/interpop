@@ -3,7 +3,7 @@ from django.contrib import admin
 from django.contrib.admin.widgets import AdminTextareaWidget, AdminTextInputWidget
 
 from .models import Article, Category
-from .publication import READER_FIELDS, publication_dates
+from .publication import READER_FIELDS, publication_fields
 from .validation import MAX_LENGTH, article_errors
 
 
@@ -57,6 +57,10 @@ class ArticleAdmin(admin.ModelAdmin):
         # próprias, com a mesma regra da API (ADR-060).
         before = Article.objects.filter(pk=obj.pk).first()
         after = {f: getattr(obj, f) for f in ('status', 'published_at', *READER_FIELDS)}
-        for field, value in publication_dates(before, after).items():
+        fields = publication_fields(before, after)
+        # Endereço digitado nesta gravação é escolha de quem publica.
+        if form is not None and 'slug' in form.changed_data:
+            fields.pop('slug', None)
+        for field, value in fields.items():
             setattr(obj, field, value)
         super().save_model(request, obj, form, change)

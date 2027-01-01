@@ -145,7 +145,7 @@ export function createDemoDb({ storage, now = Date.now }: DemoDbOptions) {
 
     /** Slug do Django + sufixo `-1`, `-2`… quando já existe (500 chars). */
     uniqueSlug(title: string, ignoreId?: string) {
-      const base = slugify(title).slice(0, 500) || 'artigo';
+      const base = slugify(title).slice(0, 500) || 'materia';
       const taken = (s: string) =>
         state.articles.some((a) => a.slug === s && a.id !== ignoreId);
       let slug = base;

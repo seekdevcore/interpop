@@ -5,7 +5,11 @@
  * volta a fragmentação que tínhamos antes (6 cópias divergentes).
  */
 import { describe, it, expect } from 'vitest';
-import { extractApiError, extractApiErrors } from '@/utils/extractApiError';
+import {
+  extractApiError,
+  extractApiErrors,
+  extractFieldErrors,
+} from '@/utils/extractApiError';
 
 describe('extractApiError', () => {
   // ── 1. HTTP 401 ─────────────────────────────────────────────────────────
@@ -145,5 +149,29 @@ describe('extractApiErrors', () => {
     expect(extractApiErrors(err, 'reserva')).toEqual([
       expect.stringContaining(text),
     ]);
+  });
+});
+
+describe('extractFieldErrors', () => {
+  it('devolve as mensagens de cada campo', () => {
+    const data = {
+      title: ['Um.'],
+      body: ['Dois.', 'Três.'],
+      detail: 'Quatro.',
+    };
+    expect(extractFieldErrors({ response: { status: 400, data } })).toEqual({
+      title: ['Um.'],
+      body: ['Dois.', 'Três.'],
+      detail: ['Quatro.'],
+    });
+  });
+
+  it.each([
+    [{ response: { status: 403, data: { detail: 'Não pode.' } } }],
+    [{ response: { status: 400, data: '<h1>Bad Request</h1>' } }],
+    [{ request: {} }],
+    [undefined],
+  ])('sem erro de campo, não devolve nada', (err) => {
+    expect(extractFieldErrors(err)).toEqual({});
   });
 });

@@ -73,7 +73,8 @@ class Article(models.Model):
         ]
 
     def _unique_slug(self) -> str:
-        base = slugify(self.title, allow_unicode=True)[:500]
+        # Título sem letra nem número ("???") daria endereço vazio, que não abre.
+        base = slugify(self.title, allow_unicode=True)[:500] or 'materia'
         slug, n = base, 1
         while Article.objects.filter(slug=slug).exclude(pk=self.pk).exists():
             slug, n = f'{base}-{n}', n + 1
@@ -84,16 +85,18 @@ class Article(models.Model):
 
         if not self.slug:
             self.slug = self._unique_slug()
-        # Destaque único: marcar este como featured desmarca todos os outros.
+        # Destaque único entre as que estão no ar: marcar esta desmarca as outras.
         # Padrão NYT/Substack — só 1 matéria ocupa o hero da home. Sem isso,
         # Home.tsx (find(is_featured)) pegaria um featured arbitrário quando
-        # houvesse 2+. 2 writes (save + update) → atomic por ADR-012.
+        # houvesse 2+. Rascunho guarda a marca e a troca acontece quando ele é
+        # publicado. 2 writes (save + update) → atomic por ADR-012.
+        published = Article.Status.PUBLISHED
         with transaction.atomic():
             super().save(*args, **kwargs)
-            if self.is_featured:
-                Article.objects.filter(is_featured=True).exclude(pk=self.pk).update(
-                    is_featured=False
-                )
+            if self.is_featured and self.status == published:
+                Article.objects.filter(
+                    is_featured=True, status=published,
+                ).exclude(pk=self.pk).update(is_featured=False)
 
     def __str__(self):
         return self.title

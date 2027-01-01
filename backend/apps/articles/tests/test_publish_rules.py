@@ -243,3 +243,95 @@ def test_unknown_category_is_refused(api, complete):
     resp = create(api, {**complete, 'category_id': missing})
     assert resp.status_code == 400
     assert 'category_id' in resp.json()
+
+
+# ── Destaque (fatia 12b) ─────────────────────────────────────────────────────
+
+def test_featured_draft_waits_to_be_published(api, make_article, editor_user):
+    on_air = make_article(editor_user, title='No ar', is_featured=True)
+    draft = make_article(editor_user, status='draft', title='Rascunho')
+
+    assert patch(api, draft, is_featured='true').status_code == 200
+    on_air.refresh_from_db()
+    assert on_air.is_featured, 'rascunho não tira o destaque de quem está no ar'
+
+    draft.refresh_from_db()
+    assert patch(api, draft, status='published').status_code == 200
+    on_air.refresh_from_db()
+    draft.refresh_from_db()
+    assert (on_air.is_featured, draft.is_featured) == (False, True)
+
+
+def test_saving_the_article_on_air_keeps_the_mark_of_the_draft(make_article, editor_user):
+    draft = make_article(editor_user, status='draft', title='Rascunho', is_featured=True)
+    make_article(editor_user, title='No ar', is_featured=True)
+    draft.refresh_from_db()
+    assert draft.is_featured
+
+
+# ── Endereço (fatia 12b) ─────────────────────────────────────────────────────
+
+def test_address_is_remade_at_the_first_publication(api, complete):
+    created = create(api, {**complete, 'title': 'Provisório', 'status': 'draft'})
+    assert created.json()['slug'] == 'provisório'
+    assert created.json()['id'] == str(Article.objects.get().pk)
+    article = Article.objects.get()
+
+    renamed = patch(api, article, title='A onda coreana')
+    assert renamed.json()['slug'] == 'provisório', 'rascunho guarda o endereço'
+
+    published = patch(api, article, title='A onda coreana no Brasil', status='published')
+    assert published.json()['slug'] == 'a-onda-coreana-no-brasil'
+
+
+def test_address_remade_does_not_take_one_in_use(api, make_article, editor_user):
+    make_article(editor_user, title='Título', slug='título')
+    draft = make_article(editor_user, status='draft', title='Título', slug='provisório')
+    assert patch(api, draft, status='published').json()['slug'] == 'título-1'
+
+
+def test_address_does_not_change_after_the_first_publication(api, make_article, editor_user):
+    article = make_article(editor_user, status='draft', title='Primeiro', slug='provisório')
+    patch(api, article, status='published')
+    article.refresh_from_db()
+    assert article.slug == 'primeiro'
+
+    for change in ({'title': 'Segundo'}, {'status': 'draft'}, {'status': 'published'}):
+        assert patch(api, article, **change).json()['slug'] == 'primeiro'
+
+
+def test_article_on_air_without_date_keeps_the_address(api, make_article, editor_user):
+    """O admin já gravou matéria no ar sem `published_at`; o link dela circula."""
+    article = make_article(editor_user, title='Antiga', slug='antiga')
+    assert article.published_at is None
+    assert patch(api, article, title='Corrigida').json()['slug'] == 'antiga'
+
+
+def test_address_is_never_empty(api):
+    """Sem letra nem número, o endereço saía vazio e a matéria não abria mais."""
+    assert create(api, {'title': '🎬 …', 'status': 'draft'}).json()['slug'] == 'materia'
+    assert create(api, {'title': '???', 'status': 'draft'}).json()['slug'] == 'materia-1'
+
+
+def test_address_cannot_be_sent(api):
+    resp = create(api, {'title': 'Título', 'status': 'draft', 'slug': 'escolhido'})
+    assert resp.json()['slug'] == 'título'
+
+
+# ── Campo esvaziado (fatia 12b) ──────────────────────────────────────────────
+
+def test_draft_can_drop_the_cover_and_the_category(api, complete):
+    """O editor manda o campo vazio quando a pessoa remove a capa."""
+    create(api, {**complete, 'status': 'draft'})
+    article = Article.objects.get()
+    assert patch(api, article, cover_image='', category_id='').status_code == 200
+    article.refresh_from_db()
+    assert (bool(article.cover_image), article.category) == (False, None)
+
+
+def test_published_article_cannot_drop_the_cover(api, complete):
+    create(api, complete)
+    article = Article.objects.get()
+    resp = patch(api, article, cover_image='')
+    assert resp.status_code == 400
+    assert list(resp.json()) == ['cover_image']

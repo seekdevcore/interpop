@@ -212,7 +212,7 @@ do request (mantém behavior de teste idêntico).
 
 ```mermaid
 flowchart TD
-  Router[BrowserRouter + ScrollToHashOrTop]
+  Router[createBrowserRouter + RouterProvider<br/>RouteShell: ScrollToHashOrTop]
   Router --> EB[ErrorBoundary global<br/>ErrorFallback<br/>captura throw em qualquer rota]
   EB --> Routes
 
@@ -225,7 +225,7 @@ flowchart TD
   Routes -->|/perfil| Perfil[Perfil eager · gating interno]
   Routes -->|/buscar| BuscarLazy[Buscar LAZY<br/>+ Suspense RouteLoader<br/>+ ErrorBoundary próprio sub-tree]
   Routes -->|/admin| AdminLazy[AdminRoute → Admin LAZY<br/>+ Suspense]
-  Routes -->|/criar-publicacao<br/>/editar-publicacao/:slug| CreateLazy[AdminRoute → CreatePost/EditPost LAZY]
+  Routes -->|/criar-publicacao<br/>/editar-publicacao/:slug| CreateLazy[AdminRoute → CreatePost LAZY]
   Routes -->|*| NotFound[NotFound editorial]
 
   classDef eager fill:#dcfce7,stroke:#166534
@@ -237,7 +237,7 @@ flowchart TD
 
 **Lazy vs eager** (`src/router/AppRouter.tsx:24-40`):
 
-- `Admin`, `CreatePost`, `EditPost`, `Buscar` são `React.lazy()`.
+- `Admin`, `CreatePost`, `Buscar` são `React.lazy()`.
 - Rationale citado no código: `/admin` carrega Recharts (~50KB gz) +
   MetricsDashboard que leitor nunca vê; `/buscar` carrega
   `mark.js` (~15KB gz) + TanStack Query usage chunk.

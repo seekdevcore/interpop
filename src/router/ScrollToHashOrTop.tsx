@@ -4,8 +4,8 @@ import { useLocation, useNavigationType } from 'react-router-dom';
 /**
  * Global scroll behaviour for client-side navigation.
  *
- * React Router 7's <BrowserRouter> ships with NO automatic scroll
- * restoration, so a cross-route navigation will keep whatever scrollY the
+ * React Router 7 restores scroll only through <ScrollRestoration>, which this
+ * app does not use, so a cross-route navigation will keep whatever scrollY the
  * previous page left behind. That breaks two flows:
  *
  *   1. Navigating from /noticia/<slug> to / leaves you scrolled deep down
@@ -18,6 +18,8 @@ import { useLocation, useNavigationType } from 'react-router-dom';
  *   - Same page with `state: { keepScroll: true }` → leave the scroll alone
  *     (search and pagination that only change the query string). Going back
  *     from such an entry counts too.
+ *   - New address with `state: { sameScreen: true }` → same (the editor swaps
+ *     /criar-publicacao for /editar-publicacao/<slug> after saving a draft).
  *   - With hash → find #id and scrollIntoView, but RE-RUN the scroll at
  *     several checkpoints after navigation (rAF, 80ms, 250ms, 600ms) so
  *     layout shifts from async data loading (article skeletons swapping
@@ -27,13 +29,12 @@ import { useLocation, useNavigationType } from 'react-router-dom';
  *     subsequent re-layouts). Same-page hash change uses smooth.
  *   - prefers-reduced-motion is always honored — WCAG 2.3.3.
  *
- * Mount this once, inside <BrowserRouter>. It renders nothing.
+ * Mount this once, inside the router. It renders nothing.
  */
 export function ScrollToHashOrTop() {
   const { pathname, hash, key, state } = useLocation();
-  const keepScroll = Boolean(
-    (state as { keepScroll?: boolean } | null)?.keepScroll,
-  );
+  const { keepScroll = false, sameScreen = false } =
+    (state as { keepScroll?: boolean; sameScreen?: boolean } | null) ?? {};
   const isPop = useNavigationType() === 'POP';
   const prevPathnameRef = useRef<string>(pathname);
   const prevKeepScrollRef = useRef(false);
@@ -45,7 +46,8 @@ export function ScrollToHashOrTop() {
     const leftInPlace = isPop && prevKeepScrollRef.current;
     prevKeepScrollRef.current = keepScroll;
 
-    if (samePage && !hash && (keepScroll || leftInPlace)) return;
+    const stays = samePage ? keepScroll || leftInPlace : sameScreen && !isPop;
+    if (!hash && stays) return;
 
     const prefersReduced =
       window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
@@ -85,7 +87,7 @@ export function ScrollToHashOrTop() {
     };
     // `key` changes on every navigation so re-clicking the same link
     // re-triggers the effect.
-  }, [pathname, hash, key, keepScroll, isPop]);
+  }, [pathname, hash, key, keepScroll, sameScreen, isPop]);
 
   return null;
 }

@@ -35,10 +35,11 @@
 }
 
 /* QR à esquerda e chave à direita; quebra em coluna quando falta largura
-   (cartão do login, celular). */
+   (cartão do login, celular), e aí o QR fica no centro. */
 .mfa-qr {
   display: flex;
   flex-wrap: wrap;
+  justify-content: center;
   align-items: flex-start;
   gap: var(--sp-4);
 }

@@ -451,6 +451,11 @@ function PrivacyBody({ Heading }: BodyProps) {
         Se você escolher o tema claro ou escuro, a escolha fica guardada só no
         seu navegador (armazenamento local). Ela não é enviada para nós.
       </p>
+      <p>
+        Se você escreve matérias no Interpop, o texto ainda não salvo fica
+        guardado só no seu navegador. Ele é apagado quando você salva, descarta
+        a cópia ou sai da conta.
+      </p>
 
       <Heading>7. Por quanto tempo guardamos seus dados</Heading>
       <ul>

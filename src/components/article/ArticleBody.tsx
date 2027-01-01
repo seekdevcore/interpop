@@ -17,6 +17,8 @@ interface ArticleBodyProps {
    * para não tirar a pessoa do formulário.
    */
   preview?: boolean;
+  /** Os únicos endereços que `\artigo` aceita. Sem eles, só o formato vale. */
+  articles?: Iterable<string>;
 }
 
 const NEW_TAB = { target: '_blank', rel: 'noopener noreferrer' };
@@ -26,8 +28,15 @@ const NEW_TAB = { target: '_blank', rel: 'noopener noreferrer' };
  * dentro de um `.article-body`. Tudo sai como elemento do React: o que a pessoa
  * digita nunca vira HTML.
  */
-export function ArticleBody({ body, preview = false }: ArticleBodyProps) {
-  const { blocks } = useMemo(() => parseArticleBody(body), [body]);
+export function ArticleBody({
+  body,
+  preview = false,
+  articles,
+}: ArticleBodyProps) {
+  const { blocks } = useMemo(
+    () => parseArticleBody(body, articles),
+    [body, articles],
+  );
   return blocks.map((block, index) => (
     <ArticleBlock
       key={index}

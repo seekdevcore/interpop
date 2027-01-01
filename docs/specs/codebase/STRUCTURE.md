@@ -179,9 +179,16 @@ src/
 │   │       ├── SmallStat.tsx
 │   │       └── ArticleRanking.tsx
 │   │
-│   ├── CreatePost/                # Export NAMED de Create + Edit (mesmo arquivo, dois named exports)
-│   │   ├── index.tsx              # exporta { CreatePost, EditPost }
-│   │   └── CreatePost.css
+│   ├── CreatePost/                # Editor de publicação: /criar-publicacao e /editar-publicacao/:slug
+│   │   ├── index.tsx              # exporta { CreatePost }; carrega a matéria e troca o endereço do rascunho novo
+│   │   ├── Editor.tsx             # A tela: seções 01 e 02, salvar rascunho, publicar
+│   │   ├── BodyField.tsx          # Corpo: barra, "Mais comandos", sugestões e erros por linha
+│   │   ├── Preview.tsx            # Prévia ao lado (desktop) ou pelo botão (tela estreita)
+│   │   ├── useLocalCopy.ts        # Cópia do texto neste navegador (usa utils/draftCopy.ts)
+│   │   ├── useLeaveGuard.ts       # Aviso ao sair: useBlocker + beforeunload
+│   │   ├── commands.ts            # Catálogo dos comandos: barra, menu e guia leem daqui
+│   │   ├── CreatePost.css
+│   │   └── __tests__/
 │   │
 │   ├── Legal/                     # /termos e /privacidade compartilham parser
 │   │   ├── Legal.css
@@ -248,9 +255,13 @@ src/
 │   ├── global.css                 # Reset + tokens + helpers (.container, .btn, .container-sm)
 │   └── article-body.css           # Estilos do corpo da matéria em Article + CreatePost preview
 │
+├── hooks/                         # Hooks usados por mais de uma página
+│   └── useMediaQuery.ts
+│
 ├── utils/                         # Helpers puros (zero hooks, zero side-effect de React)
 │   ├── articleBody.ts             # Parser do corpo da matéria: blocos + erros (ADR-061; par do body_syntax.py)
 │   ├── categoryVariant.ts
+│   ├── draftCopy.ts               # Cópia do editor no localStorage: uma por pessoa e por matéria
 │   ├── extractApiError.ts
 │   ├── formatDate.ts              # formatDateLong, formatDateShort
 │   ├── passwordRules.ts           # Regras + validate (compartilhado com PasswordChecklist)
@@ -286,28 +297,28 @@ public/                            # Servido em /
 
 ## Onde vive o quê
 
-| Tipo                               | Localização canônica                                                   | Observação                                                                                                             |
-| ---------------------------------- | ---------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| Página com rota                    | `src/pages/<Name>/index.tsx` (pasta) OU `src/pages/<Name>.tsx` (flat)  | Pasta quando há sub-componentes/hooks; flat quando é monolítica.                                                       |
-| Sub-componente exclusivo de página | `src/pages/<Page>/components/`                                         | **Apenas `Buscar/` segue isso hoje**. Resto inlinou ou usou `src/components/article/`.                                 |
-| Hook local de página               | `src/pages/<Page>/hooks/`                                              | **Apenas `Buscar/` hoje**. Padrão a replicar em features novas.                                                        |
-| Hook compartilhado entre páginas   | `src/hooks/` (**A CRIAR**) — não existe ainda                          | `useAuth` vive em `src/contexts/AuthContext.tsx` (consumer do Context). Outros hooks compartilhados ainda não existem. |
-| Service axios                      | `src/services/<dominio>Service.ts`                                     | 1 arquivo por domínio backend. Exceção: `Buscar/` mantém service LOCAL (`services/searchService.ts`).                  |
-| Tipos compartilhados               | Inline em `src/services/<dominio>Service.ts` (`export interface Api*`) | NÃO há `src/types/` global. Tipos vivem com o service que os consome.                                                  |
-| Tipos da rede (busca)              | `src/pages/Buscar/types.ts`                                            | Espelha DRF serializer; quando `openapi-typescript` (TX-07) entrar, este vira GERADO.                                  |
-| Componente compartilhado           | `src/components/<categoria>/`                                          | Categorias semânticas: `layout/`, `ui/`, `article/`. NUNCA por tipo (`atoms/molecules/`).                              |
-| Componente fallback global         | `src/components/ErrorFallback.tsx`                                     | Único componente sem categoria — fica solto em `components/`.                                                          |
-| Contexto global                    | `src/contexts/`                                                        | Só `AuthContext.tsx` hoje.                                                                                             |
-| Estilo global / tokens             | `src/styles/global.css`                                                | Único arquivo de tokens. `article-body.css` é estilo do corpo da matéria.                                              |
-| Estilo por componente              | Pareado: `Component.tsx` + `Component.css` (mesma pasta)               | Import explícito `import './Component.css'`. Sem CSS Modules, sem Tailwind.                                            |
-| Estilo por página                  | `src/pages/<Page>/<Page>.css` ou `src/pages/<Page>.css`                | Mesmo arquivo para todas as telas de Auth (`Auth/Auth.css`).                                                           |
-| Tests unit/integration             | `__tests__/` ao lado do código testado                                 | NÃO há `tests/` global. Naming: `Component.test.tsx`, `helper.test.ts`.                                                |
-| Tests a11y                         | `src/pages/<Page>/__tests__/a11y.test.tsx`                             | Único exemplo: `Buscar/__tests__/a11y.test.tsx`. Padrão `vitest-axe` a replicar (ADR-045).                             |
-| Tests E2E (futuro)                 | `e2e/` na raiz do repo (não criado)                                    | Playwright em Sprint 5+ (TX-20 / ADR-042).                                                                             |
-| Mocks HTTP                         | `src/mocks/handlers/<dominio>.ts`                                      | Apenas `search.ts` hoje. Carregado SÓ em DEV (`?msw=off` desliga).                                                     |
-| Asset estático importado           | `src/assets/`                                                          | Importável (`import logo from '@/assets/...'`) — vai pelo bundler com fingerprint.                                     |
-| Asset estático servido direto      | `public/`                                                              | Servido em `/`. Para favicon, manifest, robots, MSW worker, OG images grandes.                                         |
-| Setup de testes                    | `src/test/setup.ts`                                                    | Carregado por `vitest.config.ts:24 setupFiles: ['./src/test/setup.ts']`.                                               |
+| Tipo                               | Localização canônica                                                   | Observação                                                                                                    |
+| ---------------------------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| Página com rota                    | `src/pages/<Name>/index.tsx` (pasta) OU `src/pages/<Name>.tsx` (flat)  | Pasta quando há sub-componentes/hooks; flat quando é monolítica.                                              |
+| Sub-componente exclusivo de página | `src/pages/<Page>/components/`                                         | **Apenas `Buscar/` segue isso hoje**. Resto inlinou ou usou `src/components/article/`.                        |
+| Hook local de página               | `src/pages/<Page>/hooks/`                                              | **Apenas `Buscar/` hoje**. Padrão a replicar em features novas.                                               |
+| Hook compartilhado entre páginas   | `src/hooks/`                                                           | `useAuth` vive em `src/contexts/AuthContext.tsx` (consumer do Context); `useMediaQuery` vive em `src/hooks/`. |
+| Service axios                      | `src/services/<dominio>Service.ts`                                     | 1 arquivo por domínio backend. Exceção: `Buscar/` mantém service LOCAL (`services/searchService.ts`).         |
+| Tipos compartilhados               | Inline em `src/services/<dominio>Service.ts` (`export interface Api*`) | NÃO há `src/types/` global. Tipos vivem com o service que os consome.                                         |
+| Tipos da rede (busca)              | `src/pages/Buscar/types.ts`                                            | Espelha DRF serializer; quando `openapi-typescript` (TX-07) entrar, este vira GERADO.                         |
+| Componente compartilhado           | `src/components/<categoria>/`                                          | Categorias semânticas: `layout/`, `ui/`, `article/`. NUNCA por tipo (`atoms/molecules/`).                     |
+| Componente fallback global         | `src/components/ErrorFallback.tsx`                                     | Único componente sem categoria — fica solto em `components/`.                                                 |
+| Contexto global                    | `src/contexts/`                                                        | Só `AuthContext.tsx` hoje.                                                                                    |
+| Estilo global / tokens             | `src/styles/global.css`                                                | Único arquivo de tokens. `article-body.css` é estilo do corpo da matéria.                                     |
+| Estilo por componente              | Pareado: `Component.tsx` + `Component.css` (mesma pasta)               | Import explícito `import './Component.css'`. Sem CSS Modules, sem Tailwind.                                   |
+| Estilo por página                  | `src/pages/<Page>/<Page>.css` ou `src/pages/<Page>.css`                | Mesmo arquivo para todas as telas de Auth (`Auth/Auth.css`).                                                  |
+| Tests unit/integration             | `__tests__/` ao lado do código testado                                 | NÃO há `tests/` global. Naming: `Component.test.tsx`, `helper.test.ts`.                                       |
+| Tests a11y                         | `src/pages/<Page>/__tests__/a11y.test.tsx`                             | Único exemplo: `Buscar/__tests__/a11y.test.tsx`. Padrão `vitest-axe` a replicar (ADR-045).                    |
+| Tests E2E (futuro)                 | `e2e/` na raiz do repo (não criado)                                    | Playwright em Sprint 5+ (TX-20 / ADR-042).                                                                    |
+| Mocks HTTP                         | `src/mocks/handlers/<dominio>.ts`                                      | Apenas `search.ts` hoje. Carregado SÓ em DEV (`?msw=off` desliga).                                            |
+| Asset estático importado           | `src/assets/`                                                          | Importável (`import logo from '@/assets/...'`) — vai pelo bundler com fingerprint.                            |
+| Asset estático servido direto      | `public/`                                                              | Servido em `/`. Para favicon, manifest, robots, MSW worker, OG images grandes.                                |
+| Setup de testes                    | `src/test/setup.ts`                                                    | Carregado por `vitest.config.ts:24 setupFiles: ['./src/test/setup.ts']`.                                      |
 
 ---
 
@@ -317,9 +328,9 @@ public/                            # Servido em /
 
 2. **Convenção `_prefix` para módulos internos não-componentes-de-rota**: `src/pages/Admin/_metrics/` contém `HeroKpi`, `SmallStat`, `ArticleRanking` — sub-componentes que só Admin consome. O underscore sinaliza "interno, não-rota" e distingue de uma sub-feature como `Buscar/`.
 
-3. **`src/hooks/` global NÃO existe**. Hooks compartilhados entre páginas ficam em pasta TBD; `useAuth` é o único hook global e vive em `src/contexts/AuthContext.tsx:110` (junto do Provider — viola `react-refresh/only-export-components`, rebaixado para `warn` no `eslint.config.js:29-34`). Hooks locais de feature vivem em `src/pages/<Page>/hooks/`.
+3. **`src/hooks/` guarda os hooks usados por mais de uma página** (hoje, `useMediaQuery.ts`). A exceção é o `useAuth`, que vive em `src/contexts/AuthContext.tsx:110` (junto do Provider — viola `react-refresh/only-export-components`, rebaixado para `warn` no `eslint.config.js:29-34`). Hooks locais de feature vivem em `src/pages/<Page>/hooks/`.
 
-4. **`src/utils/` é estritamente helpers puros** — zero hooks React, zero state. `formatDate.ts`, `passwordRules.ts`, `extractApiError.ts`, `categoryVariant.ts`, `articleBody.ts` e `readingTime.ts` são pure functions. Hooks que parecem helpers devem ir para `src/hooks/` quando essa pasta for criada.
+4. **`src/utils/` é estritamente helpers puros** — zero hooks React, zero state. `formatDate.ts`, `passwordRules.ts`, `extractApiError.ts`, `categoryVariant.ts`, `articleBody.ts` e `readingTime.ts` são pure functions. Hooks que parecem helpers vão para `src/hooks/`.
 
 5. **MSW worker registrado em `main.tsx` antes do React montar** (`main.tsx:33-42`): chamada async aguardada antes de `createRoot().render()`. Em PROD não importa (tree-shake). `?msw=off` na URL desliga manualmente (útil pra apontar dev front pro Django local sem precisar editar código). Pré-requisito: rodar `npx msw init public/ --save` uma vez para gerar `public/mockServiceWorker.js`.
 
@@ -331,14 +342,13 @@ public/                            # Servido em /
 
 9. **`Auth/` é o único caso de CSS compartilhado por múltiplas páginas-irmãs**: `Auth/Auth.css` serve Login, Register, ForgotPassword, ResetPassword. Quebra a convenção "1 CSS por página" — justificado pela paridade visual obrigatória entre as 4 telas. Não replicar sem necessidade clara.
 
-10. **`CreatePost/index.tsx` exporta DOIS componentes named** (`CreatePost` e `EditPost`) compartilhando lógica de form. `AppRouter.tsx:28-33` faz lazy import do mesmo módulo duas vezes com `.then(m => ({ default: m.X }))`. Vite/Rollup deduplica em build. Não copy-paste o arquivo nem o split.
+10. **`CreatePost/index.tsx` serve as duas rotas** com um só componente: `/criar-publicacao` e `/editar-publicacao/:slug`. Salvar um rascunho novo troca o endereço de uma para a outra, e os dois estarem no mesmo componente ajuda a não perder o que a pessoa escreve durante a gravação. Não separar em dois.
 
 ---
 
 ## Pontos de melhoria estrutural conhecidos (backlog)
 
 - **`Admin/` refactor** — quebrar `index.tsx` (1218 LOC) em sub-componentes em `Admin/components/` e extrair fetchers para `Admin/hooks/useAdminUsers.ts`, `useAdminBans.ts`, `useAdminMetrics.ts` (migrando para TanStack Query no caminho).
-- **`src/hooks/` global** — criar quando o primeiro hook precisar ser compartilhado entre duas páginas.
 - **`src/components/feedback/`** — extrair Toast/Snackbar quando aparecer (já mencionado em template; ainda não existe).
 - **`openapi-typescript` em CI** — `src/pages/Buscar/types.ts` (e outros tipos `Api*` em `services/`) passam a ser gerados a partir do OpenAPI do DRF (TX-07).
 - **E2E `e2e/`** — Playwright + visual regression de 5 estados × light/dark × mobile (ADR-042).

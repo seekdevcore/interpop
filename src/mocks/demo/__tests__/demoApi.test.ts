@@ -394,6 +394,25 @@ describe('artigos e categorias', () => {
     expect(back.published_at).toBe(published_at);
   });
 
+  it('rascunho perde a capa e a categoria quando elas vão vazias', async () => {
+    await loginAs(ADMIN);
+    const { data: draft } = await articleService.create({
+      title: 'Rascunho com capa',
+      status: 'draft',
+      category_id: 5,
+      cover_image: new File(['x'], 'capa.png', { type: 'image/png' }),
+    });
+    expect(draft.id).toBeTruthy();
+    expect(draft.cover_image).toBeTruthy();
+
+    await articleService.update(draft.slug, {
+      cover_image: null,
+      category_id: null,
+    });
+    const { data } = await articleService.get(draft.slug);
+    expect([data.cover_image, data.category]).toEqual([null, null]);
+  });
+
   // As mesmas regras de backend/apps/articles/validation.py (ADR-061).
   describe('rascunho e publicação', () => {
     const COMPLETE = {
@@ -492,6 +511,51 @@ describe('artigos e categorias', () => {
       expect(res.status).toBe(400);
       expect(Object.keys(res.data)).toEqual(['body']);
       expect(a.status).toBe('draft');
+    });
+
+    it('destaque em rascunho espera a publicação', async () => {
+      const a = draft();
+      const star = demoDb.state.articles.find((x) => x.is_featured)!;
+
+      await articleService.update(a.slug, { is_featured: true });
+      expect([star.is_featured, a.is_featured]).toEqual([true, true]);
+
+      // Salvar a que está no ar não apaga a marca do rascunho.
+      await articleService.update(star.slug, { title: 'Corrigido' });
+      expect([star.is_featured, a.is_featured]).toEqual([true, true]);
+
+      await articleService.update(a.slug, { ...complete(), title: 'Nova' });
+      expect([star.is_featured, a.is_featured]).toEqual([false, true]);
+    });
+
+    it('o endereço é refeito na primeira publicação e não muda depois', async () => {
+      const created = await articleService.create({ title: 'Provisório' });
+      expect(created.data.slug).toBe('provisório');
+
+      const renamed = await articleService.update('provisório', {
+        title: 'Ainda rascunho',
+      });
+      expect(renamed.data.slug).toBe('provisório');
+
+      const published = await articleService.update('provisório', {
+        ...complete(),
+        title: 'A onda coreana',
+      });
+      expect(published.data.slug).toBe('a-onda-coreana');
+
+      for (const change of [
+        { title: 'Outro título' },
+        { status: 'draft' as const },
+        { status: 'published' as const },
+      ]) {
+        const res = await articleService.update('a-onda-coreana', change);
+        expect(res.data.slug).toBe('a-onda-coreana');
+      }
+    });
+
+    it('título sem letra nem número também ganha endereço', async () => {
+      const res = await articleService.create({ title: '???' });
+      expect(res.data.slug).toBe('materia');
     });
 
     it('matéria no ar com link para matéria apagada aceita outras correções', async () => {

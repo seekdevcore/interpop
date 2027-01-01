@@ -260,6 +260,42 @@ def test_admin_rechecks_the_body_only_when_it_changed(category, superuser):
     assert list(changed.errors) == ['body']
 
 
+def _save_through_admin(superuser, form):
+    """Grava como a tela do admin grava: valida o formulário e chama o save_model."""
+    assert form.is_valid(), form.errors
+    article = form.save(commit=False)
+    ArticleAdmin(Article, AdminSite()).save_model(
+        _admin_request(superuser), article, form, change=True,
+    )
+    article.refresh_from_db()
+    return article
+
+
+def _provisional_draft(category, superuser):
+    article = _make_article_admin(
+        category, superuser, title='Provisório', slug='provisorio',
+        cover_image='covers/teste.png', cover_caption='Foto: X',
+    )
+    article.save()
+    return article
+
+
+def test_admin_remakes_the_address_at_the_first_publication(category, superuser):
+    form = _submit(
+        category, superuser, _provisional_draft(category, superuser),
+        status='published', title='Definitivo', slug='provisorio',
+    )
+    assert _save_through_admin(superuser, form).slug == 'definitivo'
+
+
+def test_admin_keeps_the_address_typed_while_publishing(category, superuser):
+    form = _submit(
+        category, superuser, _provisional_draft(category, superuser),
+        status='published', title='Definitivo', slug='escolhido',
+    )
+    assert _save_through_admin(superuser, form).slug == 'escolhido'
+
+
 def test_admin_page_opens_with_the_form(client, superuser):
     client.force_login(superuser)
     response = client.get(reverse('admin:articles_article_add'))

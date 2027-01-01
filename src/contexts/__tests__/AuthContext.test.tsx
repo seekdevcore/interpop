@@ -10,6 +10,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { authService, type ApiUser } from '@/services/authService';
+import { readDraftCopy, writeDraftCopy } from '@/utils/draftCopy';
 import { AuthProvider, useAuth } from '../AuthContext';
 
 vi.mock('@/services/authService', async (importActual) => ({
@@ -185,5 +186,80 @@ describe('AuthContext — can', () => {
   ])('%s: não pode', async (_, user) => {
     await mountAs(user);
     expect(screen.getByText('não edita')).toBeInTheDocument();
+  });
+});
+
+describe('AuthContext — cópia local do editor', () => {
+  const copy = {
+    form: { title: 'Não salvo' },
+    savedAt: '2027-01-01T17:32:00.000Z',
+    hadCover: false,
+  };
+
+  function Session() {
+    const { currentUser, endSession, logout } = useAuth();
+    return (
+      <>
+        <p>{currentUser ? currentUser.first_name : 'anônimo'}</p>
+        <button onClick={logout}>sair da conta</button>
+        <button onClick={endSession}>encerrar</button>
+      </>
+    );
+  }
+
+  async function openSession() {
+    localStorage.clear();
+    writeDraftCopy('ana', '7', copy);
+    writeDraftCopy('bia', '7', copy);
+    vi.mocked(authService.me).mockResolvedValue({
+      data: { id: 'ana', first_name: 'Ana' },
+    } as Awaited<ReturnType<typeof authService.me>>);
+    render(
+      <AuthProvider>
+        <Session />
+      </AuthProvider>,
+    );
+    await screen.findByText('Ana');
+  }
+
+  it('sair da conta apaga só as cópias de quem saiu', async () => {
+    vi.mocked(authService.logout).mockResolvedValue(
+      {} as Awaited<ReturnType<typeof authService.logout>>,
+    );
+    await openSession();
+    await userEvent.click(
+      screen.getByRole('button', { name: 'sair da conta' }),
+    );
+
+    expect(await screen.findByText('anônimo')).toBeInTheDocument();
+    expect(readDraftCopy('ana', '7')).toBeNull();
+    expect(readDraftCopy('bia', '7')).toEqual(copy);
+  });
+
+  it('sair da conta sem rede também apaga', async () => {
+    vi.mocked(authService.logout).mockRejectedValue(new Error('sem rede'));
+    await openSession();
+    await userEvent.click(
+      screen.getByRole('button', { name: 'sair da conta' }),
+    );
+
+    expect(await screen.findByText('anônimo')).toBeInTheDocument();
+    expect(readDraftCopy('ana', '7')).toBeNull();
+  });
+
+  it('sessão expirada não é sair da conta: a cópia fica', async () => {
+    await openSession();
+    act(() => void window.dispatchEvent(new CustomEvent('auth:logout')));
+
+    expect(screen.getByText('anônimo')).toBeInTheDocument();
+    expect(readDraftCopy('ana', '7')).toEqual(copy);
+  });
+
+  it('sessão encerrada pelo servidor também mantém a cópia', async () => {
+    await openSession();
+    await userEvent.click(screen.getByRole('button', { name: 'encerrar' }));
+
+    expect(screen.getByText('anônimo')).toBeInTheDocument();
+    expect(readDraftCopy('ana', '7')).toEqual(copy);
   });
 });

@@ -318,8 +318,8 @@ apps/<app>/
 - **Naming**: `use<PascalCase>` rígido (`useAuth`, `useSearch`, `useDebouncedValue`, `useSearchParamsState`).
 - **Localidade dual** (convenção descoberta — NÃO óbvia):
   - **Hook local de feature** → vive em `src/pages/<Page>/hooks/`. Único caso atual: `src/pages/Buscar/hooks/{useSearch.ts,useDebouncedValue.ts,useSearchParamsState.ts}`.
-  - **Hook compartilhado** → **NÃO há diretório `src/hooks/` global** ainda. Hooks reusáveis estão **inline em `src/contexts/AuthContext.tsx:110 useAuth`** ou nos `src/utils/` (que abriga apenas helpers puros, não hooks).
-  - **Convenção**: se um hook serve mais de uma feature, promover para `src/hooks/` (a criar) — NÃO duplicar nem reaproveitar via `src/utils/`.
+  - **Hook compartilhado** → `src/hooks/` (hoje, `useMediaQuery.ts`). O `useAuth` continua em `src/contexts/AuthContext.tsx`, junto do Provider.
+  - **Convenção**: se um hook serve mais de uma feature, promover para `src/hooks/` — NÃO duplicar nem reaproveitar via `src/utils/`, que só tem helpers puros.
 - **Export de internals para testes**: padrão `_internals` com underscore (`useSearch.ts:116`):
   ```ts
   export const _internals = { getNextPageParam, shouldRetry, canonicalKey };
@@ -360,8 +360,8 @@ apps/<app>/
 
 ### Routing
 
-- **React Router 7.15** com `<BrowserRouter>` em `src/router/AppRouter.tsx:57-134`.
-- **Estrutura**: todas as rotas vivem em `AppRouter.tsx` (rota declarativa, NÃO data routers). Routes flat, sem layout routes — `<PageLayout>` é importado em cada página manualmente. Não há `useLoaderData`/`useActionData`.
+- **React Router 7.15** com `createBrowserRouter` e `<RouterProvider>` em `src/router/AppRouter.tsx`. É o que permite o `useBlocker` do aviso ao sair do editor.
+- **Estrutura**: todas as rotas vivem em `AppRouter.tsx` (JSX via `createRoutesFromElements`). Uma única layout route, a `RouteShell`, com a rolagem e o `ErrorBoundary`; `<PageLayout>` é importado em cada página manualmente. Não há `useLoaderData`/`useActionData`.
 - **Lazy loading obrigatório para chunks pesados**:
   ```ts
   const Admin = lazy(() =>
@@ -370,17 +370,14 @@ apps/<app>/
   const CreatePost = lazy(() =>
     import('../pages/CreatePost').then((m) => ({ default: m.CreatePost })),
   );
-  const EditPost = lazy(() =>
-    import('../pages/CreatePost').then((m) => ({ default: m.EditPost })),
-  );
   const Buscar = lazy(() => import('../pages/Buscar'));
   ```
   Page com named export → unwrap via `.then(m => ({ default: m.X }))`. Page com `index.tsx` barrel exportando `default` → import direto (caso Buscar, `index.tsx:5`).
 - **Suspense fallback obrigatório** para toda rota lazy: `<RouteLoader />` (componente local em `AppRouter.tsx:40-55`) é o spinner mínimo padrão.
 - **`AdminRoute` (`src/router/AdminRoute.tsx`)**: gate por role. Permite passagem se `canPublish === true` (admin OU dev OU editor — ver `AuthContext.tsx:90`). Trata o caso "auth ainda carregando" com guarda explícita (`isLoading` → mostra "Carregando…", não redireciona). Não usar `<Navigate>` direto em route guard sem este guard de loading — quebra reload em `/admin`.
 - **Auth gate em página individual**: `/perfil` faz check dentro de `Perfil.tsx` (não usa `AdminRoute`) — qualquer usuário autenticado pode editar próprio perfil.
-- **`ScrollToHashOrTop` (`src/router/ScrollToHashOrTop.tsx`)**: helper obrigatório para a app, montado dentro de `<BrowserRouter>`. RR7 NÃO restaura scroll automático. Implementa scroll-to-top em cross-page navigation + scroll-to-hash com re-scroll em checkpoints (rAF, 80ms, 250ms, 600ms) para absorver layout shifts assíncronos. Sempre respeita `prefers-reduced-motion` (WCAG 2.3.3).
-- **ErrorBoundary global**: `react-error-boundary` v6.1 envolve toda `<Routes>` (`AppRouter.tsx:65`) com `<ErrorFallback>` (`src/components/ErrorFallback.tsx`). Sub-tree de busca tem `<ErrorBoundary>` interno próprio (`Buscar.tsx:44-57`, ADR-030-FE).
+- **`ScrollToHashOrTop` (`src/router/ScrollToHashOrTop.tsx`)**: helper obrigatório para a app, montado na `RouteShell`. Troca de endereço com `state: { sameScreen: true }` (o rascunho que acabou de nascer) não rola. RR7 NÃO restaura scroll automático. Implementa scroll-to-top em cross-page navigation + scroll-to-hash com re-scroll em checkpoints (rAF, 80ms, 250ms, 600ms) para absorver layout shifts assíncronos. Sempre respeita `prefers-reduced-motion` (WCAG 2.3.3).
+- **ErrorBoundary global**: `react-error-boundary` v6.1 envolve o `<Outlet />` da `RouteShell` com `<ErrorFallback>` (`src/components/ErrorFallback.tsx`). Sub-tree de busca tem `<ErrorBoundary>` interno próprio (`Buscar.tsx:44-57`, ADR-030-FE).
 - **404 catch-all** com voz editorial: `<Route path="*" element={<NotFound />} />` (`NotFound.tsx`) — F16. Não usar "Oops" genérico.
 
 ---
@@ -490,7 +487,7 @@ apps/<app>/
 | `role="combobox"` em SearchInput                                               | ADR-028 / Bug 5 da busca                              | Combobox APG exige listbox controlado com `aria-activedescendant`. Busca editorial é "input + lista in-page", não overlay com sugestões. Usar `role="search"` no form + `type="search"` no input. Test guard em `Buscar.test.tsx:58-62`.                                  |
 | Redefinir `--clr-primary`, `--font-serif`, `--clr-accent` em página/componente | ADR-029                                               | Quebra o brand DNA. Páginas como Buscar declaram **NOVOS** tokens semânticos (`--clr-highlight-*`, `--clr-chip-*`, `--clr-skeleton`) que **derivam** dos tokens brand. Override nunca.                                                                                    |
 | `useDeferredValue` sem `useDebouncedValue` antes                               | Bug 4 do REVIEW-PHASE-3 / `useDebouncedValue.ts:7-15` | `useDeferredValue` adia render, NÃO debounce. Em search-as-you-type, 5 keystrokes em 200ms disparam 5 requests — comem rate limit de 30/min. Pilha obrigatória: `inputQ → useDebouncedValue(250ms) → debouncedQ → useDeferredValue → deferredQ → queryKey`.               |
-| Hook compartilhado em `src/utils/`                                             | Convenção atual                                       | `src/utils/` é só para helpers puros. Hook compartilhado precisa de `src/hooks/` global (a criar). Hoje só `useAuth` vive em `src/contexts/AuthContext.tsx`.                                                                                                              |
+| Hook compartilhado em `src/utils/`                                             | Convenção atual                                       | `src/utils/` é só para helpers puros. Hook compartilhado vai em `src/hooks/`. O `useAuth` vive em `src/contexts/AuthContext.tsx`.                                                                                                                                         |
 | Servir fontes de Google Fonts CDN                                              | P1/C6 / `global.css:1-14`                             | `@import url(fonts.googleapis.com)` bloqueia parse do CSS + waterfall sequencial (~12 requests). Self-host obrigatório via `@fontsource-variable/*` (3 requests paralelos, mesmo origin).                                                                                 |
 | `enum`, `namespace`, parameter properties                                      | `tsconfig.app.json:21 erasableSyntaxOnly: true`       | Erro de build. Usar `type Foo = 'a' \| 'b'` para enums-like.                                                                                                                                                                                                              |
 | `import { Foo } from '...'` quando Foo é só tipo                               | `tsconfig.app.json:13 verbatimModuleSyntax: true`     | Erro de build. Sempre `import type { Foo } from '...'`.                                                                                                                                                                                                                   |

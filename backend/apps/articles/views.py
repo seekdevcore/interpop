@@ -16,7 +16,7 @@ from apps.users.permission_catalog import (
 )
 from apps.users.permissions import ArticleAccess, Can, IsNotBanned
 from .models import Article, Category
-from .publication import publication_dates
+from .publication import publication_fields
 from .serializers import (
     ArticleDetailSerializer,
     ArticleListSerializer,
@@ -88,7 +88,7 @@ class ArticleListView(generics.ListCreateAPIView):
         return ArticleListSerializer
 
     def perform_create(self, serializer):
-        serializer.save(**publication_dates(None, serializer.validated_data))
+        serializer.save(**publication_fields(None, serializer.validated_data))
 
 
 class ArticleSummaryView(APIView):
@@ -132,7 +132,7 @@ class ArticleDetailView(generics.RetrieveUpdateDestroyAPIView):
 
     def perform_update(self, serializer):
         serializer.save(
-            **publication_dates(serializer.instance, serializer.validated_data)
+            **publication_fields(serializer.instance, serializer.validated_data)
         )
 
 
