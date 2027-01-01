@@ -63,6 +63,9 @@ const GROUNDS: Record<string, Ground[]> = {
   '--clr-cat-literatura': PAGE,
   '--clr-cat-cultura-digital': PAGE,
 
+  // marca de campo obrigatório e links do editor
+  '--clr-terracotta': PAGE,
+
   '--clr-on-panel': [...PANELS, SIGNUP_BOX],
   '--clr-on-panel-90': PANELS,
   '--clr-on-panel-85': PANELS,
