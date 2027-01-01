@@ -1,24 +1,33 @@
 """
-Newsletter sending helpers — build branded HTML + plain-text emails from
-the templates in `apps/newsletter/templates/newsletter/emails/`.
+Montagem e envio dos e-mails da newsletter, a partir dos templates em
+`apps/newsletter/templates/newsletter/emails/`.
 
-Both helpers always send a **multipart/alternative** message (HTML + plain
-text) for deliverability: spam filters penalize HTML-only messages.
+São dois e-mails: as boas-vindas, na inscrição, e o resumo da semana. Publicar
+uma matéria não manda nada. Quem dispara o resumo é o Celery beat, pela tarefa
+`send_weekly_digest`, no dia e na hora de `NEWSLETTER_DIGEST_*` (settings).
 
-The article notification helper is intentionally *not* triggered by a
-post_save signal — per-article alerts spam subscribers. It's invoked
-manually from a Django admin action, so the editor decides which posts
-warrant a push.
+Toda mensagem vai em **multipart/alternative** (HTML e texto): filtro de spam
+penaliza e-mail só com HTML.
+
+Decisões do resumo (janela, repetição, horário): ADR-059.
 """
 from __future__ import annotations
 
-from typing import Iterable
+import logging
+from datetime import datetime, timedelta
+from smtplib import SMTPRecipientsRefused, SMTPResponseException
+from zoneinfo import ZoneInfo
 
 from django.conf import settings
-from django.core.mail import EmailMultiAlternatives
+from django.core.mail import EmailMultiAlternatives, get_connection
+from django.db.models import Q, QuerySet
 from django.template.loader import render_to_string
 
+from apps.articles.models import Article
+
 from .models import NewsletterSubscriber
+
+logger = logging.getLogger(__name__)
 
 
 def _site_url() -> str:
@@ -38,7 +47,7 @@ def send_welcome(subscriber: NewsletterSubscriber) -> bool:
 
     Returns True on success. Exceções (SMTP, template, qualquer) PROPAGAM
     para o caller — que é o wrapper Celery `send_welcome_email` em
-    `tasks.py:57` com `autoretry_for=(Exception,)` + `max_retries=3` +
+    `tasks.py` com `autoretry_for=(Exception,)` + `max_retries=3` +
     backoff. Falhas SMTP transientes ganham até 3 tentativas; falhas
     permanentes vão pro DLQ + Sentry.
 
@@ -67,67 +76,123 @@ def send_welcome(subscriber: NewsletterSubscriber) -> bool:
     return True
 
 
-def _dispatch_article_notification_sync(
-    article,
-    *,
-    subscribers: Iterable[NewsletterSubscriber] | None = None,
-) -> tuple[int, int]:
-    """Send a single-article alert to active subscribers (SYNCHRONOUS).
+# ── Resumo da semana ─────────────────────────────────────────────────────────
 
-    Underscore prefix + `_sync` suffix sinaliza que este helper bloqueia
-    o caller no envio SMTP. NÃO chamar de views ou handlers HTTP — use
-    a task Celery `apps.newsletter.tasks.send_article_notification`
-    (`.delay(article_id=...)`). Este helper existe para a task wrapper
-    poder reusar a lógica de render + loop de envio.
 
-    Rename feito no C11 da reorganization-proposal: antes era homônimo
-    da task (`send_article_notification` em ambos services + tasks),
-    forçando alias awkward em importadores.
+def digest_window(now: datetime) -> tuple[datetime, datetime]:
+    """A última janela de sete dias já fechada: `[início, fim)`.
 
-    `subscribers` lets the caller scope the send (e.g. a single test
-    address). Default = every active subscriber.
-
-    Returns `(sent_count, failed_count)`.
+    O fim é o dia e a hora do agendamento, e não o instante em que a tarefa
+    roda. Assim um atraso não repete nem perde matéria.
     """
-    site_url   = _site_url()
-    article_url = f"{site_url}/noticia/{article.slug}"
-    from_email = _from_email()
-    if subscribers is None:
-        subscribers = NewsletterSubscriber.objects.filter(is_active=True)
+    local = now.astimezone(ZoneInfo(settings.CELERY_TIMEZONE))
+    days_back = (local.isoweekday() - settings.NEWSLETTER_DIGEST_WEEKDAY) % 7
+    end = (local - timedelta(days=days_back)).replace(
+        hour=settings.NEWSLETTER_DIGEST_HOUR, minute=0, second=0, microsecond=0,
+    )
+    if end > local:
+        end -= timedelta(days=7)
+    return end - timedelta(days=7), end
 
-    # BUG-1 fix: cover_image.url retorna caminho RELATIVO `/media/...` que
-    # clientes de email NÃO resolvem contra base — todos os subscribers
-    # viam placeholder broken-image. Aqui montamos URL ABSOLUTA com SITE_URL
-    # e passamos via ctx. Template usa `cover_image_absolute_url` em vez de
-    # `article.cover_image.url`.
-    cover_image_absolute_url = (
-        f"{site_url}{article.cover_image.url}"
-        if getattr(article, 'cover_image', None) and article.cover_image
-        else None
+
+def digest_articles(start: datetime, end: datetime) -> QuerySet[Article]:
+    """Matérias no ar publicadas na janela, da mais recente para a mais antiga."""
+    return (
+        Article.objects
+        .filter(
+            status=Article.Status.PUBLISHED,
+            published_at__gte=start,
+            published_at__lt=end,
+        )
+        .select_related('author', 'category')
+        .order_by('-published_at', '-created_at')
     )
 
-    sent = 0
-    failed = 0
-    for sub in subscribers:
-        ctx = {
-            'article':                  article,
-            'article_url':              article_url,
-            'site_url':                 site_url,
-            'cover_image_absolute_url': cover_image_absolute_url,
-            'unsubscribe_url':          _unsubscribe_url(sub),
-        }
+
+def _digest_subject(articles: list[Article]) -> str:
+    # O split tira quebra de linha do título; o Django recusa assunto com ela.
+    title = ' '.join(articles[0].title.split())
+    others = len(articles) - 1
+    if not others:
+        return title
+    return f"{title} e mais {others} {'análise' if others == 1 else 'análises'}"
+
+
+def build_digest(
+    subscriber: NewsletterSubscriber, articles: list[Article],
+) -> EmailMultiAlternatives:
+    site_url = _site_url()
+    ctx = {
+        'site_url':        site_url,
+        'unsubscribe_url': _unsubscribe_url(subscriber),
+        'items': [
+            {
+                'article': article,
+                'url': f'{site_url}/noticia/{article.slug}',
+                # BUG-1: `cover_image.url` é relativo (`/media/...`), e cliente
+                # de e-mail não resolve endereço relativo.
+                'cover_url': (
+                    f'{site_url}{article.cover_image.url}'
+                    if article.cover_image else None
+                ),
+            }
+            for article in articles
+        ],
+    }
+    message = EmailMultiAlternatives(
+        subject=_digest_subject(articles),
+        body=render_to_string('newsletter/emails/weekly_digest.txt', ctx),
+        from_email=_from_email(),
+        to=[subscriber.email],
+    )
+    message.attach_alternative(
+        render_to_string('newsletter/emails/weekly_digest.html', ctx), 'text/html',
+    )
+    return message
+
+
+def pending_subscribers(window_end: datetime) -> QuerySet[NewsletterSubscriber]:
+    """Inscritos ativos que ainda não receberam a edição fechada em `window_end`."""
+    return NewsletterSubscriber.objects.filter(
+        Q(last_edition_end__isnull=True) | Q(last_edition_end__lt=window_end),
+        is_active=True,
+    )
+
+
+def send_digest(subscriber: NewsletterSubscriber, window_end: datetime) -> bool:
+    """Manda a edição a uma pessoa, no máximo uma vez. Devolve se mandou.
+
+    A ordem é o que impede a repetição: tudo que pode falhar sem risco vem
+    primeiro (montar o e-mail, abrir a conexão), depois a edição é marcada como
+    enviada no banco, e só então o e-mail sai. A marca é um UPDATE condicional:
+    de duas tarefas iguais ao mesmo tempo, só uma altera a linha. A condição
+    inclui `is_active`, então quem cancelou até ali não recebe.
+    """
+    articles = list(digest_articles(window_end - timedelta(days=7), window_end))
+    if not articles:
+        return False
+    message = build_digest(subscriber, articles)
+
+    with get_connection() as connection:
+        message.connection = connection
+        mine = pending_subscribers(window_end).filter(pk=subscriber.pk)
+        if not mine.update(last_edition_end=window_end):
+            return False
         try:
-            html = render_to_string('newsletter/emails/article_notification.html', ctx)
-            text = render_to_string('newsletter/emails/article_notification.txt',  ctx)
-            msg = EmailMultiAlternatives(
-                subject=article.title,
-                body=text,
-                from_email=from_email,
-                to=[sub.email],
-            )
-            msg.attach_alternative(html, 'text/html')
-            msg.send(fail_silently=False)
-            sent += 1
+            message.send()
+        except (SMTPResponseException, SMTPRecipientsRefused):
+            # O servidor respondeu que não aceitou: nada saiu. Desfaz a marca
+            # para a tarefa poder tentar de novo.
+            NewsletterSubscriber.objects.filter(
+                pk=subscriber.pk, last_edition_end=window_end,
+            ).update(last_edition_end=subscriber.last_edition_end)
+            raise
         except Exception:
-            failed += 1
-    return sent, failed
+            # A conexão caiu sem resposta: o e-mail pode ter saído. A marca
+            # fica, porque perder uma edição é melhor que receber duas.
+            logger.exception(
+                'Newsletter: envio sem resposta para o inscrito %s; não será repetido',
+                subscriber.pk,
+            )
+            return False
+    return True

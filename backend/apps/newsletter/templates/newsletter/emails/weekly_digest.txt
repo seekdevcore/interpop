@@ -1,0 +1,17 @@
+{% autoescape off %}Esta semana no Interpop
+{% for item in items %}
+---
+{% if item.article.category %}
+[{{ item.article.category.name|upper }}]{% endif %}
+{{ item.article.title }}
+Por {{ item.article.author.full_name|default:item.article.author.username }} · {{ item.article.published_at|date:"d \d\e F \d\e Y"|lower }}
+
+{{ item.article.excerpt }}
+
+Continuar lendo:
+{{ item.url }}
+{% endfor %}
+---
+Você recebeu este e-mail porque se inscreveu na newsletter do Interpop.
+Cancelar inscrição: {{ unsubscribe_url }}
+{% endautoescape %}

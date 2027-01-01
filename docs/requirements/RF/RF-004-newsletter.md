@@ -8,9 +8,9 @@
 
 ## Enunciado de negócio (pt-BR)
 
-> **Sistema permite que leitor (autenticado ou anônimo via email) se cadastre para receber newsletter editorial via email, receba notificação para cada novo artigo publicado, e se descadastre via link único em qualquer email recebido.**
+> **Sistema permite que leitor (autenticado ou anônimo via email) se cadastre para receber newsletter editorial via email, receba uma vez por semana um resumo com as matérias publicadas, e se descadastre via link único em qualquer email recebido.**
 
-A newsletter é a **única feature do Interpop que faz fan-out de email baseado em estado de domínio** (`Article.status`). É também o único canal de retenção fora da home — leitor que opt-in vira leitor recorrente sem depender de SEO ou redes sociais.
+A newsletter é a **única feature do Interpop que manda e-mail para a lista inteira**. É também o único canal de retenção fora da home — leitor que opt-in vira leitor recorrente sem depender de SEO ou redes sociais.
 
 ### Subseção §subscribe
 
@@ -20,9 +20,18 @@ A newsletter é a **única feature do Interpop que faz fan-out de email baseado 
 
 > Após inscrição bem-sucedida, sistema envia 1 email de boas-vindas confirmando a inscrição e contendo o link único de descadastro (token UUID). Envio é assíncrono via Celery (`send_welcome_email`) — falha SMTP não trava o subscribe nem aparece pra leitor.
 
-### Subseção §per-article-notification
+### Subseção §resumo-semanal
 
-> Quando editor/admin publica um artigo (`Article.status` muda para `published`), sistema notifica **todos os subscribers ativos** com email contendo título + excerpt + cover + link canônico do artigo. Notificação dispara apenas na **transição** draft→published (editar artigo já publicado **não** refaz fan-out — bug histórico documentado).
+> Toda **sexta-feira, às 9h de Brasília**, o sistema manda a cada inscrito ativo um resumo com as matérias publicadas desde a sexta anterior, às 9h: título, resumo, autor, editoria, capa e link de cada uma. Semana sem matéria não gera e-mail. Publicar uma matéria não manda nada.
+
+Regras:
+
+- Cada pessoa recebe uma edição **no máximo uma vez**, mesmo que a tarefa seja refeita.
+- Quem cancela antes do envio não recebe, mesmo que o envio já esteja na fila.
+- Rascunho, matéria com data futura e matéria despublicada ficam de fora.
+- Assunto: o título da matéria mais recente e, se houver mais, "e mais N análises".
+
+Decisão: [ADR-059](../../planning/adrs/ADR-059-resumo-semanal-da-newsletter.md).
 
 ### Subseção §unsubscribe-1-click
 
@@ -39,7 +48,7 @@ Interpop é leitura longa. Tráfego depende de:
 3. Redes sociais → alta variância, depende de algoritmo de terceiros
 4. **Newsletter** → único canal **owned**, 1ª-party, sem intermediário
 
-Sem newsletter, cada publicação só atinge quem já estava lendo naquele dia. Com newsletter, cada publicação atinge **toda a lista ativa** num push deliberado.
+Sem newsletter, cada publicação só atinge quem já estava lendo naquele dia. Com newsletter, as matérias da semana chegam a **toda a lista ativa**, num e-mail só.
 
 **Implicação de produto**: newsletter é base de retenção e de medição editorial. Quando segmentação por editoria existir (GAP futuro, Sprint 8), também vira base de monetização (sponsor por editoria).
 
@@ -58,19 +67,19 @@ Sem newsletter, cada publicação só atinge quem já estava lendo naquele dia. 
 
 ## Restrições e fora-de-escopo
 
-| Item                                                                 | Status                                                                                                                                 |
-| -------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| **Bounce handling automatizado**                                     | ❌ Não existe — hard-bounce reentra em toda publicação, degrada reputação SMTP. Backlog F-41 Sprint 8. Bloqueado por INT-1 (SendGrid). |
-| **Open rate tracking via pixel**                                     | ❌ Não existe — sem pixel, sem UTM padronizado. Backlog F-41 Sprint 8 **com opt-in LGPD granular** obrigatório (L-01).                 |
-| **Segmentação por editoria**                                         | ❌ Não existe — toda publicação cai para 100% da lista ativa. Backlog F-42 Sprint 8.                                                   |
-| **A/B subject lines**                                                | ❌ Não existe — sem instrumentação de campanha. Backlog F-43 Sprint 8+.                                                                |
-| **Frequency control** (digest semanal, opt-in diário/semanal/mensal) | ❌ Não existe — único modo é "1 email por artigo publicado". Backlog longo prazo.                                                      |
-| **`unsubscribed_at` timestamp**                                      | ❌ Não existe — cancelamento muda só `is_active`. Métricas churn impossíveis. Débito L-02.                                             |
-| **Proof de consentimento granular** (LGPD)                           | ❌ Apenas `subscribed_at` registrado — sem IP, sem `consent_version`, sem texto exato. Débito L-01.                                    |
-| **`List-Unsubscribe-Post` RFC 8058**                                 | ❌ Header ausente — Gmail/Outlook não mostram botão nativo de cancelar. Débito GAP-3.                                                  |
-| **Idioma**                                                           | Só português brasileiro. Templates `welcome.{html,txt}` e `article_notification.{html,txt}` em pt-BR exclusivamente.                   |
-| **Personalização**                                                   | Conteúdo do email é fixo — não considera histórico do leitor. Fora de escopo.                                                          |
-| **Salvar buscas / alertas custom**                                   | Fora de escopo (relação com F-31/F-32 da busca editorial é zero).                                                                      |
+| Item                                                  | Status                                                                                                                             |
+| ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| **Bounce handling automatizado**                      | ❌ Não existe — hard-bounce reentra em toda edição, degrada reputação SMTP. Backlog F-41 Sprint 8. Bloqueado por INT-1 (SendGrid). |
+| **Open rate tracking via pixel**                      | ❌ Não existe — sem pixel, sem UTM padronizado. Backlog F-41 Sprint 8 **com opt-in LGPD granular** obrigatório (L-01).             |
+| **Segmentação por editoria**                          | ❌ Não existe — toda edição vai para 100% da lista ativa. Backlog F-42 Sprint 8.                                                   |
+| **A/B subject lines**                                 | ❌ Não existe — sem instrumentação de campanha. Backlog F-43 Sprint 8+.                                                            |
+| **Escolha de frequência** (diário, semanal ou mensal) | ❌ Não existe — a frequência é uma só, semanal. Backlog longo prazo.                                                               |
+| **`unsubscribed_at` timestamp**                       | ❌ Não existe — cancelamento muda só `is_active`. Métricas churn impossíveis. Débito L-02.                                         |
+| **Proof de consentimento granular** (LGPD)            | ❌ Apenas `subscribed_at` registrado — sem IP, sem `consent_version`, sem texto exato. Débito L-01.                                |
+| **`List-Unsubscribe-Post` RFC 8058**                  | ❌ Header ausente — Gmail/Outlook não mostram botão nativo de cancelar. Débito GAP-3.                                              |
+| **Idioma**                                            | Só português brasileiro. Templates `welcome.{html,txt}` e `weekly_digest.{html,txt}` em pt-BR exclusivamente.                      |
+| **Personalização**                                    | Conteúdo do email é fixo — não considera histórico do leitor. Fora de escopo.                                                      |
+| **Salvar buscas / alertas custom**                    | Fora de escopo (relação com F-31/F-32 da busca editorial é zero).                                                                  |
 
 ---
 
@@ -78,28 +87,27 @@ Sem newsletter, cada publicação só atinge quem já estava lendo naquele dia. 
 
 - [RNF-security](../RNF/RNF-security.md) — throttle de subscribe; token UUID não-enumerável; CSRF AllowAny justificado
 - [RNF-lgpd](../RNF/RNF-lgpd.md) — opt-in explícito; direito ao esquecimento via unsubscribe; débitos L-01/L-02 priorizados
-- [RNF-availability](../RNF/RNF-availability.md) — fan-out via Celery worker; SMTP falha não trava endpoint; Gmail SMTP teto 500/dia
+- [RNF-availability](../RNF/RNF-availability.md) — envio via Celery worker, com agendamento no Celery beat; SMTP falha não trava endpoint; Gmail SMTP teto 500/dia ([o que acontece acima disso](../../specs/newsletter/DESIGN.md))
 - [RNF-a11y](../RNF/RNF-a11y.md) — templates HTML inline-CSS com alt em imagens; texto puro em multipart fallback
 
 ---
 
 ## Decisões técnicas relacionadas (ADRs)
 
-- **ADR-001** — Celery em vez de ThreadPoolExecutor (justifica `send_welcome_email` + `send_article_notification` assíncronos)
+- **ADR-001** — Celery em vez de ThreadPoolExecutor (justifica os envios assíncronos; o exemplo `send_article_notification` de lá saiu com a ADR-059)
 - **ADR-004** — SendGrid declarado como provider transacional ⚠️ **NÃO implementado** — produção usa Gmail SMTP (`smtp.gmail.com`, app password). Migração SendGrid é troca de 3 env vars sem código (INTEGRATIONS.md §SendGrid).
 - **ADR-009** — Gate Celery + retry policy: `autoretry_for=(Exception,)` + backoff exponencial até 300s
 - **ADR-010** — Prefixo `/api/v1/` em todos os endpoints
+- **[ADR-059](../../planning/adrs/ADR-059-resumo-semanal-da-newsletter.md)** — resumo semanal no lugar do e-mail por matéria: janela fixa, envio sem repetição e horário
 
 ---
 
-## Bugs invisíveis conhecidos (hotfix candidatos)
+## Bugs invisíveis resolvidos
 
-> **Estes 2 bugs quebram funcionalidade silenciosamente — NÃO aparecem no test suite atual e merecem hotfix antes de qualquer feature de Sprint 8.**
-
-| Bug   | O quê                                                    | Onde                                                       | Impacto                                                                                                                                           | Fix                                                                                                          |
-| ----- | -------------------------------------------------------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| BUG-1 | `article.cover_image.url` é **URL relativa** no template | `templates/newsletter/emails/article_notification.html:31` | Clientes de email NÃO resolvem contra `SITE_URL` — **todos os subscribers** recebem placeholder broken-image em toda notificação                  | Passar `absolute_url` no contexto da task OU settear `MEDIA_URL` absoluta em `production.py`                 |
-| BUG-2 | `send_welcome` faz `except Exception: return False`      | `apps/newsletter/services.py:58`                           | **Mata** o `autoretry_for=(Exception,)` da Celery task (`tasks.py:53`). Falhas SMTP nunca dão retry; subscriber não recebe welcome e ninguém sabe | Remover try/except — deixar service propagar; UI já lida com 200 mesmo se SMTP falhar (welcome é assíncrono) |
+| Bug   | O quê                                                                                      | Resolvido                                                                                 |
+| ----- | ------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------- |
+| BUG-1 | A capa ia no e-mail com endereço relativo, e aparecia quebrada para todos os inscritos     | 2026-06-09 (`39b85c67`). O resumo semanal também usa endereço absoluto, com teste próprio |
+| BUG-2 | `send_welcome` engolia a exceção, e a tarefa nunca tentava de novo quando o e-mail falhava | 2026-06-09 (`7ac496fb`). A exceção sobe para a tarefa do Celery                           |
 
 ---
 
@@ -112,6 +120,8 @@ Sem newsletter, cada publicação só atinge quem já estava lendo naquele dia. 
 | 2026-05-29 | Observação BUG-1 (cover URL relativa em emails) documentada                                                                     |
 | 2026-06-09 | Observação BUG-2 (`send_welcome` swallow mata retry da task) confirmada via análise comparativa task↔service                    |
 | 2026-06-09 | RF-004 preenchido retroativamente (chore/docs-reorg PR #39)                                                                     |
+| 2026-06-09 | BUG-1 e BUG-2 corrigidos                                                                                                        |
+| 2026-12-31 | Resumo semanal no lugar do e-mail por matéria (ADR-059, decisão F6)                                                             |
 
 ---
 

@@ -88,7 +88,7 @@ Este requisito é executado pelos seguintes Epics e Features:
 Detalhe completo em [`docs/planning/Improvement-system.md`](../../planning/Improvement-system.md) (gitignored — ver O-01 em CONCERNS). Destaques que afetam diretamente o enunciado deste RF:
 
 - **ADR-002** — Tags livres deferidas: vocabulário editorial fica restrito a 5 editorias canônicas (justifica §categorias-fixas)
-- **ADR-009** — Newsletter via Celery: `signals.post_save` em `Article` enfileira notificação assíncrona (justifica fluxo de publicação não-bloqueante)
+- **ADR-009** — Newsletter via Celery. Desde a **ADR-059**, publicar não manda e-mail: a matéria entra no resumo semanal
 - **ADR-010** — Prefixo `/api/v1/` em todos os endpoints REST (justifica `GET /api/v1/articles/` vs URL pública `/noticia/<slug>`)
 - **ADR-012** — `transaction.atomic` em saves com side-effect múltiplo: garante invariante "apenas 1 artigo featured por vez" (`Article.save()` linha 87-92)
 - **ADR-014** — `body` texto puro hoje, JSON estruturado deferido (justifica fora-de-escopo "corpo estruturado")

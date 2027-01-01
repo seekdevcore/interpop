@@ -1,6 +1,6 @@
 # Design — Módulo `newsletter` (retroativo)
 
-> **Tipo**: Spec retroativo · **Versão**: v1 · **Data**: 2026-06-09 · **Status**: ✅ Em produção
+> **Tipo**: Spec retroativo, atualizado com o resumo semanal · **Versão**: v2 · **Data**: 2026-06-09, v2 em 2026-12-31 · **Status**: ✅ Implementado
 > **Realiza**: [RF-004 — Newsletter e comunicação](../../requirements/RF/RF-004-newsletter.md)
 > **Epic**: [EP-04 — Newsletter e comunicação](../../backlog/epics/EP-04-newsletter-comunicacao.md)
 > **Specialist**: `backend-architect` (retroativo; sem fan-out — backend-only, sem decisão de UI/UX além do template HTML do email)
@@ -9,44 +9,61 @@
 
 ## 0. Responsabilidade
 
-Capturar **opt-in público** de leitores anônimos (apenas e-mail; sem cadastro), entregar **welcome email** transacional logo após inscrição e **notificar a lista ativa** quando um artigo transiciona para `published` — todo o envio passa por Celery (ADR-009) para não bloquear o request HTTP. Permite **cancelamento 1-clique** via token UUID estável (preservado entre cancel/re-subscribe). É a única feature do Interpop que faz **fan-out de e-mail** baseado em estado de domínio (`Article.status`) — o resto do tráfego transacional (password reset, ban notify) é 1:1 por evento.
+Capturar **opt-in público** de leitores anônimos (apenas e-mail; sem cadastro), entregar o **e-mail de boas-vindas** logo após a inscrição e mandar, **uma vez por semana**, um resumo com as matérias publicadas nos últimos sete dias ([ADR-059](../../planning/adrs/ADR-059-resumo-semanal-da-newsletter.md)). Todo envio passa pelo Celery (ADR-009), para não bloquear o request HTTP. Permite **cancelamento 1-clique** via token UUID estável (preservado entre cancelar e reinscrever).
+
+Publicar uma matéria **não manda e-mail**. Até 31/12/2026 cada publicação mandava um e-mail para a lista inteira; o resumo substituiu esse envio. É a única feature do Interpop que manda e-mail em massa; o resto (redefinição de senha, aviso de banimento) é um por evento.
 
 ---
 
 ## 1. Stack (dependências entre apps)
 
-| Dependência             | O que importa                                                    | Uso no `newsletter`                                                                                                                         |
-| ----------------------- | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `apps.articles`         | `Article` (slug, status, cover_image, excerpt, category, author) | Signal `post_save` em `articles/signals.py:42` enfileira `send_article_notification`; task recarrega o `Article` por `pk` em `tasks.py:38`. |
-| `apps.users`            | Nenhuma FK — subscriber é **dissociado** do `User`               | Decisão explícita: ler newsletter não exige conta. Subscriber tem apenas `email`, não `user_id`.                                            |
-| `apps.audit`            | Nenhum import direto                                             | DELETE de subscriber (raro) cai no `AuditMiddleware` HTTP via admin. Subscribe/unsubscribe **não** geram `AuditLog` próprio.                |
-| `apps.moderation`       | Nenhum                                                           | Ban de `User` **não** desativa subscriber homônimo (subscriber não conhece `User`).                                                         |
-| `Celery` (broker Redis) | `@shared_task` em `tasks.py`                                     | ADR-009: ambas tasks (`send_welcome_email`, `send_article_notification`) com `autoretry_for=(Exception,)` + backoff.                        |
-| Django Email backend    | `EmailMultiAlternatives` (SMTP genérico)                         | **Não usa SendGrid** apesar do ADR-004 — SMTP via `EMAIL_HOST=smtp.gmail.com` (base.py:226). Migrar = trocar 3 env vars, sem código.        |
+| Dependência                          | O que importa                                                                  | Uso no `newsletter`                                                                                                                  |
+| ------------------------------------ | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `apps.articles`                      | `Article` (slug, status, published_at, cover_image, excerpt, category, author) | `services.digest_articles` lê as matérias da janela. Só leitura, e só nesta direção: `articles` não importa nada de `newsletter`.    |
+| `apps.users`                         | Nenhuma FK — subscriber é **dissociado** do `User`                             | Decisão explícita: ler newsletter não exige conta. Subscriber tem apenas `email`, não `user_id`.                                     |
+| `apps.audit`                         | Nenhum import direto                                                           | DELETE de subscriber (raro) cai no `AuditMiddleware` HTTP via admin. Subscribe/unsubscribe **não** geram `AuditLog` próprio.         |
+| `apps.moderation`                    | Nenhum                                                                         | Ban de `User` **não** desativa subscriber homônimo (subscriber não conhece `User`).                                                  |
+| `Celery` (broker Redis)              | `@shared_task` em `tasks.py`                                                   | ADR-009: as três tarefas têm `autoretry_for=(Exception,)` + backoff (§3.3).                                                          |
+| `Celery beat` (`django_celery_beat`) | `CELERY_BEAT_SCHEDULE` em `config/settings/base.py`                            | Dispara `send_weekly_digest` às sextas, 9h de Brasília. Sem o processo `celery beat` no ar, nenhum resumo sai (§6.5).                |
+| Django Email backend                 | `EmailMultiAlternatives` (SMTP genérico)                                       | **Não usa SendGrid** apesar do ADR-004 — SMTP via `EMAIL_HOST=smtp.gmail.com` (base.py:255). Migrar = trocar 3 env vars, sem código. |
 
-Layout do app (`backend/apps/newsletter/`): `models.py · views.py · serializers.py · services.py · tasks.py · urls.py · admin.py · apps.py · templates/newsletter/emails/{welcome,article_notification}.{html,txt} + base.html · tests/test_views.py`. **Não existe `signals.py`** — removido propositalmente (ver §7 OPS-1, bug C2).
+Layout do app (`backend/apps/newsletter/`): `models.py · views.py · serializers.py · services.py · tasks.py · urls.py · admin.py · apps.py · templates/newsletter/emails/{welcome,weekly_digest}.{html,txt} + base.html · tests/{test_views,test_services,test_digest}.py`. **Não existe `signals.py`**, nem aqui nem em `articles`: o envio sai pelo agendamento.
 
 ---
 
 ## 2. Data model
 
-### 2.1 `NewsletterSubscriber` (`backend/apps/newsletter/models.py:5-17`)
+### 2.1 `NewsletterSubscriber` (`backend/apps/newsletter/models.py`)
 
-| Campo               | Tipo                                                        | Notas                                                                                                                                                 |
-| ------------------- | ----------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `id`                | `BigAutoField` PK                                           | Único model do projeto que **não** usa UUID (decisão histórica; sem rationale documentado — ver §9).                                                  |
-| `email`             | `EmailField(unique=True, db_index=True)`                    | Normalizado para `lower().strip()` no serializer (`serializers.py:8-9`). Constraint single source of truth.                                           |
-| `subscribed_at`     | `auto_now_add`                                              | Carimbo de opt-in — relevante para LGPD (prova de consentimento). **Sem registro de IP** (gap §7 L-01).                                               |
-| `is_active`         | `BooleanField(default=True, db_index=True)`                 | Soft-unsubscribe — linha permanece, flag muda. Nunca há `DELETE FROM newsletter_subscribers` no fluxo público.                                        |
-| `unsubscribe_token` | `UUIDField(unique=True, default=uuid.uuid4, db_index=True)` | UUID4 estável entre cancel/re-subscribe (regressão coberta em `tests/test_views.py:155-177`). 122 bits entrópicos — não-enumerável sem signing extra. |
+| Campo               | Tipo                                                        | Notas                                                                                                                                                                                             |
+| ------------------- | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`                | `BigAutoField` PK                                           | Único model do projeto que **não** usa UUID (decisão histórica; sem rationale documentado — ver §9).                                                                                              |
+| `email`             | `EmailField(unique=True, db_index=True)`                    | Normalizado para `lower().strip()` no serializer (`serializers.py:8-9`). Constraint single source of truth.                                                                                       |
+| `subscribed_at`     | `auto_now_add`                                              | Carimbo de opt-in — relevante para LGPD (prova de consentimento). **Sem registro de IP** (gap §7 L-01).                                                                                           |
+| `is_active`         | `BooleanField(default=True, db_index=True)`                 | Soft-unsubscribe — linha permanece, flag muda. Nunca há `DELETE FROM newsletter_subscribers` no fluxo público.                                                                                    |
+| `unsubscribe_token` | `UUIDField(unique=True, default=uuid.uuid4, db_index=True)` | UUID4 estável entre cancel/re-subscribe (regressão coberta em `tests/test_views.py:155-177`). 122 bits entrópicos — não-enumerável sem signing extra.                                             |
+| `last_edition_end`  | `DateTimeField(null=True, editable=False)`                  | Fim da janela da última edição enviada a esta pessoa. É marcado **antes** do envio, num `UPDATE` condicional, e impede que uma tarefa refeita mande de novo (§4.2). Vazio = nunca recebeu resumo. |
 
-**Meta** (`models.py:11-14`): `db_table='newsletter_subscribers'`, `ordering=['-subscribed_at']`, índice composto `(email, is_active)` para filtros de campanha.
+**Meta**: `db_table='newsletter_subscribers'`, `ordering=['-subscribed_at']`, índice composto `(email, is_active)` para filtros de campanha.
 
-**Não existem** `Newsletter`, `NewsletterIssue`, `Campaign`, `Subscription`, `Preference`. **Não há campos** `unsubscribed_at`, `bounce_count`, `last_email_sent_at`, `preferences`, `frequency`, `categories`, `user_id`. O domínio é deliberadamente **mínimo** — broadcasts são 1-shot por publicação, não campanhas curadas (ver §7 GAP-1/2).
+**Não há campos** `unsubscribed_at`, `bounce_count`, `preferences`, `frequency`, `categories`, `user_id`. O domínio é deliberadamente **mínimo**: todos os inscritos recebem o mesmo resumo (ver §7 GAP-1/2).
 
-### 2.2 Migrações
+### 2.2 `NewsletterEdition` (`newsletter_editions`)
 
-- `migrations/0001_initial.py` — cria `newsletter_subscribers` com todos os campos atuais. **Não houve evolução de schema** desde Sprint 0 (estabilidade absoluta — o débito é a ausência de campos, não a deriva deles).
+Uma linha por edição do resumo. Semana sem matéria não tem linha.
+
+| Campo        | Tipo                         | Notas                                                                                                                    |
+| ------------ | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `window_end` | `DateTimeField(unique=True)` | Fim da janela (sexta, 9h). Único: a mesma semana não gera duas edições.                                                  |
+| `created_at` | `auto_now_add`               | Quando a tarefa semanal começou a montar a fila.                                                                         |
+| `queued_at`  | `DateTimeField(null=True)`   | Quando **todos** os envios foram para a fila. Vazio = a montagem foi interrompida; a próxima tentativa continua por ela. |
+
+A tabela não guarda quais matérias saíram nem quem recebeu. As matérias se recalculam pela janela, e quem recebeu está em `last_edition_end`, que só lembra a última edição. Histórico por pessoa não existe (alternativa descartada na ADR-059).
+
+### 2.3 Migrações
+
+- `0001_initial.py`: cria `newsletter_subscribers`.
+- `0002_weekly_digest.py`: cria `newsletter_editions` e acrescenta `newsletter_subscribers.last_edition_end`. Modelo de dados v1.2.0.
 
 ---
 
@@ -72,29 +89,38 @@ Layout do app (`backend/apps/newsletter/`): `models.py · views.py · serializer
 
 ### 3.3 Tasks Celery (`backend/apps/newsletter/tasks.py`)
 
-| Task                        | Arquivo:linha    | Retry policy                                          | Disparo                                                                                                              |
-| --------------------------- | ---------------- | ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| `send_welcome_email`        | `tasks.py:57-71` | `max_retries=3`, backoff exponencial até 300s         | `SubscribeView.post` → `.delay(subscriber_id=...)` (`views.py:22`)                                                   |
-| `send_article_notification` | `tasks.py:27-47` | `max_retries=2`, backoff exponencial até 300s, jitter | (a) signal `post_save` em `articles/signals.py:58`; (b) admin action `resend_notification` em `articles/admin.py:37` |
+| Task                                           | Retry policy                                                                                     | Disparo                                           |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------ | ------------------------------------------------- |
+| `send_welcome_email(subscriber_id)`            | `max_retries=3`, backoff exponencial até 300s                                                    | `SubscribeView.post` → `.delay(...)`              |
+| `send_weekly_digest()`                         | `max_retries=5`, backoff a partir de 60s                                                         | Celery beat, sexta às 9h (`CELERY_BEAT_SCHEDULE`) |
+| `send_digest_email(subscriber_id, edition_id)` | `max_retries=5`, backoff de 60s, dobrando a cada vez: as tentativas cabem em cerca de 31 minutos | `send_weekly_digest`, uma por inscrito ativo      |
 
-**Recarregamento por `pk` (não passar objeto inteiro)**: ambas tasks fazem `Model.objects.get(pk=...)` em vez de receber o `Article`/`Subscriber` serializado. Rationale documentado em `tasks.py:30-32`: entre enqueue e exec podem passar segundos — quer o **estado atual**. Edge: se artigo foi deletado, task no-op (`logger.warning` + `return`).
+**As tarefas recebem ids, não objetos**: entre ir para a fila e rodar podem passar minutos, e o que vale é o **estado atual**. Quem cancelou nesse meio-tempo não recebe; matéria despublicada sai do resumo.
 
-**Cron tasks**: **nenhuma**. Não há cleanup de inativos, não há reconciliação de bounces, não há resumo semanal. Único worker tipo "evento" — sem schedule.
+**Por que uma tarefa por pessoa**: o Celery corta a tarefa aos 300s e refaz a que não terminou (`CELERY_TASK_ACKS_LATE`). Uma tarefa só, com a lista inteira, recomeçaria do zero.
+
+**Por que as tentativas param em 31 minutos**: o Redis reentrega uma tarefa que fica mais de 1 hora sem confirmação. Esperas menores que isso não geram cópia, e se gerassem a marca em `last_edition_end` barraria a segunda.
 
 ### 3.4 Templates de email (`templates/newsletter/emails/`)
 
-| Template                                                 | Uso                                               |
-| -------------------------------------------------------- | ------------------------------------------------- |
-| `base.html`                                              | Layout master (tabelas inline-CSS pra Outlook).   |
-| `welcome.html` + `welcome.txt`                           | Confirmação de inscrição (multipart/alternative). |
-| `article_notification.html` + `article_notification.txt` | Notificação por artigo publicado.                 |
+| Template                                   | Uso                                                                                            |
+| ------------------------------------------ | ---------------------------------------------------------------------------------------------- |
+| `base.html`                                | Layout master (tabelas inline-CSS pra Outlook).                                                |
+| `welcome.html` + `welcome.txt`             | Confirmação de inscrição (multipart/alternative).                                              |
+| `weekly_digest.html` + `weekly_digest.txt` | Resumo da semana. Por matéria: capa (se houver), editoria, título, autor, data, resumo e link. |
 
-Multipart obrigatório: serviço sempre anexa HTML **e** texto puro (`services.py:55`, `services.py:108`) — spam filters penalizam HTML-only.
+Multipart obrigatório: o serviço sempre anexa HTML **e** texto puro, porque filtro de spam penaliza e-mail só com HTML. O link de cancelamento vai nos dois, em todo e-mail.
+
+Assunto do resumo: o título da matéria mais recente e, se houver mais, "e mais N análises".
 
 ### 3.5 Services helpers (`backend/apps/newsletter/services.py`)
 
-- **`send_welcome(subscriber)`** (linhas 36-59): chamado pela task wrapper. **Swallow `Exception`** silencioso (`services.py:58-59`) — falha SMTP nunca propaga, retorna `False`. Comentário em código justifica: "errors are swallowed so a misconfigured SMTP server can never break the public subscribe flow". ⚠️ **Mas** task wrapper tem `autoretry_for=(Exception,)` — como service captura tudo, **retry nunca dispara**. Débito §7 OPS-2.
-- **`_dispatch_article_notification_sync(article, subscribers=None)`** (linhas 62-113): underscore + `_sync` sinaliza que é helper bloqueante — não chamar de view. Itera `NewsletterSubscriber.objects.filter(is_active=True)` em **série** (loop síncrono), retorna `(sent, failed)`. ⚠️ **N+1 implícito**: 1 send SMTP por iteração — gargalo linear em K subscribers. Aceitável até ~500 ativos.
+- **`send_welcome(subscriber)`**: monta e manda as boas-vindas. A falha de SMTP **propaga** para a tarefa, que tenta de novo (era o BUG-2, §7).
+- **`digest_window(now)`**: a última janela fechada, de sexta 9h a sexta 9h. Depende do calendário, não do instante em que a tarefa roda.
+- **`digest_articles(start, end)`**: matérias `published` com `published_at` em `[start, end)`, da mais recente para a mais antiga. Rascunho, data futura e data vazia ficam de fora.
+- **`build_digest(subscriber, articles)`**: monta a mensagem. A capa vai com `SITE_URL` na frente, porque cliente de e-mail não resolve endereço relativo (era o BUG-1).
+- **`pending_subscribers(window_end)`**: inscritos ativos que ainda não receberam aquela edição.
+- **`send_digest(subscriber, window_end)`**: manda a edição a uma pessoa, no máximo uma vez (§4.2).
 
 ---
 
@@ -104,7 +130,7 @@ Multipart obrigatório: serviço sempre anexa HTML **e** texto puro (`services.p
 
 ```mermaid
 sequenceDiagram
-  participant FE as Footer.tsx (Interpop FE)
+  participant FE as NewsletterInvite.tsx (Interpop FE)
   participant API as SubscribeView
   participant SER as SubscribeSerializer
   participant DB as Postgres
@@ -123,43 +149,62 @@ sequenceDiagram
   Note over CEL,W: Em dev: CELERY_TASK_ALWAYS_EAGER=True → roda síncrono
   W->>DB: SELECT subscriber by pk
   W->>SMTP: EmailMultiAlternatives(welcome.{html,txt})
-  Note over W: Exception swallowed em services.py:58 — retry da task nunca dispara
+  Note over W: falha de SMTP propaga e a task tenta de novo (até 3 vezes)
 ```
 
-### 4.2 Article publish → fan-out
+### 4.2 Resumo semanal
 
 ```mermaid
 sequenceDiagram
-  participant Admin as Django Admin / API publish
-  participant ART as Article.save()
-  participant PRE as pre_save (_capture_previous_status)
-  participant POST as post_save (_notify_subscribers_on_publish)
-  participant CEL as Celery
+  participant B as Celery beat
   participant W as Worker
-  participant DB
-  participant SMTP
+  participant DB as Postgres
+  participant Q as Redis (fila)
+  participant SMTP as smtp.gmail.com
 
-  Admin->>ART: save() com status=published
-  ART->>PRE: captura prev_status
-  ART->>DB: UPDATE articles
-  ART->>POST: dispara
-  POST->>POST: became_published = (now_published) AND (created OR prev != published)
-  alt became_published == True
-    POST->>CEL: send_article_notification.delay(article_id=str(pk))
+  B->>Q: sexta 9h: send_weekly_digest
+  Q->>W: send_weekly_digest
+  W->>DB: matérias publicadas em [sexta anterior 9h, sexta 9h)
+  alt nenhuma matéria
+    W->>W: registra no log e para
+  else há matéria
+    W->>DB: get_or_create(NewsletterEdition, window_end)
+    alt queued_at preenchido
+      W->>W: a semana já foi para a fila, para
+    else
+      loop cada inscrito ativo que não recebeu esta edição
+        W->>Q: send_digest_email(subscriber_id, edition_id)
+      end
+      W->>DB: queued_at = agora
+    end
+  end
+
+  Q->>W: send_digest_email (uma por pessoa)
+  W->>DB: matérias da janela (estado atual)
+  W->>SMTP: abre a conexão
+  W->>DB: UPDATE last_edition_end = window_end<br/>WHERE ativo E ainda não recebeu
+  alt nenhuma linha alterada
+    W->>W: cancelou ou já recebeu, para
   else
-    POST-->>ART: no-op
+    W->>SMTP: envia
   end
-  W->>DB: Article.objects.get(pk=article_id)
-  W->>DB: SELECT * FROM newsletter_subscribers WHERE is_active=True
-  loop para cada subscriber
-    W->>SMTP: EmailMultiAlternatives(article_notification.{html,txt})
-  end
-  W->>W: logger.info("sent=X failed=Y")
 ```
 
-**Transição draft→published só dispara 1× por publish**: a guarda `(created OR prev_status != PUBLISHED)` em `signals.py:47` impede re-fan-out em edição de artigo já publicado. Edge confirmado: editar título de post publicado **não** spamma a lista.
+**A ordem é o que impede a repetição.** Tudo que pode falhar sem risco vem antes da marca: montar o e-mail e abrir a conexão. O que acontece em cada falha:
 
-**Admin action manual** (`articles/admin.py:30-37`): fallback editorial para reenvio (SMTP outage durante publish). Skipa artigos não-publicados. Também usa `.delay()` — admin não trava esperando 1k envios.
+| Falha                                                | Marca no banco     | Tenta de novo? | A pessoa recebe                           |
+| ---------------------------------------------------- | ------------------ | -------------- | ----------------------------------------- |
+| SMTP fora do ar, login recusado                      | não chegou a haver | sim            | quando o servidor voltar, em até 31 min   |
+| Servidor recusa a mensagem (4xx ou 5xx)              | desfeita           | sim            | se uma das tentativas for aceita          |
+| Conexão cai durante o envio, sem resposta            | fica               | não            | talvez; no pior caso perde uma edição     |
+| Worker morre depois da marca                         | fica               | não            | talvez; no pior caso perde uma edição     |
+| `send_weekly_digest` cai no meio da montagem da fila | `queued_at` vazio  | sim            | uma vez, mesmo com envio repetido na fila |
+
+Entre perder uma edição e receber duas vezes, a escolha é perder (ADR-059). A conexão que cai sem resposta gera log de erro com o id do inscrito, sem o e-mail.
+
+**Atraso do beat**: se ele estiver fora do ar na sexta às 9h, a tarefa roda assim que ele volta, com a mesma janela. Se ficar fora uma semana inteira, só a última janela sai; a anterior se perde.
+
+**Bordas da janela**: matéria das 9h00 em ponto entra na edição seguinte. Matéria com data futura entra na semana dessa data. Matéria com data preenchida à mão **para antes** da janela atual não entra em nenhuma edição. Despublicar e publicar de novo pela API renova `published_at`, e a matéria volta no resumo seguinte.
 
 ### 4.3 Unsubscribe 1-clique (modificado — POST)
 
@@ -189,16 +234,20 @@ sequenceDiagram
 
 ## 5. Invariantes
 
-| #   | Invariante                                                                                      | Onde se sustenta                                                                         | Coberto por                                                                              |
-| --- | ----------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| I1  | `email` é único no DB                                                                           | `EmailField(unique=True)` (`models.py:6`) + `get_or_create` no serializer                | `test_subscribe_duplicate_email_returns_200_and_does_not_duplicate` (`test_views.py:50`) |
-| I2  | Subscribe duplicado **reativa** linha existente em vez de criar nova                            | `SubscribeSerializer.save` (`serializers.py:14-16`)                                      | `test_subscribe_reactivates_inactive_subscriber` (`test_views.py:58`)                    |
-| I3  | `unsubscribe_token` é estável através de cancel/re-subscribe                                    | `save(update_fields=['is_active'])` — `update_fields` exclui o campo `unsubscribe_token` | `test_subscribe_unsubscribe_resubscribe_full_cycle` (`test_views.py:155`)                |
-| I4  | Email é normalizado (`lower().strip()`) antes do lookup/insert                                  | `validate_email` (`serializers.py:8-9`)                                                  | `test_subscribe_normalizes_email_lowercase_strip` (`test_views.py:39`)                   |
-| I5  | Notificação dispara apenas em **transição** draft→published, não em re-save de artigo publicado | `(created OR prev_status != PUBLISHED)` (`signals.py:47`)                                | **GAP-T1** — sem teste direto da invariante anti-spam (ver §7)                           |
-| I6  | Fan-out **não bloqueia** o publish request                                                      | `.delay()` em `signals.py:58` + `try/except` envolvendo o enqueue (`signals.py:62-64`)   | Implícito: testes do articles app passam com `EAGER=True` sem timeout                    |
-| I7  | Welcome email **não bloqueia** o subscribe response                                             | `.delay()` em `views.py:22`                                                              | `test_subscribe_dispatches_welcome_email_task` (`test_views.py:83`) — verifica enqueue   |
-| I8  | Token consumido em double-unsubscribe retorna 400 (não 500)                                     | `validate_token` filtra `is_active=True` (`serializers.py:25`)                           | `test_unsubscribe_already_cancelled_token_returns_400` (`test_views.py:123`)             |
+| #   | Invariante                                                           | Onde se sustenta                                                                         | Coberto por                                                                                                                                       |
+| --- | -------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| I1  | `email` é único no DB                                                | `EmailField(unique=True)` (`models.py:6`) + `get_or_create` no serializer                | `test_subscribe_duplicate_email_returns_200_and_does_not_duplicate` (`test_views.py:50`)                                                          |
+| I2  | Subscribe duplicado **reativa** linha existente em vez de criar nova | `SubscribeSerializer.save` (`serializers.py:14-16`)                                      | `test_subscribe_reactivates_inactive_subscriber` (`test_views.py:58`)                                                                             |
+| I3  | `unsubscribe_token` é estável através de cancel/re-subscribe         | `save(update_fields=['is_active'])` — `update_fields` exclui o campo `unsubscribe_token` | `test_subscribe_unsubscribe_resubscribe_full_cycle` (`test_views.py:155`)                                                                         |
+| I4  | Email é normalizado (`lower().strip()`) antes do lookup/insert       | `validate_email` (`serializers.py:8-9`)                                                  | `test_subscribe_normalizes_email_lowercase_strip` (`test_views.py:39`)                                                                            |
+| I5  | Publicar, editar ou republicar matéria **não manda e-mail**          | Não há sinal nem ação de admin que mande e-mail                                          | `test_publishing_sends_no_email` (`articles/tests/test_views.py`)                                                                                 |
+| I6  | Uma pessoa recebe cada edição **no máximo uma vez**                  | `UPDATE` condicional em `send_digest` + `window_end` único + `queued_at`                 | `test_redelivered_send_does_not_repeat`, `test_second_run_of_the_same_week_queues_nothing`, `test_interrupted_queueing_resumes_without_repeating` |
+| I7  | Welcome email **não bloqueia** o subscribe response                  | `.delay()` em `views.py:22`                                                              | `test_subscribe_dispatches_welcome_email_task` (`test_views.py:83`) — verifica enqueue                                                            |
+| I8  | Token consumido em double-unsubscribe retorna 400 (não 500)          | `validate_token` filtra `is_active=True` (`serializers.py:25`)                           | `test_unsubscribe_already_cancelled_token_returns_400` (`test_views.py:123`)                                                                      |
+| I9  | Cada matéria entra em exatamente uma janela                          | `[start, end)`: início incluído, fim excluído                                            | `test_article_on_the_edge_goes_in_exactly_one_edition`, `test_consecutive_windows_touch_without_gap_or_overlap`                                   |
+| I10 | Quem cancela antes do envio não recebe                               | `is_active` na condição do `UPDATE`                                                      | `test_who_cancels_after_queueing_does_not_receive`, `test_who_cancels_while_the_email_is_built_does_not_receive`                                  |
+| I11 | O agendamento dispara no instante em que a janela fecha              | `NEWSLETTER_DIGEST_*` alimenta os dois                                                   | `test_schedule_fires_when_the_window_closes`                                                                                                      |
+| I12 | A falha de um inscrito não afeta os outros                           | Uma tarefa por pessoa                                                                    | `test_one_failure_does_not_affect_the_others`                                                                                                     |
 
 ---
 
@@ -226,7 +275,7 @@ EMAIL_FILE_PATH=/tmp/interpop-emails  # cada mensagem vira .log no diretório
 
 ```bash
 cd backend
-uv run pytest apps/newsletter/ -v   # 13 testes em tests/test_views.py
+uv run pytest apps/newsletter/ -v
 uv run pytest apps/newsletter/tests/test_views.py::test_subscribe_unsubscribe_resubscribe_full_cycle
 ```
 
@@ -238,12 +287,12 @@ uv run python manage.py shell
 >>> NewsletterSubscriber.objects.filter(is_active=True).count()
 >>> # Subscribers que cancelaram nos últimos 7 dias (precisa de unsubscribed_at — gap §7):
 >>> # hoje impossível, só by-proxy: criados há muito + is_active=False
->>> # Disparar manualmente um envio em teste:
->>> from apps.newsletter.services import _dispatch_article_notification_sync
->>> from apps.articles.models import Article
->>> a = Article.objects.filter(status='published').first()
->>> _dispatch_article_notification_sync(a, subscribers=NewsletterSubscriber.objects.filter(email='me@meu.email'))
-(1, 0)
+>>> # O que sairia se a tarefa semanal rodasse agora (não manda nada):
+>>> from django.utils import timezone
+>>> from apps.newsletter import services
+>>> start, end = services.digest_window(timezone.now())
+>>> [a.title for a in services.digest_articles(start, end)]
+>>> services.pending_subscribers(end).count()
 ```
 
 ### 6.4 Rotacionar credencial SMTP
@@ -257,24 +306,44 @@ Hoje é `EMAIL_HOST_PASSWORD` (Gmail app password, não SendGrid). Rotação:
 
 Quando migrar pra SendGrid (ADR-004): mesmo procedimento, `EMAIL_HOST=smtp.sendgrid.net`, `EMAIL_HOST_USER=apikey`, `EMAIL_HOST_PASSWORD=<api_key>`. Sem mudança de código (INTEGRATIONS.md:59).
 
+### 6.5 Agendamento do resumo
+
+- **Precisa do `celery beat` no ar**, além do worker. Os dois estão no plano de hospedagem (`docs/planning/HOSTING-DEPLOY-PLAN.md`, que é local). Só pode haver **um** beat.
+- **Mudar dia ou hora**: `NEWSLETTER_DIGEST_WEEKDAY` e `NEWSLETTER_DIGEST_HOUR` em `config/settings/base.py`, com deploy. O beat regrava a configuração no banco toda vez que sobe, então mudar o horário só pelo Django admin não dura. A janela usa os mesmos valores. Na semana da troca a janela nova tem sete dias contados do horário novo; confira se ela encosta na última enviada.
+- **Pausar**: desmarcar `enabled` em "Periodic tasks" no Django admin. Isso o beat não regrava. Ao religar, só a última janela fechada sai.
+- **No primeiro deploy** nada sai na hora: o beat espera a próxima sexta, 9h.
+- **A edição da semana falhou inteira** (Redis fora do ar por mais tempo que as tentativas): antes da sexta seguinte, rode `send_weekly_digest.delay()` no shell. Ela continua de onde parou, sem repetir envio.
+- **Em desenvolvimento** as tarefas rodam na hora e não há beat. Para ver o e-mail, use o backend de arquivo (§6.1).
+
+### 6.6 O teto do Gmail (500 e-mails por dia)
+
+O resumo manda um e-mail por inscrito, todos na sexta de manhã. Com a lista perto de 500 pessoas:
+
+1. O Gmail passa a recusar mensagens com erro 5xx (por exemplo, `550 5.4.5 Daily user sending limit exceeded`).
+2. Cada envio recusado tenta de novo por cerca de 31 minutos. O bloqueio dura até 24 horas, então as tentativas não bastam.
+3. **Quem ficou depois do teto perde a edição.** Não há segunda chance no dia seguinte. Como a fila segue a ordem de inscrição, são sempre os inscritos mais recentes.
+4. **Os outros e-mails da mesma conta param junto**: redefinição de senha, aviso de banimento e boas-vindas. É o efeito mais grave, porque atinge quem nem assina a newsletter.
+
+Antes de a lista chegar a cerca de 400 ativos, trocar de provedor (INT-1). Hoje não há aviso automático: o número está no cartão da newsletter do painel `/admin`, e as falhas aparecem no log do worker.
+
 ---
 
 ## 7. Status atual e débitos (cross-ref [CONCERNS.md](../codebase/CONCERNS.md))
 
-| #     | Item                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | Sev | Origem                                             |
-| ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --- | -------------------------------------------------- |
-| BUG-1 | **`article.cover_image.url` é URL relativa** (`article_notification.html:31`). Em email, browsers/clientes **não** resolvem contra `SITE_URL` — todos os subscribers recebem **placeholder broken-image**. Fix: passar `absolute_url` no contexto da task ou settear `MEDIA_URL` absoluta em produção.                                                                                                                                                                  | 🔴  | Observação 885 (May 29); confirmado em arquivo     |
-| BUG-2 | `send_welcome` (`services.py:58-59`) faz `except Exception: return False` — **mata o `autoretry_for=(Exception,)`** da task (`tasks.py:53`). Falhas SMTP nunca retried; subscriber não recebe welcome e ninguém sabe. Fix: deixar service propagar exceções; UI já lida com 200 mesmo se SMTP falhar (welcome é assíncrono).                                                                                                                                            | 🔴  | `services.py:58`; análise comparativa task↔service |
-| OPS-1 | **Sem signal próprio** em `apps.newsletter`. Bug histórico C2: havia `signals.py` no newsletter **e** no articles → cada publicação enviava **2 emails distintos** por subscriber (versão texto-puro do newsletter app + versão HTML do articles app). Resolução: `apps.py:8-14` removeu `ready()` que conectava signals do newsletter; canônico vive em `articles.signals`. Cross-app coupling reverso (signal no produtor, não consumidor) é o trade-off documentado. | 🟡  | `apps.py:8-14`; observação 2301 (Jun 9)            |
-| OPS-2 | Loop síncrono de envio em `_dispatch_article_notification_sync` (`services.py:92-112`) — 1 conexão SMTP por iteração, sem connection pooling. Em 500 subscribers × 200ms RTT Gmail = ~100s de task. Mitigação parcial: roda em worker Celery (não bloqueia request). Fix futuro: `send_mass_mail` ou switch para API SendGrid (não-SMTP).                                                                                                                               | 🟡  | `services.py:92`                                   |
-| INT-1 | **SendGrid declarado, não usado**: ADR-004 + INTEGRATIONS.md §2.3 dizem SendGrid; `base.py:226` defaulta `smtp.gmail.com`; nenhum `SENDGRID_API_KEY` em uso. Quota Gmail (500/dia) já é um teto rígido pra crescimento. Migrar = 3 env vars, sem código (INTEGRATIONS.md:59).                                                                                                                                                                                           | 🟡  | INTEGRATIONS.md:19,55-60; ADR-004                  |
-| L-01  | **LGPD: sem proof de consentimento granular**. Apenas `subscribed_at` registrado — sem IP, sem `consent_version`, sem texto exato apresentado no opt-in. Em DSAR/auditoria não há como comprovar o que o sujeito viu na hora do clique.                                                                                                                                                                                                                                 | 🟡  | `models.py:5-17`                                   |
-| L-02  | **Sem `unsubscribed_at`**: cancelamento não carimba o momento. Métricas (`time_to_unsub`, churn por campanha) impossíveis. Auditoria LGPD-erasure perde precisão (só dá pra dizer "está inativo agora", não "foi cancelado em X").                                                                                                                                                                                                                                      | 🟡  | `models.py` (campo ausente)                        |
-| GAP-1 | **Sem bounce handling**. Hard-bounce permanente reentra no `filter(is_active=True)` toda publicação → reputação SMTP degrada → IP cai em blocklist. Solução: webhook SendGrid `bounce` → `is_active=False` + flag `bounce_reason`. Bloqueado em INT-1 (SendGrid não plugado).                                                                                                                                                                                           | 🟠  | Backlog Sprint 8                                   |
-| GAP-2 | **Sem segmentação**. Toda publicação cai pra todo `is_active=True`. Inscrito que só lê Música recebe peça de Cinema → unsub. Modelo de preferências (categorias + frequência) inexistente.                                                                                                                                                                                                                                                                              | 🟢  | Backlog Sprint 8                                   |
-| GAP-3 | **`List-Unsubscribe` RFC 8058 ausente**. Sem cabeçalho `List-Unsubscribe-Post: List-Unsubscribe=One-Click`, Gmail/Outlook não mostram o botão nativo de cancelar — derruba reputação de remetente e UX no Gmail.                                                                                                                                                                                                                                                        | 🟡  | `services.py:49-54,102-107` (headers ausentes)     |
-| GAP-4 | **Sem teste de I5** (anti-double-fan-out). Editar artigo publicado não deve refan-out, mas a invariante é só protegida por código — regressão de signal trivial reintroduz spam.                                                                                                                                                                                                                                                                                        | 🟢  | `tests/test_views.py` (ausência)                   |
-| GAP-5 | **Sem open-rate tracking**. Sem pixel; sem UTM padronizado nos links. Métrica primária de newsletter (CTR + open) zerada. Esbarra em LGPD: tracking pixel exige opt-in granular separado (L-01 acima).                                                                                                                                                                                                                                                                  | 🟢  | Backlog Sprint 8                                   |
+| #     | Item                                                                                                                                                                                                                                                                                                                  | Sev | Origem                            |
+| ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --- | --------------------------------- |
+| BUG-1 | ✅ **Corrigido em 2026-06-09** (`39b85c67`): a capa ia com endereço relativo e aparecia quebrada no e-mail. O resumo manteve a correção, provada por `test_cover_has_an_absolute_address`.                                                                                                                            | —   | Observação 885 (May 29)           |
+| BUG-2 | ✅ **Corrigido em 2026-06-09** (`7ac496fb`): `send_welcome` engolia a falha de SMTP e a tarefa nunca tentava de novo. Provado em `tests/test_services.py`.                                                                                                                                                            | —   | Análise comparativa task↔service  |
+| OPS-1 | ✅ **Resolvido em 2026-12-31**: o sinal de `articles` que mandava o e-mail por matéria saiu, e com ele o acoplamento `articles → newsletter`. Histórico: o bug C2 mandava 2 e-mails por publicação, porque havia um sinal em cada app.                                                                                | —   | ADR-059                           |
+| OPS-2 | ✅ **Resolvido em 2026-12-31**: o laço único com a lista inteira virou uma tarefa por inscrito. Cada uma abre a própria conexão SMTP; o custo é aceitável no volume do Gmail.                                                                                                                                         | —   | ADR-059                           |
+| INT-1 | **SendGrid declarado, não usado**: ADR-004 + INTEGRATIONS.md §2.3 dizem SendGrid; `base.py:255` defaulta `smtp.gmail.com`; nenhum `SENDGRID_API_KEY` em uso. Quota Gmail (500/dia) já é um teto rígido pra crescimento; o que acontece acima dele está na §6.6. Migrar = 3 env vars, sem código (INTEGRATIONS.md:59). | 🟡  | INTEGRATIONS.md:19,55-60; ADR-004 |
+| L-01  | **LGPD: sem proof de consentimento granular**. Apenas `subscribed_at` registrado — sem IP, sem `consent_version`, sem texto exato apresentado no opt-in. Em DSAR/auditoria não há como comprovar o que o sujeito viu na hora do clique.                                                                               | 🟡  | `models.py:5-17`                  |
+| L-02  | **Sem `unsubscribed_at`**: cancelamento não carimba o momento. Métricas (`time_to_unsub`, churn por campanha) impossíveis. Auditoria LGPD-erasure perde precisão (só dá pra dizer "está inativo agora", não "foi cancelado em X").                                                                                    | 🟡  | `models.py` (campo ausente)       |
+| GAP-1 | **Sem bounce handling**. Hard-bounce permanente reentra no `filter(is_active=True)` toda semana → reputação SMTP degrada → IP cai em blocklist. Solução: webhook SendGrid `bounce` → `is_active=False` + flag `bounce_reason`. Bloqueado em INT-1 (SendGrid não plugado).                                             | 🟠  | Backlog Sprint 8                  |
+| GAP-2 | **Sem segmentação**. Todo inscrito ativo recebe o mesmo resumo, com todas as editorias. O envio semanal reduz o incômodo, mas quem só lê Música ainda recebe Cinema. Modelo de preferências (categorias + frequência) inexistente.                                                                                    | 🟢  | Backlog Sprint 8                  |
+| GAP-3 | **`List-Unsubscribe` RFC 8058 ausente**. Sem cabeçalho `List-Unsubscribe-Post: List-Unsubscribe=One-Click`, Gmail/Outlook não mostram o botão nativo de cancelar — derruba reputação de remetente e UX no Gmail.                                                                                                      | 🟡  | `services.py` (headers ausentes)  |
+| GAP-4 | ✅ **Resolvido em 2026-12-31**: publicar não manda mais e-mail, e a I5 tem teste.                                                                                                                                                                                                                                     | —   | ADR-059                           |
+| GAP-5 | **Sem open-rate tracking**. Sem pixel; sem UTM padronizado nos links. Métrica primária de newsletter (CTR + open) zerada. Esbarra em LGPD: tracking pixel exige opt-in granular separado (L-01 acima).                                                                                                                | 🟢  | Backlog Sprint 8                  |
 
 **Não é débito**: `email`-only sem FK `User` é decisão consciente — leitor anônimo é a maioria; exigir conta cortaria conversão.
 
@@ -282,10 +351,10 @@ Quando migrar pra SendGrid (ADR-004): mesmo procedimento, `EMAIL_HOST=smtp.sendg
 
 ## 8. Cross-references
 
-- **Requisito**: [RF-004](../../requirements/RF/RF-004-newsletter.md) (stub — preencher retroativamente)
+- **Requisito**: [RF-004](../../requirements/RF/RF-004-newsletter.md)
 - **Epic**: [EP-04](../../backlog/epics/EP-04-newsletter-comunicacao.md)
 - **Codebase mapping**:
-  - [ARCHITECTURE.md — app newsletter + signal flow](../codebase/ARCHITECTURE.md)
+  - [ARCHITECTURE.md — app newsletter e tarefas agendadas](../codebase/ARCHITECTURE.md)
   - [INTEGRATIONS.md §2.3 SendGrid](../codebase/INTEGRATIONS.md)
   - [STACK.md — Celery + Redis](../codebase/STACK.md)
   - [CONCERNS.md — ver INT-1, L-01, L-02, GAP-1/3/4](../codebase/CONCERNS.md)
@@ -294,24 +363,22 @@ Quando migrar pra SendGrid (ADR-004): mesmo procedimento, `EMAIL_HOST=smtp.sendg
   - ADR-004 — SendGrid (declarada; **não implementada** — ver INT-1)
   - ADR-009 — Gate Celery + retry policy
   - ADR-010 — Prefixo `/api/v1/`
-- **Dependências bidirecionais**:
-  - `apps.articles.signals.py:42-64` — produtor do fan-out (cross-app reverso)
-  - `apps.articles.admin.py:30-50` — admin action de reenvio manual
-- **Tests**: [`backend/apps/newsletter/tests/test_views.py`](../../../backend/apps/newsletter/tests/test_views.py) (13 testes, todos batem DB + EAGER)
-- **Improvement-system**: ADR-009 (Celery gate), bug C2 (double-email histórico), C11 (rename `_dispatch_article_notification_sync`)
+  - [ADR-059](../../planning/adrs/ADR-059-resumo-semanal-da-newsletter.md) — resumo semanal no lugar do e-mail por matéria
+- **Dependência entre apps**: só `newsletter → articles` (leitura de `Article` em `services.py`)
+- **Tests**: [`test_views.py`](../../../backend/apps/newsletter/tests/test_views.py) (inscrição e cancelamento), [`test_services.py`](../../../backend/apps/newsletter/tests/test_services.py) (boas-vindas), [`test_digest.py`](../../../backend/apps/newsletter/tests/test_digest.py) (resumo semanal)
+- **Improvement-system**: ADR-009 (Celery gate), bug C2 (double-email histórico)
 
 ---
 
 ## 9. Open questions (para futuro DESIGN evolutivo)
 
-1. **Quando trocar Gmail SMTP → SendGrid (INT-1)?** Custo: 0 (free tier 100/dia, suficiente até ~80 publicações/dia). Bloqueio: criar conta + DNS records (SPF/DKIM/DMARC) + atualizar 3 env vars. ROI alto pois desbloqueia GAP-1 (bounce webhook) e GAP-5 (event webhooks). Sugestão: Sprint 8.
+1. **Quando trocar Gmail SMTP → SendGrid (INT-1)?** O gatilho é o tamanho da lista: um envio por inscrito, todos no mesmo dia, com teto de 500 (§6.6). O plano gratuito do SendGrid (100/dia) **não** comporta uma edição para mais de 100 pessoas; a conta muda em relação ao envio por matéria e precisa ser refeita. Bloqueio: criar conta + DNS records (SPF/DKIM/DMARC). Desbloqueia GAP-1 (bounce webhook) e GAP-5 (event webhooks).
 2. **`unsubscribed_at` + `consent_version` + `consent_ip` (L-01/L-02)** — adicionar agora ou postergar até ter caso real de DSAR? Custo de migration < 10min; benefício compliance imediato.
 3. **`List-Unsubscribe-Post` (GAP-3)** — adicionar header é 4 linhas em `services.py`. Endpoint POST `/api/v1/newsletter/unsubscribe-oneclick/?token=...` (sem CSRF, AllowAny) — Gmail manda direto. Decisão: implementar agora?
 4. **Cleanup policy de inativos**: deletar `is_active=False` após N meses? LGPD exige retenção definida. Sem ADR ainda.
 5. **Segmentação por categoria (GAP-2)** — bate em redesenho do model (`Preference` M2M com `Category`). Sprint maior.
 6. **Substituir PK `BigAutoField` por `UUIDField`?** — único model fora do padrão UUID. Migration custosa (FKs cross-app inexistentes ajudam — só `id` muda). Coerência arquitetural vs. churn. Não-urgente.
-7. **Por que `cover_image.url` ficou relativa em produção (BUG-1)?** — investigar se `MEDIA_URL` em production.py é absoluta ou não. Possivelmente fix de 1 linha em settings, não em template.
 
 ---
 
-_Spec retroativo criado em 2026-06-09. BUG-1 (cover image relativa) e BUG-2 (`send_welcome` swallow mata retry) merecem hotfix antes de qualquer feature de Sprint 8 — ambos invisíveis no test suite atual. Próximo passo de produto: preencher RF-004 com critério de aceite por funil (open → click → re-engagement) e abrir feature para SendGrid+RFC 8058 conjunta._
+_Spec retroativo criado em 2026-06-09. Atualizado em 2026-12-31 com o resumo semanal (ADR-059): saem o sinal, a tarefa e os templates do envio por matéria; entram a tabela de edições, o agendamento e o teto do Gmail. BUG-1 e BUG-2, corrigidos desde junho, passam a constar como resolvidos._

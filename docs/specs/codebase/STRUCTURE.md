@@ -13,7 +13,7 @@ backend/
 │   ├── articles/     # Article + Category, slug unicode, sitemap.xml, robots.txt, OG crawler middleware
 │   ├── comments/     # Comment (threaded 1 nível) + CommentLike, soft-delete
 │   ├── moderation/   # Ban direto (admin) + BanRequest (editor solicita → admin decide), email assíncrono
-│   ├── newsletter/   # NewsletterSubscriber + welcome/article-notification emails, templates HTML/TXT
+│   ├── newsletter/   # NewsletterSubscriber + NewsletterEdition, boas-vindas e resumo semanal, templates HTML/TXT
 │   ├── audit/        # Middlewares (RequestID, AuditLog, SecurityHeaders), /healthz, AdminMetrics, Sentry init
 │   └── search/       # ✱ Recém-criada (US30.1) — FTS pt-BR Postgres, cursor HMAC, throttles 3 camadas, ADR-016..037
 ├── config/
@@ -74,7 +74,7 @@ backend/
 | Logging filter (request_id/user_id) | [`backend/apps/audit/logging.py`](../../../backend/apps/audit/logging.py) (RequestContextFilter + ContextVars)                                                                                |
 | Sentry init helper                  | [`backend/apps/audit/sentry.py`](../../../backend/apps/audit/sentry.py) — chamado em `production.py:27`                                                                                       |
 | Utils compartilhados                | [`backend/apps/audit/utils.py`](../../../backend/apps/audit/utils.py) (`get_client_ip` — X-Forwarded-For aware)                                                                               |
-| Email templates                     | [`backend/apps/newsletter/templates/newsletter/emails/`](../../../backend/apps/newsletter/templates/) (welcome.html/txt, article_notification.html/txt) — único app com `templates/` populado |
+| Email templates                     | [`backend/apps/newsletter/templates/newsletter/emails/`](../../../backend/apps/newsletter/templates/) (welcome.html/txt, weekly_digest.html/txt) — único app com `templates/` populado        |
 | Admin metrics dashboard             | [`backend/apps/audit/views.py:AdminMetricsView`](../../../backend/apps/audit/views.py) — endpoint único, não tem app `dashboard/`                                                             |
 | SEO public endpoints                | `backend/apps/articles/sitemaps.py:sitemap_xml`, `backend/apps/articles/robots_view.py:robots_txt` — funções soltas, sem APIView                                                              |
 | OG meta tags para crawlers sociais  | `backend/apps/articles/og_middleware.py:SocialOGMiddleware` (intercepta /noticia/<slug> com User-Agent de WhatsApp/Twitter/etc.)                                                              |
@@ -100,9 +100,9 @@ backend/
 
 8. **Celery autodiscover funciona via convenção `apps/<app>/tasks.py`** — [config/celery.py:31](../../../backend/config/celery.py) `app.autodiscover_tasks()` varre todos os apps em `INSTALLED_APPS` procurando `tasks` module. Nomear o arquivo de outra forma (`async_tasks.py`, `jobs.py`) quebra silenciosamente.
 
-9. **Tasks Celery recebem ID, NÃO objeto Django** — convenção universal: [moderation/tasks.py:27](../../../backend/apps/moderation/tasks.py), [newsletter/tasks.py:27, 57](../../../backend/apps/newsletter/tasks.py), [users/tasks.py:31](../../../backend/apps/users/tasks.py). Razão técnica: Celery serializa argumentos via JSON (`CELERY_TASK_SERIALIZER = 'json'`), models Django não são JSON-serializáveis. Bônus: se o objeto mudar entre enqueue e exec (segundos depois), a task vê estado atualizado. Recarregar via `Model.objects.get(pk=id)` é overhead aceitável e robusto.
+9. **Tasks Celery recebem ID, NÃO objeto Django** — convenção universal: [moderation/tasks.py:27](../../../backend/apps/moderation/tasks.py), [newsletter/tasks.py:56, 76](../../../backend/apps/newsletter/tasks.py), [users/tasks.py:31](../../../backend/apps/users/tasks.py). Razão técnica: Celery serializa argumentos via JSON (`CELERY_TASK_SERIALIZER = 'json'`), models Django não são JSON-serializáveis. Bônus: se o objeto mudar entre enqueue e exec (segundos depois), a task vê estado atualizado. Recarregar via `Model.objects.get(pk=id)` é overhead aceitável e robusto.
 
-10. **Padrão helper `_dispatch_..._sync` para o body Celery** — [newsletter/services.py:62](../../../backend/apps/newsletter/services.py) tem `_dispatch_article_notification_sync(article, *, subscribers=None)` que a task `send_article_notification` wrapeia. Underscore prefix + `_sync` suffix = sinaliza "este helper BLOQUEIA; NUNCA chamar de view; só task pode". Convenção emergente do C11 (rename pós-Celery rollout).
+10. **Envio de e-mail fica no service, e só a task o chama** — [newsletter/services.py](../../../backend/apps/newsletter/services.py) tem `send_welcome` e `send_digest`, que as tasks `send_welcome_email` e `send_digest_email` chamam. Os dois BLOQUEIAM no SMTP: nunca chamar de view.
 
 11. **`@transaction.atomic` em service marca CONTRATO operacional** — não basta o helper estar dentro; o decorator (`@transaction.atomic` em [moderation/services.py:20, 54, 73](../../../backend/apps/moderation/services.py)) é PARTE DO CONTRATO público. Tests de regressão usam `mocker.spy(tx, 'atomic')` para garantir que ninguém remove ([moderation/tests/test_services.py:72-80](../../../backend/apps/moderation/tests/test_services.py) — `test_ban_user_uses_atomic_transaction`).
 
