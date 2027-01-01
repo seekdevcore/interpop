@@ -162,6 +162,28 @@ function validateWrite(body: Body, partial: boolean) {
   return { fields } as const;
 }
 
+/** O multipart troca `\n` por `\r\n`; isso não conta como edição. */
+const comparable = (text: string) => text.replaceAll('\r\n', '\n').trim();
+
+/** `publication_dates`, antes de aplicar o PATCH: a data original não muda. */
+function stampDates(
+  a: DemoArticle,
+  f: ReturnType<typeof validateWrite>['fields'] & object,
+) {
+  if ((f.status ?? a.status) !== 'published') return;
+  const now = demoDb.nowIso();
+  const text = ['title', 'excerpt', 'body', 'cover_caption'] as const;
+  if (!a.published_at) a.published_at = now;
+  else if (a.status !== 'published') a.republished_at = now;
+  else if (
+    f.cover_image ||
+    text.some(
+      (k) => f[k] !== undefined && comparable(f[k]) !== comparable(a[k]),
+    )
+  )
+    a.edited_at = now;
+}
+
 /** Só um destaque por vez (Article.save do backend). */
 function enforceSingleFeatured(a: DemoArticle) {
   if (!a.is_featured) return;
@@ -276,6 +298,8 @@ export const articleHandlers = [
       published_at: status === 'published' ? now : null,
       created_at: now,
       updated_at: now,
+      republished_at: null,
+      edited_at: null,
     };
     demoDb.state.articles.push(article);
     enforceSingleFeatured(article);
@@ -297,6 +321,7 @@ export const articleHandlers = [
       const result = validateWrite(await readBody(request), true);
       if (result.error) return result.error;
       const f = result.fields;
+      stampDates(a, f);
       if (f.title !== undefined) a.title = f.title;
       if (f.excerpt !== undefined) a.excerpt = f.excerpt;
       if (f.body !== undefined) a.body = f.body;
@@ -304,11 +329,7 @@ export const articleHandlers = [
       if (f.category_id !== undefined) a.category_id = f.category_id;
       if (f.is_featured !== undefined) a.is_featured = f.is_featured;
       if (f.cover_image) a.cover_image = f.cover_image;
-      if (f.status !== undefined) {
-        if (f.status === 'published' && !a.published_at)
-          a.published_at = demoDb.nowIso();
-        a.status = f.status;
-      }
+      if (f.status !== undefined) a.status = f.status;
       a.updated_at = demoDb.nowIso();
       enforceSingleFeatured(a);
       return json(writeOut(a));

@@ -58,7 +58,11 @@ class Article(models.Model):
     view_count  = models.PositiveIntegerField(default=0)
     created_at  = models.DateTimeField(auto_now_add=True)
     updated_at  = models.DateTimeField(auto_now=True)
+    # Primeira publicação. Não muda depois: ordena o site e o resumo semanal.
     published_at = models.DateTimeField(null=True, blank=True)
+    # Avisos que a página mostra ao lado da data original (`publication.py`).
+    republished_at = models.DateTimeField(null=True, blank=True)
+    edited_at      = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         db_table = 'articles'

@@ -27,7 +27,9 @@ class ArticleListSerializer(serializers.ModelSerializer):
 class ArticleDetailSerializer(ArticleListSerializer):
     class Meta(ArticleListSerializer.Meta):
         # cover_caption só na detail view — não inflate o payload da listagem.
-        fields = ArticleListSerializer.Meta.fields + ['body', 'cover_caption', 'updated_at']
+        fields = ArticleListSerializer.Meta.fields + [
+            'body', 'cover_caption', 'updated_at', 'republished_at', 'edited_at',
+        ]
 
 
 class ArticleWriteSerializer(serializers.ModelSerializer):

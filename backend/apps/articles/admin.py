@@ -1,7 +1,7 @@
 from django.contrib import admin
-from django.utils import timezone
 
 from .models import Article, Category
+from .publication import READER_FIELDS, publication_dates
 
 
 @admin.register(Category)
@@ -27,7 +27,10 @@ class ArticleAdmin(admin.ModelAdmin):
         #   - template `|date:"d \d\e F"` (renderiza vazio)
         #   - ranking de busca cai no fallback `-created_at`
         # NÃO sobrescreve valor existente: respeita agendamento manual
-        # e edição de artigo já publicado.
-        if obj.status == Article.Status.PUBLISHED and obj.published_at is None:
-            obj.published_at = timezone.now()
+        # e edição de artigo já publicado. Republicar e editar ficam em datas
+        # próprias, com a mesma regra da API (ADR-060).
+        before = Article.objects.filter(pk=obj.pk).first()
+        after = {f: getattr(obj, f) for f in ('status', 'published_at', *READER_FIELDS)}
+        for field, value in publication_dates(before, after).items():
+            setattr(obj, field, value)
         super().save_model(request, obj, form, change)

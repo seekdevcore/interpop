@@ -33,6 +33,10 @@ export interface ApiArticle {
   published_at: string | null;
   created_at: string;
   updated_at?: string;
+  /** Última volta ao ar e última edição do texto ou da capa com a matéria no
+   *  ar. Só na detail view. `published_at` é sempre a primeira publicação. */
+  republished_at?: string | null;
+  edited_at?: string | null;
 }
 
 // ApiComment vive em commentService.ts (versão completa com replies, likes,

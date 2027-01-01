@@ -132,6 +132,8 @@ export function articleDetail(db: DemoDb, a: DemoArticle) {
     body: a.body,
     cover_caption: a.cover_caption,
     updated_at: a.updated_at,
+    republished_at: a.republished_at,
+    edited_at: a.edited_at,
   };
 }
 

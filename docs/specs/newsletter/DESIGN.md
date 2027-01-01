@@ -204,7 +204,7 @@ Entre perder uma edição e receber duas vezes, a escolha é perder (ADR-059). A
 
 **Atraso do beat**: se ele estiver fora do ar na sexta às 9h, a tarefa roda assim que ele volta, com a mesma janela. Se ficar fora uma semana inteira, só a última janela sai; a anterior se perde.
 
-**Bordas da janela**: matéria das 9h00 em ponto entra na edição seguinte. Matéria com data futura entra na semana dessa data. Matéria com data preenchida à mão **para antes** da janela atual não entra em nenhuma edição. Despublicar e publicar de novo pela API renova `published_at`, e a matéria volta no resumo seguinte.
+**Bordas da janela**: matéria das 9h00 em ponto entra na edição seguinte. Matéria com data futura entra na semana dessa data. Matéria com data preenchida à mão **para antes** da janela atual não entra em nenhuma edição. Despublicar e publicar de novo não muda `published_at`, e a matéria não volta ao resumo (ADR-060).
 
 ### 4.3 Unsubscribe 1-clique (modificado — POST)
 

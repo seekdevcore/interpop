@@ -86,7 +86,7 @@ Saem o sinal, a tarefa, a função, os templates e a ação do admin "Reenviar n
 - **Uma edição pode se perder** em três situações: para uma pessoa, se a conexão ou o worker cair durante o envio dela; para uma pessoa, se o servidor recusar todas as tentativas; para todos, se o beat ou o worker ficar fora do ar por uma semana inteira.
 - **O envio depende do `celery beat`**, e só pode haver um no ar. Ele já estava no plano de hospedagem.
 - **O teto do Gmail passa a valer por edição.** Com mais de 500 ativos, os últimos da fila ficam sem ela, e a mesma conta também manda a redefinição de senha e as boas-vindas. Trocar de provedor antes de cerca de 400 ativos ([DESIGN §6.6](../../specs/newsletter/DESIGN.md)).
-- **Despublicar e publicar de novo pela API renova a data**, então a matéria volta a entrar no resumo seguinte. É o comportamento que já existia para `published_at`.
+- **Despublicar e publicar de novo** não põe a matéria outra vez no resumo. Até 01/01/2027 punha, porque a API renovava `published_at`; mudou na [ADR-060](ADR-060-data-original-e-aviso-de-mudanca.md).
 - **Matéria com data anterior à janela atual não entra em resumo nenhum**, como a que recebe uma data antiga à mão no admin.
 - O banco ganha uma tabela e uma coluna opcional: versão v1.2.0 do modelo de dados, migration `newsletter/0002_weekly_digest`.
 

@@ -131,11 +131,28 @@
 }
 
 .article-meta {
+  --dot: var(--sp-5);
   display: flex;
   align-items: center;
-  gap: var(--sp-2);
+  flex-wrap: wrap;
+  row-gap: var(--sp-1);
   font-size: var(--text-sm);
   color: var(--clr-subtle);
+  /* O ponto do item que abre a linha fica na faixa recortada. */
+  margin-left: calc(-1 * var(--dot));
+  clip-path: inset(0 0 0 var(--dot));
+}
+.article-meta > * {
+  position: relative;
+  padding-left: var(--dot);
+}
+.article-meta > *::before {
+  content: '·';
+  content: '·' / '';
+  position: absolute;
+  left: 0;
+  width: var(--dot);
+  text-align: center;
 }
 
 /* Share */

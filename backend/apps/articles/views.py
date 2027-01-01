@@ -1,7 +1,6 @@
 from django.core.cache import cache
 from django.db.models import Case, Count, F, Q, Value, When
 from django.db.models.functions import Coalesce
-from django.utils import timezone
 from rest_framework import generics, status
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
@@ -17,6 +16,7 @@ from apps.users.permission_catalog import (
 )
 from apps.users.permissions import ArticleAccess, Can, IsNotBanned
 from .models import Article, Category
+from .publication import publication_dates
 from .serializers import (
     ArticleDetailSerializer,
     ArticleListSerializer,
@@ -88,10 +88,7 @@ class ArticleListView(generics.ListCreateAPIView):
         return ArticleListSerializer
 
     def perform_create(self, serializer):
-        data = {}
-        if serializer.validated_data.get('status') == 'published':
-            data['published_at'] = timezone.now()
-        serializer.save(**data)
+        serializer.save(**publication_dates(None, serializer.validated_data))
 
 
 class ArticleSummaryView(APIView):
@@ -134,12 +131,9 @@ class ArticleDetailView(generics.RetrieveUpdateDestroyAPIView):
         return ArticleDetailSerializer
 
     def perform_update(self, serializer):
-        data = {}
-        new_status = serializer.validated_data.get('status')
-        obj = self.get_object()
-        if new_status == 'published' and obj.status != 'published':
-            data['published_at'] = timezone.now()
-        serializer.save(**data)
+        serializer.save(
+            **publication_dates(serializer.instance, serializer.validated_data)
+        )
 
 
 class ArticleViewCountView(APIView):

@@ -25,6 +25,7 @@ from celery import current_app
 from django.conf import settings as django_settings
 from django.contrib.auth import get_user_model
 from django.core.mail import EmailMultiAlternatives
+from django.utils import timezone
 from freezegun import freeze_time
 
 from apps.articles.models import Article, Category
@@ -207,6 +208,26 @@ def test_article_on_the_edge_goes_in_exactly_one_edition(
     assert [m.subject for m in mailoutbox] == [
         'Meio da primeira semana', 'No fim da primeira semana',
     ]
+
+
+def test_republished_article_does_not_return_to_the_digest(
+    make_article, author, authed_client_factory,
+):
+    """Voltou ao ar nesta semana, mas a primeira publicação foi na anterior (ADR-060)."""
+    author.role = 'admin'
+    author.save()
+    now, week = timezone.now(), timedelta(days=7)
+    article = make_article(published_at=now - week)
+    client = authed_client_factory(author)
+
+    for status in ('draft', 'published'):
+        res = client.patch(f'/api/v1/articles/{article.slug}/', {'status': status})
+        assert res.status_code == 200
+
+    this_week = (now - timedelta(days=1), now + timedelta(days=6))
+    last_week = tuple(edge - week for edge in this_week)
+    assert list(services.digest_articles(*this_week)) == []
+    assert list(services.digest_articles(*last_week)) == [article]
 
 
 # ── Montagem da fila ─────────────────────────────────────────────────────────
