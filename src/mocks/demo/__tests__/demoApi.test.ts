@@ -371,6 +371,28 @@ describe('artigos e categorias', () => {
     expect(data.category?.slug).toBe('música');
   });
 
+  // publication.py: a data original fica; republicar e editar têm a sua.
+  it('PATCH marca edição e republicação sem mexer na data original', async () => {
+    await loginAs(ADMIN);
+    const { slug, body, published_at } = demoDb.state.articles.find(
+      (a) => a.status === 'published' && !a.edited_at && !a.republished_at,
+    )!;
+    const patch = async (
+      fields: Parameters<typeof articleService.update>[1],
+    ) => {
+      await articleService.update(slug, fields);
+      return (await articleService.get(slug)).data;
+    };
+    expect((await patch({ body, is_featured: true })).edited_at).toBeNull();
+    const edited = await patch({ body: 'Outro texto' });
+    expect(edited.edited_at).toBeTruthy();
+    expect(edited.republished_at).toBeNull();
+    await patch({ status: 'draft' });
+    const back = await patch({ status: 'published' });
+    expect(back.republished_at).toBeTruthy();
+    expect(back.published_at).toBe(published_at);
+  });
+
   // ArticleWriteSerializer: legenda é erro de campo; a capa só é cobrada em
   // `validate()`, que o DRF não roda enquanto houver erro de campo.
   it('create exige legenda (campo) e depois capa (validate)', async () => {

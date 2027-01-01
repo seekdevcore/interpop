@@ -59,6 +59,13 @@ function readingTime(body: string): number {
   return Math.max(1, Math.ceil(words / 200));
 }
 
+/** O aviso ao lado da data original: vale a mudança mais recente. */
+function changeNotice({ republished_at, edited_at }: ApiArticle) {
+  const at = (date?: string | null) => (date ? Date.parse(date) : 0);
+  if (!republished_at && !edited_at) return '';
+  return at(edited_at) > at(republished_at) ? 'Editada' : 'Publicada novamente';
+}
+
 export function Article() {
   const { slug } = useParams<{ slug: string }>();
   const navigate = useNavigate();
@@ -189,6 +196,8 @@ export function Article() {
 
   const { canEdit, canDelete } = articleAccess(can, currentUser, article);
 
+  const notice = changeNotice(article);
+
   return (
     <PageLayout>
       <ReadingProgress />
@@ -239,7 +248,7 @@ export function Article() {
                     {formatDateLong(article.published_at)}
                   </time>
                 )}
-                <span aria-hidden="true">·</span>
+                {notice && <span>{notice}</span>}
                 <span>{readingTime(article.body ?? '')} min de leitura</span>
               </div>
             </div>

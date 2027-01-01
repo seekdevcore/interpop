@@ -56,6 +56,8 @@ export interface DemoArticle {
   published_at: string | null;
   created_at: string;
   updated_at: string;
+  republished_at: string | null;
+  edited_at: string | null;
 }
 
 export interface DemoComment {
@@ -324,6 +326,9 @@ export function buildSeed(
       published_at: iso(publishedAgo),
       created_at: iso(publishedAgo + DAY),
       updated_at: iso(publishedAgo),
+      // Uma de cada, para a demonstração mostrar os dois avisos.
+      republished_at: i === 2 ? iso(DAY) : null,
+      edited_at: i === 1 ? iso(2 * DAY) : null,
     };
   });
 
@@ -343,6 +348,8 @@ export function buildSeed(
       published_at: null,
       created_at: iso(2 * DAY),
       updated_at: iso(2 * DAY),
+      republished_at: null,
+      edited_at: null,
     },
     {
       title: 'Bollywood e a diplomacia do espetáculo',
@@ -359,6 +366,8 @@ export function buildSeed(
       published_at: null,
       created_at: iso(6 * HOUR),
       updated_at: iso(6 * HOUR),
+      republished_at: null,
+      edited_at: null,
     },
   ];
   drafts.forEach((d, i) =>

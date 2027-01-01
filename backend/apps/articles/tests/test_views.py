@@ -10,12 +10,17 @@ Cobertura prioritária:
 - C4 regression: view_count NÃO dobra com 2 POSTs do mesmo IP em <5min.
 - Publicar não manda e-mail aos inscritos: o envio é semanal (F6, ADR-059).
   Substitui a regressão C2, que cobrava um envio por publicação.
+- Datas: a da primeira publicação não muda. Publicar de novo e editar ficam em
+  datas próprias, que a página mostra ao lado da original (ADR-060).
 """
 from __future__ import annotations
+
+from datetime import timedelta
 
 import pytest
 from django.core.cache import cache
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.utils import timezone
 
 from apps.articles.models import Article, Category
 from apps.newsletter.models import NewsletterSubscriber
@@ -421,3 +426,110 @@ def test_publishing_sends_no_email(
     through_api.save()
 
     assert mailoutbox == []
+
+
+# ── Datas da matéria: original, republicação e edição (ADR-060) ───────────────
+
+@pytest.fixture
+def patch_article(editor_user, authed_client_factory):
+    """PATCH como o editor do site manda (multipart). Devolve a matéria relida."""
+    client = authed_client_factory(editor_user)
+
+    def _patch(article, **data):
+        res = client.patch(f'{ARTICLES_URL}{article.slug}/', data, format='multipart')
+        assert res.status_code == 200, res.content
+        article.refresh_from_db()
+        return article
+    return _patch
+
+
+@pytest.fixture
+def last_week():
+    return timezone.now() - timedelta(days=7)
+
+
+def test_first_publication_sets_only_the_original_date(
+    make_article, editor_user, patch_article,
+):
+    article = patch_article(make_article(editor_user, status='draft'), status='published')
+
+    assert timezone.now() - article.published_at < timedelta(minutes=1)
+    assert article.republished_at is None
+    assert article.edited_at is None
+
+
+def test_republishing_keeps_the_original_date(
+    make_article, editor_user, patch_article, last_week,
+):
+    """O texto mudou enquanto a matéria estava fora do ar: o leitor vê uma
+    republicação, e não uma edição."""
+    article = make_article(editor_user, published_at=last_week)
+
+    patch_article(article, status='draft')
+    assert article.published_at == last_week
+    assert article.republished_at is None
+
+    patch_article(article, title='Título revisto')
+    patch_article(article, status='published')
+    assert article.published_at == last_week
+    assert timezone.now() - article.republished_at < timedelta(minutes=1)
+    assert article.edited_at is None
+
+
+def test_publishing_a_scheduled_draft_is_not_a_republication(
+    make_article, editor_user, patch_article,
+):
+    """Rascunho com data futura, posta à mão no admin: nunca esteve no ar."""
+    scheduled = timezone.now() + timedelta(days=3)
+    article = make_article(editor_user, status='draft', published_at=scheduled)
+
+    patch_article(article, status='published')
+
+    assert article.published_at == scheduled
+    assert article.republished_at is None
+
+
+@pytest.mark.parametrize('field', ['title', 'excerpt', 'body', 'cover_caption', 'cover_image'])
+def test_changing_what_the_reader_sees_marks_the_edition(
+    field, make_article, editor_user, patch_article, last_week, tiny_image,
+):
+    article = make_article(editor_user, published_at=last_week)
+
+    patch_article(article, **{field: tiny_image if field == 'cover_image' else 'Outro texto'})
+
+    assert timezone.now() - article.edited_at < timedelta(minutes=1)
+    assert article.published_at == last_week
+    assert article.republished_at is None
+
+
+def test_saving_without_changing_the_text_is_not_an_edition(
+    make_article, editor_user, patch_article, last_week,
+):
+    """O editor do site manda o formulário inteiro, e o navegador troca `\n` por
+    `\r\n` no multipart. Destaque e editoria também não mudam o texto."""
+    article = make_article(
+        editor_user, published_at=last_week, body='Um.\n\nDois.', cover_caption='Foto: X',
+    )
+
+    patch_article(
+        article, title=article.title, excerpt=article.excerpt, body='Um.\r\n\r\nDois.',
+        cover_caption='Foto: X', is_featured=True,
+        category_id=Category.objects.exclude(pk=article.category_id).first().pk,
+    )
+
+    assert article.is_featured
+    assert article.edited_at is None
+
+
+def test_editing_a_draft_is_not_an_edition(make_article, editor_user, patch_article):
+    article = patch_article(make_article(editor_user, status='draft'), title='Outro título')
+    assert article.edited_at is None
+
+
+def test_article_page_receives_the_dates(make_article, editor_user, client, last_week):
+    now = timezone.now()
+    article = make_article(
+        editor_user, published_at=last_week, republished_at=now, edited_at=now,
+    )
+    data = client.get(f'{ARTICLES_URL}{article.slug}/').json()
+    assert data['republished_at'] and data['edited_at']

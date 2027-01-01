@@ -122,3 +122,53 @@ def test_save_model_preserves_existing_published_at(category, editor):
     assert abs((article.published_at - scheduled).total_seconds()) < 1, (
         f'published_at deveria permanecer {scheduled}, virou {article.published_at}'
     )
+
+
+# ── Republicação e edição pelo admin (ADR-060) ───────────────────────────────
+
+
+def _published_last_week(category, editor):
+    article = _make_article_admin(
+        category, editor, status=Article.Status.PUBLISHED,
+        published_at=timezone.now() - timezone.timedelta(days=7),
+    )
+    article.save()
+    return article
+
+
+def _save(article, editor):
+    ArticleAdmin(Article, AdminSite()).save_model(
+        _admin_request(editor), article, form=None, change=True,
+    )
+    article.refresh_from_db()
+
+
+def test_republishing_in_the_admin_keeps_the_original_date(category, editor):
+    article = _published_last_week(category, editor)
+    original = article.published_at
+
+    article.status = Article.Status.DRAFT
+    _save(article, editor)
+    article.status = Article.Status.PUBLISHED
+    _save(article, editor)
+
+    assert article.published_at == original
+    assert article.republished_at is not None
+    assert article.edited_at is None
+
+
+def test_editing_in_the_admin_marks_the_edition(category, editor):
+    article = _published_last_week(category, editor)
+    article.body = 'Outro corpo'
+    _save(article, editor)
+    assert article.edited_at is not None
+
+
+def test_mark_cleared_in_the_admin_stays_cleared(category, editor):
+    """Correção de vírgula não precisa de aviso: o editor apaga a data à mão."""
+    article = _published_last_week(category, editor)
+    article.body = 'Outro corpo'
+    _save(article, editor)
+    article.edited_at = None
+    _save(article, editor)
+    assert article.edited_at is None
