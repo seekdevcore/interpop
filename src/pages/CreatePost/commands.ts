@@ -72,35 +72,63 @@ export const TOOLS: Tool[] = [
   },
 ];
 
-interface Command {
+export interface Command {
   label: string;
+  /** Como ele aparece no menu. */
+  hint: string;
   /** `|` é onde o cursor para. */
   text: string;
   block?: boolean;
 }
 
-export const MORE_COMMANDS: Command[] = [
+export const MORE_COMMANDS: { title: string; items: Command[] }[] = [
   {
-    label: 'Citação com autoria',
-    text: '\\begin{quote}[|]\n“Insira a citação aqui.”\n\\end{quote}',
-    block: true,
+    title: 'Citação',
+    items: [
+      {
+        label: 'Citação com autoria',
+        hint: '\\begin{quote}[Autor]',
+        text: '\\begin{quote}[|]\n“Insira a citação aqui.”\n\\end{quote}',
+        block: true,
+      },
+    ],
   },
   {
-    label: 'Tag ou categoria',
-    text: '\\tag{|slug-do-topico}{Texto da tag}',
+    title: 'Links',
+    items: [
+      {
+        label: 'Tag ou categoria',
+        hint: '\\tag{slug}{Texto}',
+        text: '\\tag{|slug-do-topico}{Texto da tag}',
+      },
+      {
+        label: 'Outra matéria',
+        hint: '\\artigo{slug}{Texto}',
+        text: '\\artigo{|}{Leia mais}',
+      },
+      {
+        label: 'Link externo',
+        hint: '\\href{url}{Texto}',
+        text: '\\href{|https://site.com}{Clique aqui}',
+      },
+    ],
   },
   {
-    label: 'Outra matéria',
-    text: '\\artigo{|}{Leia mais}',
-  },
-  {
-    label: 'Link externo',
-    text: '\\href{|https://site.com}{Clique aqui}',
-  },
-  {
-    label: 'Vídeo externo',
-    text: '\\begin{video}\n  \\url{|https://youtube.com/watch?v=123}\n  \\caption{Legenda do vídeo.}\n\\end{video}',
-    block: true,
+    title: 'Mídias',
+    items: [
+      {
+        label: 'Imagem com legenda',
+        hint: '\\begin{figure}',
+        text: '\\begin{figure}\n  \\image{|}\n  \\caption{Legenda ou crédito.}\n\\end{figure}',
+        block: true,
+      },
+      {
+        label: 'Vídeo externo',
+        hint: '\\url{youtube.com}',
+        text: '\\begin{video}\n  \\url{|https://youtube.com/watch?v=123}\n  \\caption{Legenda do vídeo.}\n\\end{video}',
+        block: true,
+      },
+    ],
   },
 ];
 
@@ -175,6 +203,12 @@ export const GUIDE: GuideGroup[] = [
     title: 'Mídias',
     items: [
       {
+        label: 'Imagem com legenda',
+        use: 'Foto da Biblioteca de mídia, pelo nome do arquivo. A legenda é obrigatória.',
+        example:
+          '\\begin{figure}\n  \\image{arquivo.jpg}\n  \\caption{Legenda ou crédito.}\n\\end{figure}',
+      },
+      {
         label: 'Vídeo externo',
         use: 'Vídeo do YouTube ou do Vimeo. A legenda é opcional.',
         example:
@@ -231,23 +265,26 @@ export function insertCommand(
 
 /** O comando que aceita sugestão, com o que já foi digitado até o cursor. */
 export interface OpenCommand {
-  name: 'artigo' | 'quote';
+  name: 'artigo' | 'quote' | 'image';
   typed: string;
   /** Onde começa o que foi digitado. */
   from: number;
 }
 
+const OPEN: Record<OpenCommand['name'], RegExp> = {
+  artigo: /\\artigo\{([^{}]*)$/,
+  image: /\\image\{([^{}]*)$/,
+  quote: /\\begin\{quote\}\[([^\]]*)$/,
+};
+
 export function commandAt(value: string, caret: number): OpenCommand | null {
-  // Só a linha do cursor: nenhum dos dois atravessa a quebra.
+  // Só a linha do cursor: nenhum deles atravessa a quebra.
   const line = value.slice(value.lastIndexOf('\n', caret - 1) + 1, caret);
-  const artigo = /\\artigo\{([^{}]*)$/.exec(line);
-  const typed = (artigo ?? /\\begin\{quote\}\[([^\]]*)$/.exec(line))?.[1];
-  if (typed === undefined) return null;
-  return {
-    name: artigo ? 'artigo' : 'quote',
-    typed,
-    from: caret - typed.length,
-  };
+  for (const name of ['artigo', 'image', 'quote'] as const) {
+    const typed = OPEN[name].exec(line)?.[1];
+    if (typed !== undefined) return { name, typed, from: caret - typed.length };
+  }
+  return null;
 }
 
 /**
@@ -260,12 +297,12 @@ export function chooseOption(
   { name, from }: OpenCommand,
   option: string,
 ): Edit {
-  const close = name === 'artigo' ? '}' : ']';
+  const close = name === 'quote' ? ']' : '}';
   const rest = /^[^{}[\]\n]*/.exec(value.slice(caret))![0];
   const closed = value[caret + rest.length] === close;
   const to = closed ? caret + rest.length + 1 : caret;
   const end = from + option.length + 1;
-  if (name === 'quote')
+  if (name !== 'artigo')
     return { from, to, text: option + close, select: [end, end] };
 
   // O texto do link fica selecionado, pronto para trocar.

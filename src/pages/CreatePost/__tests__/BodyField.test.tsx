@@ -109,15 +109,26 @@ describe('Mais comandos', () => {
     expect(
       within(menu)
         .getAllByRole('button')
-        .map((item) => item.firstChild?.textContent),
+        .map(
+          (item) => (item.querySelector('strong') ?? item).textContent ?? '',
+        ),
     ).toEqual([
       'Ver guia completo',
       'Citação com autoria',
       'Tag ou categoria',
       'Outra matéria',
       'Link externo',
+      'Imagem com legenda',
       'Vídeo externo',
     ]);
+    // Como no protótipo: cada grupo com o seu título.
+    expect(
+      within(within(menu).getByRole('group', { name: 'Links' }))
+        .getAllByRole('button')
+        .map((item) => item.querySelector('strong')?.textContent),
+    ).toEqual(['Tag ou categoria', 'Outra matéria', 'Link externo']);
+    expect(within(menu).getByRole('group', { name: 'Citação' })).toBeVisible();
+    expect(within(menu).getByRole('group', { name: 'Mídias' })).toBeVisible();
   });
 
   it('fecha com Esc, com o foco de volta no botão, e com clique fora', async () => {

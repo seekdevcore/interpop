@@ -7,6 +7,7 @@ from collections.abc import Mapping
 
 from django.utils import timezone
 
+from .body_syntax import linked_images
 from .models import Article
 
 # O que o leitor vê na matéria. Destaque, editoria e situação não são edição.
@@ -48,5 +49,11 @@ def publication_fields(before: Article | None, after: Mapping) -> dict:
     edited = any(
         comparable(after[field]) != comparable(getattr(before, field))
         for field in READER_FIELDS if field in after
-    )
+    ) or _shows_new_photo(before, after)
     return {'edited_at': now} if edited else {}
+
+
+def _shows_new_photo(before: Article, after: Mapping) -> bool:
+    """Troca de foto: o corpo é o mesmo, mas o nome que ele cita é de outro arquivo."""
+    new = {photo.name for photo in after.get('new_photos', ())}
+    return bool(new and new & linked_images(after.get('body', before.body)))

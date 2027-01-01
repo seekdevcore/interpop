@@ -194,6 +194,7 @@ describe('AuthContext — cópia local do editor', () => {
     form: { title: 'Não salvo' },
     savedAt: '2027-01-01T17:32:00.000Z',
     hadCover: false,
+    hadPhotos: false,
   };
 
   function Session() {

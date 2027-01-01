@@ -10,7 +10,8 @@
 backend/
 ├── apps/
 │   ├── users/        # Auth (JWT cookie httpOnly), roles dev/admin/editor/user, reset/change senha
-│   ├── articles/     # Article + Category, slug unicode, sitemap.xml, robots.txt, OG crawler middleware
+│   ├── images.py     # Regrava toda imagem enviada (foto de perfil e fotos da matéria): WebP, sem EXIF
+│   ├── articles/     # Article + Category + ArticlePhoto, slug unicode, sitemap.xml, robots.txt, OG crawler middleware
 │   ├── comments/     # Comment (threaded 1 nível) + CommentLike, soft-delete
 │   ├── moderation/   # Ban direto (admin) + BanRequest (editor solicita → admin decide), email assíncrono
 │   ├── newsletter/   # NewsletterSubscriber + NewsletterEdition, boas-vindas e resumo semanal, templates HTML/TXT
@@ -26,7 +27,7 @@ backend/
 │   ├── celery.py               # Celery('interpop') + autodiscover_tasks() (apps/<app>/tasks.py)
 │   ├── urls.py                 # Root URLConf — /api/v1/ + /healthz/ + /sitemap.xml + /robots.txt + /django-admin/
 │   └── wsgi.py                 # gunicorn entrypoint (sem asgi.py — projeto é WSGI-only)
-├── media/                      # ImageField uploads (avatars/, covers/) — gitignored
+├── media/                      # ImageField uploads (avatars/, covers/, photos/) — gitignored
 ├── templates/                  # Django templates (newsletter usa, demais NÃO)
 ├── conftest.py                 # Fixtures globais pytest (reader/editor/admin/dev_user, api_client)
 ├── pytest.ini                  # DJANGO_SETTINGS_MODULE=development, --reuse-db, markers customizados
@@ -184,6 +185,8 @@ src/
 │   │   ├── Editor.tsx             # A tela: seções 01 e 02, salvar rascunho, publicar
 │   │   ├── BodyField.tsx          # Corpo: barra, "Mais comandos", sugestões e erros por linha
 │   │   ├── Preview.tsx            # Prévia ao lado (desktop) ou pelo botão (tela estreita)
+│   │   ├── MediaLibrary.tsx       # Biblioteca de mídia: fotos da matéria (ADR-062)
+│   │   ├── usePhotos.ts           # Estado das fotos: novas, guardadas, tiradas e recusadas
 │   │   ├── useLocalCopy.ts        # Cópia do texto neste navegador (usa utils/draftCopy.ts)
 │   │   ├── useLeaveGuard.ts       # Aviso ao sair: useBlocker + beforeunload
 │   │   ├── commands.ts            # Catálogo dos comandos: barra, menu e guia leem daqui

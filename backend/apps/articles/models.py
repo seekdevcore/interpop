@@ -100,3 +100,32 @@ class Article(models.Model):
 
     def __str__(self):
         return self.title
+
+
+class ArticlePhoto(models.Model):
+    """Foto da biblioteca da matéria (ADR-062). O corpo a cita pelo nome, em
+    `\\image{…}`; o arquivo no disco é outro, regravado e com nome aleatório."""
+    id         = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    # Sem índice próprio: o do nome único já começa por article_id.
+    article    = models.ForeignKey(
+        Article, on_delete=models.CASCADE, related_name='photos', db_index=False,
+    )
+    name       = models.CharField(max_length=100)
+    image      = models.ImageField(
+        upload_to='photos/%Y/%m/', width_field='width', height_field='height',
+    )
+    # A página reserva o espaço da foto antes de ela carregar.
+    width      = models.PositiveIntegerField(editable=False)
+    height     = models.PositiveIntegerField(editable=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'article_photos'
+        ordering = ['created_at']
+        constraints = [
+            models.UniqueConstraint(
+                fields=['article', 'name'], name='unique_photo_name_per_article'),
+        ]
+
+    def __str__(self):
+        return self.name

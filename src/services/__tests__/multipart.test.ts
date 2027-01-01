@@ -172,3 +172,27 @@ describe('capa da matéria', () => {
     expectForm(sent[0], { cover_image: photo });
   });
 });
+
+describe('fotos da matéria', () => {
+  it('cada foto nova e cada retirada repete o campo, na ordem', async () => {
+    const other = new File(['outra'], 'outra.png', { type: 'image/png' });
+    await articleService.update('materia', {
+      new_photos: [photo, other],
+      removed_photos: ['id-1', 'id-2'],
+    });
+
+    const form = sent[0].body as FormData;
+    expect(form.getAll('new_photos')).toEqual([photo, other]);
+    expect(form.getAll('removed_photos')).toEqual(['id-1', 'id-2']);
+  });
+
+  it('sem mudança nas fotos, os campos não vão', async () => {
+    await articleService.update('materia', {
+      title: 'Título novo',
+      new_photos: [],
+      removed_photos: [],
+    });
+
+    expectForm(sent[0], { title: 'Título novo' });
+  });
+});

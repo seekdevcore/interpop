@@ -89,7 +89,7 @@ Lock: [`backend/uv.lock`](../../../backend/uv.lock).
 | `python-decouple`               | 3.8           | `==3.8`      | Env vars (`config(...)` em settings)                                  |
 | `python-json-logger`            | 4.1.0         | `>=4.1.0`    | Formatter JSON em LOGGING (`base.py`)                                 |
 | `python-slugify`                | 8.0.4         | `==8.0.4`    | Slug generation                                                       |
-| `pillow`                        | 13.0.0        | `==13.0.0`   | Imagens (foto de perfil e capas de artigo)                            |
+| `pillow`                        | 13.0.0        | `==13.0.0`   | Imagens (foto de perfil, capa e fotos da matéria)                     |
 | `gunicorn`                      | 23.0.0        | `==23.0.0`   | WSGI server prod                                                      |
 | `whitenoise`                    | 6.12.0        | `==6.12.0`   | Static serving (`MIDDLEWARE[1]` em `base.py`)                         |
 | `sentry-sdk`                    | 2.60.0        | `>=2.60.0`   | Error tracking — init em `apps/audit/sentry.py`                       |

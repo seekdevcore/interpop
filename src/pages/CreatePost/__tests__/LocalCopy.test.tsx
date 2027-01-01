@@ -51,7 +51,13 @@ const copyOf = (who: string, id: string | null) =>
 const keep = (
   form: object,
   { id = null as string | null, who = 'ana', hadCover = false } = {},
-) => writeDraftCopy(who, id, { form, savedAt: SAVED_AT, hadCover });
+) =>
+  writeDraftCopy(who, id, {
+    form,
+    savedAt: SAVED_AT,
+    hadCover,
+    hadPhotos: false,
+  });
 
 beforeEach(resetEditor);
 

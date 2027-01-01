@@ -1,7 +1,7 @@
 """
 Foto de perfil via PATCH /api/v1/auth/me/ (multipart).
 
-Regras (ver apps/users/avatar.py):
+Regras (ver apps/users/avatar.py e apps/images.py):
 - aceita JPG, PNG e WebP de até 15 MB;
 - recusa imagem acima de 50 megapixels (bomba de descompressão: um PNG
   pequeno pode virar gigabytes de RAM ao abrir);
@@ -23,7 +23,8 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from PIL import Image, ImageCms
 from rest_framework import serializers
 
-from apps.users.avatar import MSG_FORMATO, MSG_ILEGIVEL, process_avatar
+from apps.images import MSG_FORMATO, MSG_ILEGIVEL
+from apps.users.avatar import process_avatar
 
 ME_URL = '/api/v1/auth/me/'
 MB = 1024 * 1024

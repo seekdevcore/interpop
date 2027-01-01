@@ -71,10 +71,14 @@ describe('createDemoDb', () => {
     const a = createDemoDb({ storage });
     a.state.articles[0].cover_image = 'blob:http://x/123';
     a.state.users[0].avatar = 'blob:http://x/456';
+    a.state.articles[0].photos = [
+      { id: '1', name: 'a.jpg', url: 'blob:http://x/789' },
+    ];
     a.save();
     const b = createDemoDb({ storage });
     expect(b.state.articles[0].cover_image).toBeNull();
     expect(b.state.users[0].avatar).toBeNull();
+    expect(b.state.articles[0].photos).toEqual([]);
   });
 
   it('storage que lança (modo privado, cota) cai para memória', () => {

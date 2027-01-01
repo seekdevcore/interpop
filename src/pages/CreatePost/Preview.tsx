@@ -1,5 +1,5 @@
 import { memo, useMemo } from 'react';
-import { ArticleBody } from '@/components/article/ArticleBody';
+import { ArticleBody, type BodyPhoto } from '@/components/article/ArticleBody';
 import { Avatar } from '@/components/ui/Avatar';
 import { formatDateLong } from '@/utils/formatDate';
 import { readingTime } from '@/utils/readingTime';
@@ -17,6 +17,8 @@ interface PreviewProps {
   date: string;
   /** Endereços citados que não estão no ar. */
   missing: ReadonlySet<string>;
+  /** As da biblioteca, para o `\image{}`. */
+  photos: BodyPhoto[];
   /** Ao lado do formulário ela rola sozinha, e precisa aceitar o foco. */
   beside: boolean;
 }
@@ -32,6 +34,7 @@ export const Preview = memo(function Preview({
   author,
   date,
   missing,
+  photos,
   beside,
 }: PreviewProps) {
   const articles = useMemo(() => articlesIn(body, missing), [body, missing]);
@@ -78,7 +81,12 @@ export const Preview = memo(function Preview({
         </div>
         {body.trim() ? (
           <div className="create-post__preview-content article-body">
-            <ArticleBody body={body} articles={articles} preview />
+            <ArticleBody
+              body={body}
+              articles={articles}
+              photos={photos}
+              preview
+            />
           </div>
         ) : (
           <div className="create-post__preview-blank" aria-hidden="true">

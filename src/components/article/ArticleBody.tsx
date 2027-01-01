@@ -1,4 +1,4 @@
-import { useId, useMemo, type ReactNode } from 'react';
+import { useId, useMemo, type CSSProperties, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { VideoEmbed } from '@/components/ui/VideoEmbed';
 import {
@@ -10,6 +10,17 @@ import {
 } from '@/utils/articleBody';
 import '@/styles/article-body.css';
 
+/** Foto da biblioteca da matéria (ADR-062). */
+export interface BodyPhoto {
+  name: string;
+  url: string;
+  /** Em px. A que ainda não foi salva não tem. */
+  width?: number;
+  height?: number;
+}
+
+const NO_PHOTOS: BodyPhoto[] = [];
+
 interface ArticleBodyProps {
   body: string;
   /**
@@ -19,6 +30,8 @@ interface ArticleBodyProps {
   preview?: boolean;
   /** Os únicos endereços que `\artigo` aceita. Sem eles, só o formato vale. */
   articles?: Iterable<string>;
+  /** A biblioteca da matéria: é dela que `\image` tira a foto. */
+  photos?: BodyPhoto[];
 }
 
 const NEW_TAB = { target: '_blank', rel: 'noopener noreferrer' };
@@ -32,10 +45,16 @@ export function ArticleBody({
   body,
   preview = false,
   articles,
+  photos = NO_PHOTOS,
 }: ArticleBodyProps) {
   const { blocks } = useMemo(
-    () => parseArticleBody(body, articles),
-    [body, articles],
+    () =>
+      parseArticleBody(
+        body,
+        articles,
+        photos.map(({ name }) => name),
+      ),
+    [body, articles, photos],
   );
   return blocks.map((block, index) => (
     <ArticleBlock
@@ -43,6 +62,7 @@ export function ArticleBody({
       block={block}
       first={index === 0}
       preview={preview}
+      photos={photos}
     />
   ));
 }
@@ -51,10 +71,12 @@ function ArticleBlock({
   block,
   first,
   preview,
+  photos,
 }: {
   block: Block;
   first: boolean;
   preview: boolean;
+  photos: BodyPhoto[];
 }) {
   const inline = (nodes: Inline[], dropcap = false) =>
     renderInline(nodes, preview, dropcap);
@@ -79,6 +101,14 @@ function ArticleBlock({
       );
     case 'video':
       return <ArticleVideo block={block} caption={inline(block.caption)} />;
+    case 'photo':
+      return (
+        <ArticlePhoto
+          photo={photos.find(({ name }) => name === block.name)!}
+          alt={inlineText(block.caption).trim()}
+          caption={inline(block.caption)}
+        />
+      );
     case 'error':
       return <p>{renderError(block.text, preview)}</p>;
   }
@@ -107,6 +137,32 @@ function ArticleVideo({
         <p className="article-video__source">{source}</p>
       </VideoEmbed>
       {text && <figcaption id={captionId}>{caption}</figcaption>}
+    </figure>
+  );
+}
+
+function ArticlePhoto({
+  photo: { url, width, height },
+  alt,
+  caption,
+}: {
+  photo: BodyPhoto;
+  alt: string;
+  caption: ReactNode;
+}) {
+  const ratio = width && height ? width / height : undefined;
+  return (
+    <figure className="article-photo">
+      <img
+        src={url}
+        alt={alt}
+        width={width}
+        height={height}
+        loading="lazy"
+        decoding="async"
+        style={ratio ? ({ '--ratio': ratio } as CSSProperties) : undefined}
+      />
+      <figcaption>{caption}</figcaption>
     </figure>
   );
 }

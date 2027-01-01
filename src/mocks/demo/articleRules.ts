@@ -1,9 +1,10 @@
 /**
  * Demo: o que a matéria precisa ter para ser salva e para ir ao ar.
- * Espelho de backend/apps/articles/validation.py (ADR-061).
+ * Espelho de backend/apps/articles/validation.py (ADR-061, ADR-062). O nome, o
+ * formato e o número de fotos ficam de fora: o editor já os confere.
  */
 import type { DemoArticle } from '@/mocks/demo/fixtures';
-import { bodyErrors } from '@/utils/articleBody';
+import { bodyErrors, linkedImages } from '@/utils/articleBody';
 
 export type ArticleChanges = Partial<
   Pick<
@@ -16,6 +17,7 @@ export type ArticleChanges = Partial<
     | 'category_id'
     | 'status'
     | 'is_featured'
+    | 'photos'
   >
 >;
 
@@ -66,20 +68,23 @@ export function articleErrors(
   }
 
   const body = final.body ?? '';
-  // Numa matéria no ar, só se o corpo mudou.
+  const photos = (final.photos ?? []).map((photo) => photo.name);
+  // Numa matéria no ar, só se o corpo mudou ou se saiu uma foto que ele usa.
+  const used = linkedImages(body);
   const unchanged =
     before?.status === 'published' &&
-    comparable(body) === comparable(before.body);
+    comparable(body) === comparable(before.body) &&
+    !before.photos.some(({ name }) => used.has(name) && !photos.includes(name));
   if (!errors.body && !unchanged) {
-    const syntax = syntaxErrors(body, articles);
+    const syntax = syntaxErrors(body, articles, photos);
     if (syntax.length) errors.body = syntax;
   }
   return errors;
 }
 
-function syntaxErrors(body: string, articles: DemoArticle[]) {
+function syntaxErrors(body: string, articles: DemoArticle[], photos: string[]) {
   const onAir = articles.filter((a) => a.status === 'published');
-  const errors = bodyErrors(body, new Set(onAir.map((a) => a.slug)));
+  const errors = bodyErrors(body, new Set(onAir.map((a) => a.slug)), photos);
   const extra = errors.length - MAX_BODY_ERRORS;
   if (extra <= 0) return errors;
   return [

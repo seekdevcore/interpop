@@ -7,8 +7,8 @@ import articleService, {
   type ApiArticle,
   type ApiCategory,
 } from '@/services/articleService';
-import { parseArticleBody } from '@/utils/articleBody';
-import { readDraftCopy } from '@/utils/draftCopy';
+import { linkedImages, parseArticleBody } from '@/utils/articleBody';
+import { readDraftCopy, type DraftCopy } from '@/utils/draftCopy';
 import { extractApiError, extractFieldErrors } from '@/utils/extractApiError';
 import { focusIsStillOn, moveFocus } from '@/utils/focusMove';
 import { formatDateTime } from '@/utils/formatDate';
@@ -31,11 +31,13 @@ import {
   type FieldName,
 } from './form';
 import { Header } from './Header';
+import { MediaLibrary } from './MediaLibrary';
 import { Preview } from './Preview';
 import { goToPosition } from './textarea';
 import { articlesIn, useCitedArticles } from './useCitedArticles';
 import { useLeaveGuard } from './useLeaveGuard';
 import { useLocalCopy } from './useLocalCopy';
+import { usePhotos } from './usePhotos';
 
 /** Daqui para baixo não cabem formulário e prévia lado a lado (CreatePost.css). */
 const NARROW = '(max-width: 900px)';
@@ -56,6 +58,14 @@ const formOf = (article: ApiArticle): ArticleForm => ({
   cover_caption: article.cover_caption ?? '',
   is_featured: article.is_featured,
 });
+
+/** O que a oferta de recuperar avisa que a cópia não trouxe. */
+function notInCopy({ hadCover, hadPhotos }: DraftCopy): string {
+  if (hadCover && hadPhotos)
+    return 'A capa e as fotos escolhidas não ficam na cópia.';
+  if (hadCover) return 'A imagem de capa escolhida não fica na cópia.';
+  return hadPhotos ? 'As fotos novas não ficam na cópia.' : '';
+}
 
 const isField = (name: string): name is FieldName =>
   (FIELDS as readonly string[]).includes(name);
@@ -129,11 +139,15 @@ export function Editor({ article, focusTitle, onAddress, onNew }: EditorProps) {
       .catch(() => setNotice(['Não foi possível carregar as categorias.']));
   }, []);
 
+  // Pelo endereço: salvar não troca a imagem que está na tela.
+  const coverUrl = cover.url;
   useEffect(() => {
-    const { url } = cover;
-    if (!url?.startsWith('blob:')) return;
-    return () => URL.revokeObjectURL(url);
-  }, [cover]);
+    if (!coverUrl?.startsWith('blob:')) return;
+    return () => URL.revokeObjectURL(coverUrl);
+  }, [coverUrl]);
+
+  const library = usePhotos(article?.photos);
+  const [photosLost, setPhotosLost] = useState(false);
 
   // O foco vai depois da renderização: o destino pode ainda não estar na tela.
   const [target, setTarget] = useState<{ id: string; at?: number } | null>(
@@ -154,7 +168,7 @@ export function Editor({ article, focusTitle, onAddress, onNew }: EditorProps) {
   // `undefined`: a capa não mudou; `null`: a do servidor sai.
   const newCover =
     cover.file ?? (saved?.hasCover && !cover.url ? null : undefined);
-  const dirty = textChanged || newCover !== undefined;
+  const dirty = textChanged || newCover !== undefined || library.changed;
 
   const { note, store, clear } = useLocalCopy(
     {
@@ -163,6 +177,7 @@ export function Editor({ article, focusTitle, onAddress, onNew }: EditorProps) {
       form,
       changed: textChanged,
       hadCover: Boolean(cover.file) || coverLost,
+      hadPhotos: library.files.length > 0 || photosLost,
       paused: offer !== null,
     },
     copy !== null,
@@ -190,16 +205,28 @@ export function Editor({ article, focusTitle, onAddress, onNew }: EditorProps) {
     return () => clearTimeout(timer);
   }, [form.body]);
   const missing = useCitedArticles(checked);
-  // Como no servidor: no ar, o corpo que não mudou não impede de salvar o resto.
-  const checksBody = !onAir || form.body !== base.body;
+  // Como no servidor: no ar, o corpo que não mudou não impede de salvar o
+  // resto, a não ser que tenha perdido uma foto.
+  const { names: photoNames, lost: lostPhotos } = library;
+  const checksBody =
+    !onAir ||
+    form.body !== base.body ||
+    (lostPhotos.length > 0 &&
+      lostPhotos.some((name) => linkedImages(form.body).has(name)));
   const checkedErrors = useMemo(
-    () => parseArticleBody(checked, articlesIn(checked, missing)).errors,
-    [checked, missing],
+    () =>
+      parseArticleBody(checked, articlesIn(checked, missing), photoNames)
+        .errors,
+    [checked, missing, photoNames],
   );
   const errorsNow = () => {
     if (!checksBody) return [];
     if (form.body === checked) return checkedErrors;
-    return parseArticleBody(form.body, articlesIn(form.body, missing)).errors;
+    return parseArticleBody(
+      form.body,
+      articlesIn(form.body, missing),
+      photoNames,
+    ).errors;
   };
   const refused = serverBody?.body === form.body ? serverBody : null;
   const problems =
@@ -260,6 +287,8 @@ export function Editor({ article, focusTitle, onAddress, onNew }: EditorProps) {
       cover_caption: form.cover_caption.trim(),
       is_featured: form.is_featured,
       cover_image: newCover,
+      new_photos: library.files,
+      removed_photos: library.removed,
       // Quem já está salvo só muda de situação ao publicar.
       ...(publishing && { status: 'published' as const }),
       ...(!saved && !publishing && { status: 'draft' as const }),
@@ -278,6 +307,8 @@ export function Editor({ article, focusTitle, onAddress, onNew }: EditorProps) {
       // O que foi digitado enquanto salvava continua contando como alteração.
       setBase(form);
       setCover((current) => (current === cover ? { url: cover.url } : current));
+      library.settle(payload.new_photos, data.photos ?? []);
+      setPhotosLost(false);
       if (data.status === 'published') {
         setDone(publishing ? 'published' : 'updated');
         setTarget({ id: DONE_TITLE });
@@ -335,6 +366,7 @@ export function Editor({ article, focusTitle, onAddress, onNew }: EditorProps) {
       setForm(recovered);
       setChecked(recovered.body);
       setCoverLost(offer.hadCover);
+      setPhotosLost(offer.hadPhotos);
     } else clear(saved?.id ?? null);
     setOffer(null);
     goTo('title');
@@ -465,7 +497,7 @@ export function Editor({ article, focusTitle, onAddress, onNew }: EditorProps) {
           <p role="alert">
             Este navegador guardou uma cópia desta matéria em{' '}
             {formatDateTime(offer.savedAt)} que ainda não foi salva no site.
-            {offer.hadCover && ' A imagem de capa escolhida não fica na cópia.'}
+            {notInCopy(offer)}
           </p>
           <div>
             <Button size="sm" onClick={() => answerOffer(true)}>
@@ -547,6 +579,7 @@ export function Editor({ article, focusTitle, onAddress, onNew }: EditorProps) {
               error={fieldErrors.body}
               invalidBy={problemTitle ? BODY_ERRORS : undefined}
               ownId={saved?.id}
+              photos={library.photos}
             >
               <BodyErrors
                 {...problems}
@@ -650,6 +683,18 @@ export function Editor({ article, focusTitle, onAddress, onNew }: EditorProps) {
                 )}
               </Field>
             </CoverField>
+            <MediaLibrary
+              photos={library.photos}
+              lost={photosLost && library.files.length === 0}
+              onAdd={(files) => {
+                setServerBody(null);
+                return library.add(files);
+              }}
+              onRemove={(photo) => {
+                setServerBody(null);
+                library.remove(photo);
+              }}
+            />
           </section>
         </form>
 
@@ -667,6 +712,7 @@ export function Editor({ article, focusTitle, onAddress, onNew }: EditorProps) {
             author={article?.author ?? currentUser ?? undefined}
             date={article?.published_at ?? today}
             missing={missing}
+            photos={library.photos}
             beside={!narrow}
           />
         )}
@@ -702,6 +748,9 @@ export function Editor({ article, focusTitle, onAddress, onNew }: EditorProps) {
         )}
         {newCover !== undefined && (keptCopy || !textChanged) && (
           <p>A troca da capa ainda não foi salva e vai se perder.</p>
+        )}
+        {library.changed && (keptCopy || !textChanged) && (
+          <p>As mudanças nas fotos ainda não foram salvas e vão se perder.</p>
         )}
       </Modal>
     </div>

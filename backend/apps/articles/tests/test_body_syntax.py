@@ -22,7 +22,7 @@ CASES = json.loads((
 
 @pytest.mark.parametrize('case', CASES['cases'], ids=lambda case: case['name'])
 def test_shared_cases(case):
-    assert body_errors(case['body'], CASES['articles']) == case['errors']
+    assert body_errors(case['body'], CASES['articles'], CASES['photos']) == case['errors']
 
 
 @pytest.mark.parametrize('body', [
@@ -35,10 +35,11 @@ def test_shared_cases(case):
     '\n' + ' ' * 800_000,
     '\\x ' * 250_000,
     '\\begin{video}\\url{https://youtube.com/watch?' + 'a&' * 400_000 + '}\\end{video}',
+    '\\begin{figure}' + '\\image{x}' * 100_000 + '\\end{figure}',
 ], ids=['abre', 'abre e fecha', 'chaves', 'blocos abertos', 'blocos colados',
-        'parágrafos', 'espaços', 'erros', 'endereço comprido'])
+        'parágrafos', 'espaços', 'erros', 'endereço comprido', 'fotos demais'])
 def test_hostile_text_does_not_stall_the_server(body):
     """800 KB escolhidos para explodir um parser ingênuo, por pilha ou por tempo."""
     start = time.perf_counter()
-    body_errors(body, [])
+    body_errors(body, [], [])
     assert time.perf_counter() - start < 5

@@ -23,6 +23,7 @@ _COMMAND = re.compile(r'\\([a-zA-Z]+)')
 _MARKER = re.compile(r'\\(begin|end)\{([^{}\n]*)\}')
 _BRACE = re.compile(r'[{}]')
 _ARTICLE = re.compile(r'\\artigo\{([^{}]*)\}')
+_IMAGE = re.compile(r'\\image\{([^{}]*)\}')
 
 _HREF = re.compile(r'https?://[^\x00-\x20\x7f-\xa0]+', re.ASCII | re.IGNORECASE)
 _SLUG = re.compile(r'[-\w]+')
@@ -34,11 +35,18 @@ _VIDEOS = [re.compile(pattern, re.ASCII | re.IGNORECASE) for pattern in (
     r'https://player\.vimeo\.com/video/[0-9]{1,20}(?:\?h=[0-9a-f]{1,40})?(?=[?&#]|$)',
 )]
 
+# Blocos de mídia: o comando que aponta a mídia, além da legenda.
+_MEDIA = {'video': 'url', 'figure': 'image'}
 _LINKS = ('tag', 'artigo', 'href')
+_PLACE = {
+    'url': r'\begin{video}',
+    'image': r'\begin{figure}',
+    'caption': r'\begin{figure} ou \begin{video}',
+}
 _ARGUMENTS = {'textbf': 1, 'textit': 1, 'tag': 2, 'artigo': 2, 'href': 2}
 
 _FILE = r'\file não é aceito; use \url{…} com um link do YouTube ou do Vimeo'
-_VIDEO_ONLY = r'dentro de \begin{video} só cabem um \url{…} e um \caption{…}'
+_NO_CAPTION = r'falta o \caption{…} com a descrição e o crédito da foto'
 _VIDEO_URL = r'o \url{…} precisa ser o link https de um vídeo do YouTube ou do Vimeo'
 _HREF_URL = r'\href precisa de um endereço sem espaços que comece com https:// ou http://'
 _TAG_SLUG = r'\tag aceita só letras minúsculas, números e hífen no primeiro campo'
@@ -61,9 +69,19 @@ def linked_articles(body: str) -> set[str]:
     return {match[1].strip(_SPACES) for match in _ARTICLE.finditer(_normalize(body))}
 
 
-def body_errors(body: str, articles: Collection[str]) -> list[str]:
-    """Erros do corpo, na ordem do texto. `articles`: endereços que existem."""
-    return _Parser(_normalize(body), articles).run()
+def linked_images(body: str) -> set[str]:
+    r"""Nomes de foto citados em `\image`."""
+    return {match[1].strip(_SPACES) for match in _IMAGE.finditer(_normalize(body))}
+
+
+def body_errors(
+    body: str, articles: Collection[str], photos: Collection[str],
+) -> list[str]:
+    """Erros do corpo, na ordem do texto.
+
+    `articles`: endereços que existem. `photos`: nomes da biblioteca da matéria.
+    """
+    return _Parser(_normalize(body), articles, photos).run()
 
 
 class _Cursor:
@@ -80,9 +98,10 @@ class _Cursor:
 
 
 class _Parser:
-    def __init__(self, src, articles):
+    def __init__(self, src, articles, photos):
         self.src = src
         self.articles = articles
+        self.photos = photos
         self.errors = []
         self.commands = _Cursor(_COMMAND.finditer(src))
         self.markers = _Cursor(_MARKER.finditer(src))
@@ -168,14 +187,14 @@ class _Parser:
         start, name = marker.start(), marker[2]
         following = self.markers(start + 1)
         closed = following and following[1] == 'end' and following[2] == name
-        if name not in ('quote', 'video'):
+        if name != 'quote' and name not in _MEDIA:
             self.error(start, rf'o bloco \begin{{{name}}} não existe; veja o guia de sintaxe')
         elif not closed:
             self.error(start, rf'falta fechar com \end{{{name}}}')
         elif name == 'quote':
             self.quote(start, marker.end(), following.start())
         else:
-            self.video(start, marker.end(), following.start())
+            self.media(name, start, marker.end(), following.start())
         return following.end() if closed else self.paragraph_end(start + 1, end)
 
     def quote(self, begin, start, end):
@@ -194,16 +213,20 @@ class _Parser:
             self.inline(position, self.trim(position, stop))
             position = self.skip(stop)
 
-    def video(self, begin, start, end):
+    def media(self, block, begin, start, end):
+        source = _MEDIA[block]
+        accepted = (source, 'caption', 'file') if block == 'video' else (source, 'caption')
         seen = set()
+        has_caption = False
         position = self.skip(start)
         while position < end:
             command = self.commands(position)
             name = command[1] if command and command.start() == position else ''
-            if name not in ('url', 'caption', 'file') or name in seen:
+            if name not in accepted or name in seen:
                 # Um aviso basta: o resto do bloco costuma ser a mesma confusão.
                 if 'stray' not in seen:
-                    self.error(position, _VIDEO_ONLY)
+                    self.error(position, rf'dentro de \begin{{{block}}} só cabem '
+                                         rf'um \{source}{{…}} e um \caption{{…}}')
                 seen.add('stray')
                 following = self.commands(position + 1)
                 position = min(following.start(), end) if following else end
@@ -214,17 +237,32 @@ class _Parser:
                 self.error(position, _FILE)
             elif close is None:
                 self.error(position, _missing_text(name))
+                has_caption = has_caption or name == 'caption'
             elif close == -1:
                 self.error(position, _missing_brace(name))
                 return
             elif name == 'caption':
+                has_caption = self.skip(command.end() + 1) < close
                 self.inline(command.end() + 1, close)
+            elif name == 'image':
+                self.image(position, command.end() + 1, close)
             elif not self.is_video(command.end() + 1, close):
                 self.error(position, _VIDEO_URL)
             position = self.skip(
                 self.line_end(position, end) if close in (None, -1) else close + 1)
-        if not seen & {'url', 'file', 'stray'}:
-            self.error(begin, r'falta o \url{…} do vídeo')
+        if not seen & {source, 'file', 'stray'}:
+            self.error(begin, r'falta o \image{…} com o nome do arquivo' if block == 'figure'
+                       else r'falta o \url{…} do vídeo')
+        elif block == 'figure' and not has_caption and 'stray' not in seen:
+            self.error(begin, _NO_CAPTION)
+
+    def image(self, position, start, end):
+        start = self.skip(start)
+        name = self.src[start:self.trim(start, end)]
+        if not name:
+            self.error(position, r'falta o nome do arquivo em \image{…}')
+        elif name not in self.photos:
+            self.error(position, f'a imagem “{name}” não está na biblioteca de mídia')
 
     def is_video(self, start, end):
         start = self.skip(start)
@@ -259,8 +297,8 @@ class _Parser:
             return close + 1
         if name == 'file':
             self.error(begin, _FILE)
-        elif name in ('url', 'caption'):
-            self.error(begin, rf'\{name} só funciona dentro de \begin{{video}}')
+        elif name in _PLACE:
+            self.error(begin, rf'\{name} só funciona dentro de {_PLACE[name]}')
         else:
             self.error(begin, rf'o comando \{name} não existe; veja o guia de sintaxe')
         return self.after_groups(position, end)

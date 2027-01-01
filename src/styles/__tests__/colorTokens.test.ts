@@ -35,6 +35,7 @@ const TS_EXCEPTIONS: Record<string, string> = {
 /** Variáveis que só o JavaScript define; o CSS traz valor reserva. */
 const SET_BY_JS: Record<string, string> = {
   '--c': 'cor da etiqueta do fluxo ativo, posta por globeMotion.ts',
+  '--ratio': 'proporção da foto do texto, posta por ArticleBody.tsx',
 };
 
 const files = Object.keys(sources);

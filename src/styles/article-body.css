@@ -96,8 +96,25 @@
   font-style: normal;
 }
 
-.article-video {
+.article-video,
+.article-photo {
   margin: var(--sp-8) 0;
+}
+
+/* A altura para em 540px, como na capa. O teto é na largura, pela proporção da
+   foto: assim o espaço já nasce certo, antes de ela carregar. */
+.article-photo img {
+  display: block;
+  height: auto;
+  max-width: min(100%, calc(540px * var(--ratio, 100)));
+  margin-inline: auto;
+  border-radius: var(--radius-lg);
+}
+
+/* Na prévia, a foto que ainda não foi salva não tem as medidas. */
+.article-photo img:not([width]) {
+  max-width: 100%;
+  max-height: 540px;
 }
 
 .article-video .article-video__source {
@@ -109,7 +126,8 @@
 }
 
 /* Como a legenda da capa (.article-cover__caption). */
-.article-video figcaption {
+.article-video figcaption,
+.article-photo figcaption {
   margin-top: var(--sp-2);
   font-family: var(--font-sans);
   font-size: var(--text-xs);

@@ -3,9 +3,9 @@
 Uma regra só para os dois caminhos de gravação: a API e o admin do Django. Os
 limites ficam aqui, e não na coluna, que continua mais larga.
 """
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 
-from .body_syntax import body_errors, linked_articles
+from .body_syntax import body_errors, linked_articles, linked_images
 from .models import Article
 from .publication import comparable
 
@@ -29,11 +29,14 @@ REQUIRED_TO_PUBLISH = {
 MAX_BODY_ERRORS = 50
 
 
-def article_errors(before: Article | None, changes: Mapping) -> dict[str, list[str]]:
+def article_errors(
+    before: Article | None, changes: Mapping, photos: Collection[str] | None = None,
+) -> dict[str, list[str]]:
     """Erros por campo; vazio quando a matéria pode ser salva.
 
     `before` é a matéria como está no banco (None ao criar); `changes`, os campos
-    que vão mudar. Publicar confere o estado final, inclusive o que já estava
+    que vão mudar; `photos`, os nomes da biblioteca depois de salvar (None: ela não
+    muda). Publicar confere o estado final, inclusive o que já estava
     gravado: um PATCH só com a situação não escapa.
     """
     def final(field, default=None):
@@ -52,24 +55,30 @@ def article_errors(before: Article | None, changes: Mapping) -> dict[str, list[s
         value = final(field)
         if not (value.strip() if isinstance(value, str) else value):
             errors[field] = [message]
-    if 'body' not in errors and _must_check_body(before, final('body')):
-        if syntax := _syntax_errors(final('body')):
-            errors['body'] = syntax
+    if 'body' not in errors:
+        saved = set(before.photos.values_list('name', flat=True)) if before else set()
+        photos = saved if photos is None else set(photos)
+        body = final('body')
+        if _must_check_body(before, body, lost=saved - photos):
+            if syntax := _syntax_errors(body, photos):
+                errors['body'] = syntax
     return errors
 
 
-def _must_check_body(before: Article | None, body: str) -> bool:
-    """Numa matéria no ar, só se o corpo mudou. Senão, um `\\artigo` para matéria
-    que saiu do ar impediria até corrigir o título."""
+def _must_check_body(before: Article | None, body: str, lost: set[str]) -> bool:
+    """Numa matéria no ar, só se o corpo mudou ou se saiu uma foto que ele usa.
+    Senão, um `\\artigo` para matéria que saiu do ar impediria até corrigir o título."""
     on_air = before is not None and before.status == Article.Status.PUBLISHED
-    return not on_air or comparable(body) != comparable(before.body)
+    if not on_air or comparable(body) != comparable(before.body):
+        return True
+    return bool(lost and lost & linked_images(body))
 
 
-def _syntax_errors(body: str) -> list[str]:
+def _syntax_errors(body: str, photos: Collection[str]) -> list[str]:
     on_air = Article.objects.filter(
         slug__in=linked_articles(body), status=Article.Status.PUBLISHED,
     )
-    errors = body_errors(body, set(on_air.values_list('slug', flat=True)))
+    errors = body_errors(body, set(on_air.values_list('slug', flat=True)), photos)
     extra = len(errors) - MAX_BODY_ERRORS
     if extra <= 0:
         return errors

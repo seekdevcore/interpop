@@ -14,7 +14,7 @@
 
 > Editor (papel `editor`, `admin` ou `dev`) cria artigo em rascunho, que só precisa do título. Para publicar, são obrigatórios título (até 120 caracteres), resumo (até 240), corpo de texto sem erro de sintaxe, imagem de capa com legenda e uma das 5 editorias canônicas; se algo faltar, o sistema recusa e lista todos os erros ([ADR-061](../../planning/adrs/ADR-061-sintaxe-do-corpo-e-regras-de-publicacao.md)). Enquanto escreve, o editor vê a prévia, e o navegador guarda uma cópia do texto até ele salvar. O endereço da matéria nasce do título, é refeito na primeira publicação e depois não muda. Quando publica, o sistema registra automaticamente o momento da publicação, e a matéria entra no resumo semanal da newsletter (ADR-059).
 >
-> O corpo aceita comandos para título, negrito, itálico, citação com autoria, link e vídeo do YouTube ou do Vimeo.
+> O corpo aceita comandos para título, negrito, itálico, citação com autoria, link, vídeo do YouTube ou do Vimeo e foto com legenda. Cada matéria tem uma biblioteca de até 5 fotos, sem contar a capa, e o sistema tira delas a localização e os dados da câmera ([ADR-062](../../planning/adrs/ADR-062-biblioteca-de-fotos-da-materia.md)).
 
 ### Subseção §leitura
 
@@ -95,6 +95,7 @@ Detalhe completo em [`docs/planning/Improvement-system.md`](../../planning/Impro
 - **ADR-012** — `transaction.atomic` em saves com side-effect múltiplo: garante invariante "apenas 1 matéria no ar em destaque" (`Article.save()`)
 - **ADR-014** — JSON estruturado no `body` deferido (justifica fora-de-escopo "corpo estruturado")
 - **ADR-061** — Sintaxe do corpo e regras de rascunho e publicação (justifica §publicação)
+- **ADR-062** — Biblioteca de fotos da matéria (justifica §publicação)
 - **ADR-018** — `SearchIndex` mantido por trigger PL/pgSQL e não por signal (CQRS-lite — `articles` é write model, `search` é read projection)
 
 ---
@@ -109,6 +110,7 @@ Detalhe completo em [`docs/planning/Improvement-system.md`](../../planning/Impro
 | 2026-06-09 | DESIGN.md retroativo materializado ([`docs/specs/articles/DESIGN.md`](../../specs/articles/DESIGN.md)); RF-001 + EP-02 + F-10 preenchidos retroativamente (esta entrega)                                  |
 | 2027-01-01 | Corpo com comandos (título, negrito, itálico, citação com autoria, links e vídeo); rascunho só com título; publicação conferida no servidor; limites de 120 e 240 (ADR-061)                               |
 | 2027-01-01 | Editor novo: seções, prévia ao lado, salvar rascunho, erros por linha, barra de comandos, guia e cópia neste navegador; endereço refeito na primeira publicação; destaque de rascunho espera a publicação |
+| 2027-01-01 | Biblioteca de mídia: até 5 fotos por matéria, citadas no texto pelo nome do arquivo, com legenda obrigatória e regravadas pelo servidor (ADR-062)                                                         |
 
 ---
 
