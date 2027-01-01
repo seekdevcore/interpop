@@ -14,10 +14,10 @@ Newsletter editorial é o **único canal owned** do Interpop — única forma de
 
 1. **Captura de opt-in público** (footer + modal): leitor digita email, pronto. Sem cadastro de conta, sem captcha, sem fricção.
 2. **Confirmação imediata** via welcome email transacional contendo link de descadastro (LGPD compliance desde o 1º contato).
-3. **Notificação por artigo publicado** com fan-out para 100% da lista ativa via Celery worker — nunca trava o publish.
+3. **Resumo semanal**, às sextas-feiras às 9h de Brasília, com as matérias publicadas na semana, para 100% da lista ativa via Celery (ADR-059). Semana sem matéria não manda e-mail.
 4. **Cancelamento 1-clique** via token UUID estável (preservado entre cancel/re-subscribe).
 
-A newsletter é a única feature que faz **fan-out de email baseado em estado de domínio** (`Article.status`). O resto do tráfego transacional (password reset, ban notify) é 1:1 por evento.
+A newsletter é a única feature que faz **fan-out de email**. O resto do tráfego transacional (password reset, ban notify) é 1:1 por evento.
 
 ### KPIs alvo (quando F-41 instrumentação existir)
 
@@ -35,7 +35,7 @@ A newsletter é a única feature que faz **fan-out de email baseado em estado de
 
 | ID                                                             | Requisito                                                                                                   | Tipo            |
 | -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- | --------------- |
-| [RF-004](../../requirements/RF/RF-004-newsletter.md)           | Sistema permite que leitor se cadastre, receba notificação por artigo, e se descadastre via link único      | Funcional       |
+| [RF-004](../../requirements/RF/RF-004-newsletter.md)           | Sistema permite que leitor se cadastre, receba um resumo semanal, e se descadastre via link único           | Funcional       |
 | [RNF-security](../../requirements/RNF/RNF-security.md)         | Throttle anon no subscribe; token UUID 122 bits; CSRF AllowAny justificado pelo design 1-clique             | Segurança       |
 | [RNF-lgpd](../../requirements/RNF/RNF-lgpd.md)                 | Opt-in explícito; descadastro acessível em todo email; direito ao esquecimento via unsubscribe              | LGPD            |
 | [RNF-availability](../../requirements/RNF/RNF-availability.md) | Celery worker absorve falha SMTP; subscribe response sempre 200 mesmo se welcome falhar; teto Gmail 500/dia | Disponibilidade |
@@ -54,7 +54,7 @@ A newsletter é a única feature que faz **fan-out de email baseado em estado de
 
 ### Hotfix candidatos pre-Sprint 8 (descobertos em DESIGN retroativo 2026-06-09)
 
-> Estes 2 bugs invisíveis quebram funcionalidade silenciosamente. **Recomendado entrar antes de F-41/F-42/F-43.**
+> ✅ Os dois foram resolvidos em 2026-06-09 (`39b85c67`).
 
 | ID       | O quê                                                                                                       | Severidade | Tracking   |
 | -------- | ----------------------------------------------------------------------------------------------------------- | ---------- | ---------- |
@@ -69,6 +69,7 @@ A newsletter é a única feature que faz **fan-out de email baseado em estado de
 - **ADR-004** — SendGrid como provider transacional (⚠️ **declarada, não implementada** — produção usa Gmail SMTP; INT-1)
 - **ADR-009** — Gate Celery + retry policy padrão (`autoretry_for=(Exception,)` + backoff)
 - **ADR-010** — Prefixo `/api/v1/` em todos endpoints
+- **ADR-059** — Resumo semanal no lugar do e-mail por matéria
 
 ---
 
@@ -93,6 +94,7 @@ A newsletter é a única feature que faz **fan-out de email baseado em estado de
 | 2026-06-09 | BUG-2 confirmado: `send_welcome` `except Exception` em `services.py:58` mata `autoretry_for` da Celery task                   |
 | 2026-06-09 | DESIGN.md retroativo publicado em `docs/specs/newsletter/DESIGN.md` (9 seções + invariantes + débitos + runbook)              |
 | 2026-06-09 | EP-04 + F-40 + RF-004 preenchidos retroativamente (chore/docs-reorg PR #39)                                                   |
+| 2026-12-31 | Resumo semanal no lugar do e-mail por matéria (ADR-059, fatia 8a)                                                             |
 
 ---
 

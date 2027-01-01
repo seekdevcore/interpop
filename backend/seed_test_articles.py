@@ -12,11 +12,8 @@ Capas são baixadas de picsum.photos (deterministic via seed) e atribuídas
 ao ImageField do modelo Article — assim o serializer entrega URL pública
 (/media/covers/...) como qualquer artigo real.
 
-IMPORTANTE: o signal post_save em apps/articles/signals.py vai disparar
-um email de notificação para cada subscriber ativo a cada artigo criado.
-Para evitar spammar a si mesmo (já que gabrielsilvamarquesantos@gmail.com
-está como subscriber ativo), o script DESATIVA temporariamente todos os
-subscribers, cria os artigos, e depois reativa.
+Nenhum e-mail sai ao criar as matérias: a newsletter é um resumo semanal
+(ADR-059), e quem o envia é o Celery beat.
 
 Rodar:  cd backend && venv/bin/python manage.py shell -c "exec(open('seed_test_articles.py').read())"
 """
@@ -25,7 +22,6 @@ import urllib.request
 from django.core.files.base import ContentFile
 
 from apps.articles.models import Article, Category
-from apps.newsletter.models import NewsletterSubscriber
 from apps.users.models import User
 
 
@@ -280,56 +276,43 @@ def _download_cover(seed_id: int) -> ContentFile | None:
 def run():
     admin = User.objects.get(email='admin@interpop.com')
 
-    # Pausa newsletter pra não disparar 12 e-mails durante o seed
-    paused = list(NewsletterSubscriber.objects.filter(is_active=True))
-    NewsletterSubscriber.objects.filter(is_active=True).update(is_active=False)
-    print(f'⏸  Pausados {len(paused)} subscriber(s) para evitar spam durante o seed')
+    cat_by_slug = {c.slug: c for c in Category.objects.all()}
+    created, skipped = 0, 0
 
-    try:
-        cat_by_slug = {c.slug: c for c in Category.objects.all()}
-        created, skipped = 0, 0
+    for i, spec in enumerate(SEEDS, start=1):
+        cat = cat_by_slug.get(spec['category_slug'])
+        if cat is None:
+            print(f'  ⚠ Categoria não encontrada: {spec["category_slug"]} — pulando')
+            skipped += 1
+            continue
 
-        for i, spec in enumerate(SEEDS, start=1):
-            cat = cat_by_slug.get(spec['category_slug'])
-            if cat is None:
-                print(f'  ⚠ Categoria não encontrada: {spec["category_slug"]} — pulando')
-                skipped += 1
-                continue
+        # Idempotência: pula se já existe artigo com mesmo título
+        if Article.objects.filter(title=spec['title']).exists():
+            print(f'  · já existe: {spec["title"][:60]}…')
+            skipped += 1
+            continue
 
-            # Idempotência: pula se já existe artigo com mesmo título
-            if Article.objects.filter(title=spec['title']).exists():
-                print(f'  · já existe: {spec["title"][:60]}…')
-                skipped += 1
-                continue
+        article = Article(
+            title=spec['title'],
+            excerpt=spec['excerpt'],
+            body=spec['body'],
+            author=admin,
+            category=cat,
+            status=Article.Status.PUBLISHED,
+        )
+        # save() sem cover_image primeiro pra gerar slug + PK
+        article.save()
 
-            article = Article(
-                title=spec['title'],
-                excerpt=spec['excerpt'],
-                body=spec['body'],
-                author=admin,
-                category=cat,
-                status=Article.Status.PUBLISHED,
-            )
-            # save() sem cover_image primeiro pra gerar slug + PK
-            article.save()
+        # Baixa e anexa capa
+        cover = _download_cover(i)
+        if cover:
+            article.cover_image.save(f'seed-cover-{i}.jpg', cover, save=True)
 
-            # Baixa e anexa capa
-            cover = _download_cover(i)
-            if cover:
-                article.cover_image.save(f'seed-cover-{i}.jpg', cover, save=True)
+        print(f'  ✓ {cat.name:<18}  {spec["title"][:55]}…')
+        created += 1
 
-            print(f'  ✓ {cat.name:<18}  {spec["title"][:55]}…')
-            created += 1
-
-        print()
-        print(f'==> {created} artigo(s) criado(s), {skipped} pulado(s)')
-
-    finally:
-        # Reativa quem estava ativo
-        for sub in paused:
-            sub.is_active = True
-            sub.save(update_fields=['is_active'])
-        print(f'▶  Reativados {len(paused)} subscriber(s)')
+    print()
+    print(f'==> {created} artigo(s) criado(s), {skipped} pulado(s)')
 
 
 run()

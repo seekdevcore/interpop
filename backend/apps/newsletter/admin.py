@@ -20,7 +20,7 @@ class NewsletterSubscriberAdmin(admin.ModelAdmin):
     list_display     = ('email', 'is_active', 'subscribed_at')
     list_filter      = ('is_active', 'subscribed_at')
     search_fields    = ('email',)
-    readonly_fields  = ('subscribed_at', 'unsubscribe_token')
+    readonly_fields  = ('subscribed_at', 'unsubscribe_token', 'last_edition_end')
     ordering         = ('-subscribed_at',)
     list_per_page    = 50
 

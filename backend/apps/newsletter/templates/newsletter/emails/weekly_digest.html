@@ -1,0 +1,51 @@
+{% extends "newsletter/emails/base.html" %}
+
+{% block title %}Esta semana no Interpop{% endblock %}
+
+{% block preheader %}
+{% if items|length == 1 %}{{ items.0.article.excerpt|truncatechars:140 }}{% else %}Também nesta edição: {% for item in items|slice:"1:" %}{{ item.article.title }}{% if not forloop.last %}; {% endif %}{% endfor %}{% endif %}
+{% endblock %}
+
+{% block content %}
+  <h1 style="margin:0;font-family:Georgia,'Times New Roman',serif;font-size:28px;font-weight:500;line-height:1.2;letter-spacing:-0.5px;color:#111827;" class="text-primary">
+    Esta semana no Interpop
+  </h1>
+
+  {% for item in items %}
+    <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%">
+      <tr>
+        <td style="{% if forloop.first %}padding:24px 0 0 0;{% else %}padding:32px 0 0 0;{% endif %}">
+          {% if item.cover_url %}
+            {# A imagem repete o destino do título: alt vazio evita ler o título duas vezes. #}
+            <a href="{{ item.url }}" style="display:block;" tabindex="-1" aria-hidden="true">
+              <img src="{{ item.cover_url }}" alt="" width="520" style="display:block;width:100%;max-width:520px;height:auto;border-radius:8px;margin:0 0 16px 0;">
+            </a>
+          {% endif %}
+
+          {% if item.article.category %}
+            <p style="margin:0 0 8px 0;font-family:Helvetica,Arial,sans-serif;font-size:11px;font-weight:700;letter-spacing:0.18em;text-transform:uppercase;color:#19144c;" class="text-primary">
+              {{ item.article.category.name }}
+            </p>
+          {% endif %}
+
+          <h2 style="margin:0 0 8px 0;font-family:Georgia,'Times New Roman',serif;font-size:22px;font-weight:500;line-height:1.25;letter-spacing:-0.3px;">
+            <a href="{{ item.url }}" style="color:#111827;text-decoration:none;" class="text-primary">{{ item.article.title }}</a>
+          </h2>
+
+          <p style="margin:0 0 12px 0;font-family:Helvetica,Arial,sans-serif;font-size:13px;line-height:1.6;color:#6B7280;" class="text-muted">
+            Por {{ item.article.author.full_name|default:item.article.author.username }} · {{ item.article.published_at|date:"d \d\e F \d\e Y"|lower }}
+          </p>
+
+          <p style="margin:0 0 12px 0;font-family:Georgia,'Times New Roman',serif;font-size:16px;line-height:1.6;color:#111827;" class="text-primary">
+            {{ item.article.excerpt }}
+          </p>
+
+          <a href="{{ item.url }}" style="display:inline-block;padding:4px 0;font-family:Helvetica,Arial,sans-serif;font-size:15px;font-weight:600;color:#19144c;text-decoration:underline;" class="text-primary">Continuar lendo<span style="display:none;mso-hide:all;"> {{ item.article.title }}</span> →</a>
+        </td>
+      </tr>
+      {% if not forloop.last %}
+        <tr><td style="padding:32px 0 0 0;border-bottom:1px solid #E8EAED;font-size:0;line-height:0;" class="border-soft">&nbsp;</td></tr>
+      {% endif %}
+    </table>
+  {% endfor %}
+{% endblock %}

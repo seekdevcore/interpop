@@ -5,6 +5,7 @@ Security-first configuration — never run with DEBUG=True in production.
 from datetime import timedelta
 from pathlib import Path
 
+from celery.schedules import crontab
 from decouple import Csv, config
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
@@ -387,18 +388,35 @@ CELERY_TASK_SERIALIZER = 'json'
 CELERY_RESULT_SERIALIZER = 'json'
 CELERY_TIMEZONE = 'America/Sao_Paulo'
 CELERY_ENABLE_UTC = True
-# Beat scheduler usando DB (django-celery-beat) — schedule via Django admin
-# em vez de cron file. Permite ajuste dinâmico sem restart do beat.
+# O beat guarda no banco quando cada tarefa rodou pela última vez. Por isso, se
+# ele estiver fora do ar na hora marcada, a tarefa sai assim que ele voltar.
 CELERY_BEAT_SCHEDULER = 'django_celery_beat.schedulers:DatabaseScheduler'
+
+# Resumo semanal da newsletter (ADR-059): sexta-feira, às 9h de Brasília. O dia
+# segue a convenção do cron (0 = domingo). A janela das matérias fecha neste
+# mesmo dia e hora (newsletter/services.py), então os dois mudam juntos.
+# O horário se muda AQUI: o beat regrava esta configuração no banco toda vez
+# que sobe, e uma mudança feita só pelo Django admin se perde.
+NEWSLETTER_DIGEST_WEEKDAY = 5
+NEWSLETTER_DIGEST_HOUR = 9
+CELERY_BEAT_SCHEDULE = {
+    'newsletter-weekly-digest': {
+        'task': 'apps.newsletter.tasks.send_weekly_digest',
+        'schedule': crontab(
+            minute=0,
+            hour=NEWSLETTER_DIGEST_HOUR,
+            day_of_week=NEWSLETTER_DIGEST_WEEKDAY,
+        ),
+    },
+}
 # Retry default: 3 tentativas com backoff exponencial. Email transiente
 # (SMTP timeout) tem alta chance de funcionar no 2º try.
 CELERY_TASK_ACKS_LATE = True
 CELERY_TASK_REJECT_ON_WORKER_LOST = True
 CELERY_TASK_DEFAULT_RETRY_DELAY = 60      # 1 min
 CELERY_TASK_MAX_RETRIES = 3
-# Hard timeout: tasks longas (>5min) são killed. send_article_notification
-# (Celery task) pra 1000 subscribers leva ~30s em SendGrid; folga grande
-# mesmo assim. NB: o helper síncrono interno é _dispatch_article_notification_sync.
+# Limite duro: tarefa que passa de 5 min é cortada. Por isso o envio em massa
+# (resumo da newsletter) é uma tarefa por inscrito, e não uma com a lista toda.
 CELERY_TASK_TIME_LIMIT = 300
 CELERY_TASK_SOFT_TIME_LIMIT = 270
 

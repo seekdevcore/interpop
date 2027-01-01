@@ -9,20 +9,19 @@
 
 ## 0. Responsabilidade
 
-`apps.articles` é o **hub editorial** do Interpop: define o `Article` (UUID, `slug`, `status`, `body`, `cover_image`, `view_count`, `is_featured`) e `Category` (5 categorias fixas pós-pivô: Música/Moda/Cinema/Literatura/Cultura Digital — `migrations/0003`). Materializa o ciclo de vida editorial (`draft → published`) com `published_at` carimbado **no boundary HTTP** (não no model), bucket anti-abuse de `view_count` por (slug, IP, 5min), invariante de "featured único" via `transaction.atomic` no `save()`, e três responsabilidades adjacentes carregadas pelo app: (a) middleware OG para crawlers sociais em `/noticia/<slug>`, (b) `sitemap.xml` + `robots.txt` apontando para o **frontend**, (c) conversor de path `<uslug:>` registrado global em `ready()`. É **Ca=4 / Ce=3 / I=0.43** no grafo de apps (ARCHITECTURE §dependências) — toda escrita editorial passa aqui; `comments`, `audit`, `newsletter` e `search` leem do modelo `Article`.
+`apps.articles` é o **hub editorial** do Interpop: define o `Article` (UUID, `slug`, `status`, `body`, `cover_image`, `view_count`, `is_featured`) e `Category` (5 categorias fixas pós-pivô: Música/Moda/Cinema/Literatura/Cultura Digital — `migrations/0003`). Materializa o ciclo de vida editorial (`draft → published`) com `published_at` carimbado **no boundary HTTP** (não no model), bucket anti-abuse de `view_count` por (slug, IP, 5min), invariante de "featured único" via `transaction.atomic` no `save()`, e três responsabilidades adjacentes carregadas pelo app: (a) middleware OG para crawlers sociais em `/noticia/<slug>`, (b) `sitemap.xml` + `robots.txt` apontando para o **frontend**, (c) conversor de path `<uslug:>` registrado global em `ready()`. É **Ca=4 / Ce=2 / I=0.33** no grafo de apps (ARCHITECTURE §dependências) — toda escrita editorial passa aqui; `comments`, `audit`, `newsletter` e `search` leem do modelo `Article`.
 
 ---
 
 ## 1. Stack (dependências entre apps)
 
-| Dependência       | O que `articles` importa                                                                                                                                 | Direção / Uso                                                                           |
-| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| `apps.users`      | `IsPublisherOrReadOnly`, `IsOwnerOrAdmin`, `UserPublicSerializer`, `AUTH_USER_MODEL`                                                                     | `views.py:10`, `serializers.py:2`, `models.py:44` — permissions de view + object-level  |
-| `apps.audit`      | `get_client_ip` (extração X-Forwarded-For única no projeto, C13)                                                                                         | `views.py:9` — chave do bucket de `view_count`                                          |
-| `apps.newsletter` | `tasks.send_article_notification` (Celery task)                                                                                                          | `signals.py:57` **lazy** (anti-import-circular); `admin.py:3` **eager** (resend action) |
-| **Quem lê**       | `comments` (FK→Article), `search` (read-projection via trigger PL/pgSQL — ADR-018), `audit` (`AdminMetricsView`), `newsletter` (carrega Article em task) | Sentido inverso — `articles` é hub editorial                                            |
+| Dependência  | O que `articles` importa                                                                                                                                                             | Direção / Uso                                                                          |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------- |
+| `apps.users` | `IsPublisherOrReadOnly`, `IsOwnerOrAdmin`, `UserPublicSerializer`, `AUTH_USER_MODEL`                                                                                                 | `views.py:10`, `serializers.py:2`, `models.py:44` — permissions de view + object-level |
+| `apps.audit` | `get_client_ip` (extração X-Forwarded-For única no projeto, C13)                                                                                                                     | `views.py:9` — chave do bucket de `view_count`                                         |
+| **Quem lê**  | `comments` (FK→Article), `search` (read-projection via trigger PL/pgSQL — ADR-018), `audit` (`AdminMetricsView`), `newsletter` (lê as matérias da semana em `services.py` — ADR-059) | Sentido inverso — `articles` é hub editorial                                           |
 
-Há `signals.py` (2 receivers — pre_save/post_save), `admin.py` (action `resend_notification`), `og_middleware.py` (não-DRF — intercepta nginx-origin), `sitemaps.py` (não usa `django.contrib.sitemaps` — explicação em `sitemaps.py:1-9`), `robots_view.py`, `converters.py` (`<uslug:>` único registro do projeto — `apps.py:17`). **Não há** `services.py`, `tasks.py`, nem `permissions.py` próprios — todas regras de permissão vêm de `apps.users` (débito D-07 documentado: lógica do `ArticleViewCountView` poderia migrar para `services.py`).
+Há `admin.py` (carimba `published_at` ao publicar), `og_middleware.py` (não-DRF — intercepta nginx-origin), `sitemaps.py` (não usa `django.contrib.sitemaps` — explicação em `sitemaps.py:1-9`), `robots_view.py`, `converters.py` (`<uslug:>` único registro do projeto — `apps.py:13`). **Não há** `signals.py` (saiu em 2026-12-31, ADR-059), `services.py`, `tasks.py`, nem `permissions.py` próprios — todas regras de permissão vêm de `apps.users` (débito D-07 documentado: lógica do `ArticleViewCountView` poderia migrar para `services.py`).
 
 ---
 
@@ -46,7 +45,7 @@ Há `signals.py` (2 receivers — pre_save/post_save), `admin.py` (action `resen
 | `slug`          | `SlugField(520)` unique, **blank**, db_index                      | Gerado via `_unique_slug()` (`models.py:71-76`) — sufixa `-1`, `-2` até achar único. **`allow_unicode=True`** → requer conversor `<uslug:>` no path (`converters.py:16`)                   |
 | `excerpt`       | `TextField(max_length=1000)`                                      | Usado no card de listing + `og:description` (`og_middleware.py:54`, truncado em 300)                                                                                                       |
 | `body`          | `TextField()` **sem `max_length`**                                | ADR-014: texto puro hoje, JSON estruturado deferido. **Sem sanitização HTML no boundary** — débito S-01 (CONCERNS)                                                                         |
-| `cover_image`   | `ImageField(upload_to='covers/%Y/%m/')` null/blank                | Salva em `media/covers/2026/06/...`. URL é **relativa** — débito D-10 (newsletter envia link quebrado em email)                                                                            |
+| `cover_image`   | `ImageField(upload_to='covers/%Y/%m/')` null/blank                | Salva em `media/covers/2026/06/...`. URL é **relativa**; o e-mail da newsletter completa com `SITE_URL` (D-10, resolvido em 2026-06-09)                                                    |
 | `cover_caption` | `CharField(300)` blank/default=''                                 | "Padrão G1/Folha — `Foto: Agência`". Model permite blank por retrocompat; **serializer força obrigatório no boundary** (`serializers.py:40-46`)                                            |
 | `author`        | FK `AUTH_USER_MODEL` **`PROTECT`**                                | Apagar conta de autor com artigos publicados **levanta `ProtectedError`** — escolha consciente (autoria é parte do registro histórico). Contrasta com `Comment.author=CASCADE`.            |
 | `category`      | FK `Category` **`SET_NULL`**, null, blank                         | Apagar categoria deixa artigo órfão (rótulo). Mostra que `Article` sobrevive sem categoria.                                                                                                |
@@ -97,20 +96,13 @@ Filtros (`views.py:35-36`): `?category__slug=cinema&status=published&is_featured
 - **`ArticleDetailSerializer`** (27-30): herda + `body`, `cover_caption`, `updated_at`. **`cover_caption` só no detail** ("não inflate o payload da listagem").
 - **`ArticleWriteSerializer`** (33-68): aceita `category_id` (PK ref), `cover_caption` **obrigatória** (`required=True, allow_blank=False` + mensagens em pt-BR), `cover_image` obrigatório **na criação** (`validate` linha 60: `is_create = self.instance is None`); `author` injetado em `create()` a partir de `request.user` (linha 67).
 
-### 3.3 Signals (`signals.py:28-65`)
+### 3.3 Signals
 
-Dois receivers + 1 sentinel attribute (`_PREV_STATUS_ATTR`):
+**Nenhum.** Publicar uma matéria não manda e-mail. Até 2026-12-31, dois receivers em `signals.py` detectavam `draft → published` e punham na fila um e-mail por matéria (ADR-009); saíram com a ADR-059. Hoje a `newsletter` lê as matérias publicadas da semana e manda um resumo às sextas-feiras, às 9h: ver [newsletter/DESIGN.md](../newsletter/DESIGN.md). A prova é `tests/test_views.py::test_publishing_sends_no_email`.
 
-- **`pre_save`** (`_capture_previous_status`, linha 28): snapshot do status persistido em `instance._prev_status`. Novos records → `None`. **Anti-double-fire**: detecta `draft → published` distinguindo de "salvou published de novo".
-- **`post_save`** (`_notify_subscribers_on_publish`, linha 42): se `became_published == (now_published and (created or prev != published))`, faz **lazy import** de `apps.newsletter.tasks.send_article_notification` (anti-import-circular, linha 57) e `.delay(article_id=str(instance.pk))`. **Falha de enqueue é swallow-and-log** (linha 62-64) — "Enqueue failures must never block the publish flow".
+### 3.4 Admin (`admin.py:13-33`)
 
-ADR-009: dispatcher Celery substituiu chamada síncrona; em dev (`CELERY_TASK_ALWAYS_EAGER=True`) roda no thread atual — `tests/test_views.py:378-401` patcha `_dispatch_article_notification_sync` para garantir exatamente 1 chamada por transição.
-
-### 3.4 Admin (`admin.py:14-52`)
-
-`ArticleAdmin` com `list_display`, `list_filter`, `search_fields`, `prepopulated_fields={'slug':('title',)}`, `readonly_fields=('view_count', 'created_at', 'updated_at')`. Action manual `resend_notification` (linha 30-52): enfileira Celery `.delay()` (C12 — antes era síncrono e travava admin por 30s em 1k subscribers). Ignora artigos `status != published`.
-
-> **Divergência conhecida** (observação #883): publicar via admin **não chama** `views.perform_create`/`perform_update` — então `published_at` fica `NULL` mesmo com `status=published`. Setar manualmente ou usar override de `ArticleAdmin.save_model`. Débito ativo, sem PR.
+`ArticleAdmin` com `list_display`, `list_filter`, `search_fields`, `prepopulated_fields={'slug':('title',)}`, `readonly_fields=('view_count', 'created_at', 'updated_at')`. `save_model` (linha 21) carimba `published_at` quando o artigo é publicado sem data, e respeita a data preenchida à mão (OPS-1, resolvido). A action `resend_notification` saiu em 2026-12-31, porque mandava o mesmo e-mail por matéria (ADR-059).
 
 ### 3.5 Middlewares / SEO / Operacional
 
@@ -119,8 +111,8 @@ ADR-009: dispatcher Celery substituiu chamada síncrona; em dev (`CELERY_TASK_AL
 | `og_middleware.py:99-122` | `SocialOGMiddleware`: regex `_CRAWLER_RE` em UA (facebookexternalhit, Twitterbot, WhatsApp, LinkedInBot, Slackbot, Discordbot, TelegramBot, Pinterest, redditbot, Applebot — `og_middleware.py:28-32`); intercepta `GET /noticia/<slug>` e devolve HTML com OG/Twitter Card meta. SPA puro do React **não renderiza meta a tempo**; produção tem origem única (nginx → backend) então middleware **funciona em prod, não em dev** (Vite em :5173). | `MIDDLEWARE` em `config/settings/base.py` (verificar ordem)               |
 | `sitemaps.py:33-68`       | `sitemap_xml(request)` manual via `SimplerXMLGenerator`. **Não usa `django.contrib.sitemaps`** porque ele auto-prefixa `request.scheme://request.host` — sitemap deve apontar para o **frontend** (`SITE_URL`), não para o backend. Inclui 4 rotas estáticas + N artigos publicados.                                                                                                                                                               | URL `/sitemap.xml` (config global)                                        |
 | `robots_view.py:8-18`     | `robots.txt` dinâmico: `Allow: /`, `Disallow: /api/`, `/django-admin/` + linha `Sitemap: <SITE_URL>/sitemap.xml`                                                                                                                                                                                                                                                                                                                                   | URL `/robots.txt` (config global)                                         |
-| `converters.py:16-31`     | `UnicodeSlugConverter` registrado como `'uslug'`. Regex `[-\w]+` — `\w` é unicode-aware em Python. Aceita `à`, `ç`, `é`, `ã` (vs built-in `<slug:>` que rejeita).                                                                                                                                                                                                                                                                                  | `apps.py:17` (`ready()`) — registro único anti-`RemovedInDjango60Warning` |
-| `apps.py:9-18`            | Wire de signals + converters no `ready()`                                                                                                                                                                                                                                                                                                                                                                                                          |                                                                           |
+| `converters.py:16-31`     | `UnicodeSlugConverter` registrado como `'uslug'`. Regex `[-\w]+` — `\w` é unicode-aware em Python. Aceita `à`, `ç`, `é`, `ã` (vs built-in `<slug:>` que rejeita).                                                                                                                                                                                                                                                                                  | `apps.py:13` (`ready()`) — registro único anti-`RemovedInDjango60Warning` |
+| `apps.py:9-13`            | Wire dos converters no `ready()`                                                                                                                                                                                                                                                                                                                                                                                                                   |                                                                           |
 
 ### 3.6 Management commands
 
@@ -138,20 +130,13 @@ sequenceDiagram
   participant API as ArticleDetailView (PATCH)
   participant PERM as IsPublisherOrReadOnly + IsOwnerOrAdmin
   participant DB as Postgres
-  participant SIG as signals (pre/post_save)
-  participant CEL as Celery (newsletter)
   participant SRCH as search trigger (PL/pgSQL)
 
   FE->>API: PATCH /api/v1/articles/{slug}/ {status: 'published'}
   API->>PERM: check (view + object)
   PERM-->>API: ok (editor é dono OR admin)
   API->>API: perform_update — se status==published e obj.status != published: published_at = now()
-  API->>DB: pre_save signal → snapshot prev_status
-  DB->>DB: UPDATE articles SET status='published', published_at=...
-  DB->>SIG: post_save signal disparado
-  SIG->>SIG: became_published == True
-  SIG->>CEL: send_article_notification.delay(article_id)
-  Note over SIG,CEL: lazy import (anti-circular); falha de enqueue = log + swallow
+  API->>DB: UPDATE articles SET status='published', published_at=...
   DB->>SRCH: trigger PL/pgSQL atualiza SearchIndex (ADR-018, fora-de-app)
   API-->>FE: 200 + ArticleDetailSerializer(article)
 ```
@@ -218,19 +203,19 @@ sequenceDiagram
 
 ## 5. Invariantes
 
-| #   | Invariante                                                                             | Onde se sustenta                                                             | Coberto por                                                                                                                     |
-| --- | -------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| I1  | `status='published' ⇒ published_at NOT NULL` **(via API DRF)**                         | `views.py:64, 87` — `perform_create`/`perform_update` carimba                | `test_article_publish_triggers_send_article_notification_once` (`test_views.py:378`)                                            |
-| I2  | **Apenas 1 artigo `is_featured=True` por vez**                                         | `Article.save()` `transaction.atomic` (`models.py:87-92`)                    | `test_marking_article_featured_unsets_previous` (`test_views.py:225`), `test_only_one_featured_after_multiple_marks` (`:238`)   |
-| I3  | `slug` é único — auto-sufixa `-1`, `-2`, … se colisão                                  | `_unique_slug()` (`models.py:71-76`)                                         | DB constraint `unique=True` (`models.py:32`)                                                                                    |
-| I4  | `view_count` nunca decrementa                                                          | `views.py:122` — `update(view_count=F('view_count')+1)`. Não há endpoint `-` | `test_view_count_incremented_once_per_5min_window` (`test_views.py:324`)                                                        |
-| I5  | Crawler social em `/noticia/<slug>` publicado **sempre vê** OG meta (não 200 vazio)    | `og_middleware.py:114-120`                                                   | **Sem teste automatizado** — gap (GAP-1 §7)                                                                                     |
-| I6  | Anon **não vê** `draft`; editorial (`can_publish`) vê todos                            | `views.py:51-54`                                                             | `test_list_articles_anon_returns_only_published` (`:81`), `_editor_sees_drafts` (`:92`), `_reader_does_not_see_drafts` (`:104`) |
-| I7  | **Só o autor OU admin/dev** edita/apaga via API (editor X não toca artigo de editor Y) | `IsOwnerOrAdmin` object-level em `ArticleDetailView` (`views.py:73`)         | `test_editor_cannot_update_other_editors_article` (`:262`), `_cannot_delete_` (`:292`)                                          |
-| I8  | View_count **só sobe** em artigo `status='published'`                                  | `views.py:121` — `.filter(slug=..., status='published')`                     | `test_view_count_unpublished_article_not_incremented` (`:366`)                                                                  |
-| I9  | Apagar autor com artigos publicados levanta `ProtectedError` (autoria preservada)      | FK `on_delete=PROTECT` (`models.py:46`)                                      | **Sem teste direto** — gap (GAP-2)                                                                                              |
-| I10 | Apagar categoria deixa artigo órfão (rótulo, não conteúdo)                             | FK `on_delete=SET_NULL` (`models.py:51`)                                     | **Sem teste direto** — gap (GAP-3)                                                                                              |
-| I11 | `search_index` reflete `Article` publicado — mantido por **trigger SQL** (não signal)  | ADR-018; `apps/search/migrations/0001_initial.py` (trigger PL/pgSQL)         | Testes em `apps/search/tests/` com `connection.vendor == 'postgresql'` guard                                                    |
+| #   | Invariante                                                                             | Onde se sustenta                                                             | Coberto por                                                                                                                                                  |
+| --- | -------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| I1  | `status='published' ⇒ published_at NOT NULL` **(via API DRF)**                         | `views.py:64, 87` — `perform_create`/`perform_update` carimba                | API: `test_publishing_sends_no_email` (`test_views.py:398`); admin: `test_save_model_sets_published_at_when_transitioning_to_published` (`test_admin.py:70`) |
+| I2  | **Apenas 1 artigo `is_featured=True` por vez**                                         | `Article.save()` `transaction.atomic` (`models.py:87-92`)                    | `test_marking_article_featured_unsets_previous` (`test_views.py:225`), `test_only_one_featured_after_multiple_marks` (`:238`)                                |
+| I3  | `slug` é único — auto-sufixa `-1`, `-2`, … se colisão                                  | `_unique_slug()` (`models.py:71-76`)                                         | DB constraint `unique=True` (`models.py:32`)                                                                                                                 |
+| I4  | `view_count` nunca decrementa                                                          | `views.py:122` — `update(view_count=F('view_count')+1)`. Não há endpoint `-` | `test_view_count_incremented_once_per_5min_window` (`test_views.py:324`)                                                                                     |
+| I5  | Crawler social em `/noticia/<slug>` publicado **sempre vê** OG meta (não 200 vazio)    | `og_middleware.py:114-120`                                                   | **Sem teste automatizado** — gap (GAP-1 §7)                                                                                                                  |
+| I6  | Anon **não vê** `draft`; editorial (`can_publish`) vê todos                            | `views.py:51-54`                                                             | `test_list_articles_anon_returns_only_published` (`:81`), `_editor_sees_drafts` (`:92`), `_reader_does_not_see_drafts` (`:104`)                              |
+| I7  | **Só o autor OU admin/dev** edita/apaga via API (editor X não toca artigo de editor Y) | `IsOwnerOrAdmin` object-level em `ArticleDetailView` (`views.py:73`)         | `test_editor_cannot_update_other_editors_article` (`:262`), `_cannot_delete_` (`:292`)                                                                       |
+| I8  | View_count **só sobe** em artigo `status='published'`                                  | `views.py:121` — `.filter(slug=..., status='published')`                     | `test_view_count_unpublished_article_not_incremented` (`:366`)                                                                                               |
+| I9  | Apagar autor com artigos publicados levanta `ProtectedError` (autoria preservada)      | FK `on_delete=PROTECT` (`models.py:46`)                                      | **Sem teste direto** — gap (GAP-2)                                                                                                                           |
+| I10 | Apagar categoria deixa artigo órfão (rótulo, não conteúdo)                             | FK `on_delete=SET_NULL` (`models.py:51`)                                     | **Sem teste direto** — gap (GAP-3)                                                                                                                           |
+| I11 | `search_index` reflete `Article` publicado — mantido por **trigger SQL** (não signal)  | ADR-018; `apps/search/migrations/0001_initial.py` (trigger PL/pgSQL)         | Testes em `apps/search/tests/` com `connection.vendor == 'postgresql'` guard                                                                                 |
 
 **Não-invariante**: artigo com `author` banido **permanece visível**. Banir não desfaz publicação (decisão de produto consistente com CLAUDE.md §4 — ban é prospectivo, não retroativo). Verificado pela ausência de filtro `author__is_banned=False` nas queries de `ArticleListView`.
 
@@ -298,8 +283,8 @@ Bug conhecido (observação #883 — admin não chama o code-path da view). Miti
 | S-06  | `view_count` bucket vaza entre workers gunicorn (LocMemCache per-process). Em prod com 3 workers → mesmo IP infla 3× o limite.                                                                                                                                                                                 | 🟠  | CONCERNS §S-06; `views.py:100-103` (comment no próprio código)              |
 | S-11  | `_escape` DIY em `og_middleware.py:38-46` é funcionalmente equivalente a `html.escape(quote=True)` da stdlib, mas escapa do gate de SAST (bandit/semgrep não reconhecem custom).                                                                                                                               | 🟢  | CONCERNS §S-11                                                              |
 | D-07  | Lógica de bump em `ArticleViewCountView` vive na view, não em `services.py`. Inconsistente com `apps.users` que tem `services.py` puro.                                                                                                                                                                        | 🟡  | CONCERNS §D-07; `views.py:91-124`                                           |
-| D-10  | `og:image` em `og_middleware.py:59` constrói URL absoluta corretamente (`SITE_URL + relative`). **Mas** templates de email do `newsletter` usam `article.cover_image.url` cru (relativo) → imagem quebra em Gmail/Outlook.                                                                                     | 🟠  | CONCERNS §D-10; observação #885                                             |
-| OPS-1 | **Divergência admin × view**: publicar pelo Django admin **não preenche `published_at`** porque carimbo está em `perform_create/update`, não no `save()` do model. Artigos publicados via admin ficam com `published_at=NULL`, contradizem I1, somem da ordenação default (`-published_at, -created_at`).      | 🟠  | observação #883; `views.py:64,87` × `admin.py`                              |
+| D-10  | ~~Templates de email da `newsletter` usavam `article.cover_image.url` cru (relativo) → imagem quebrava em Gmail/Outlook.~~ **Resolvido em 2026-06-09** (`39b85c67`); o resumo semanal leva a mesma prova (`test_cover_has_an_absolute_address`).                                                               | ✅  | CONCERNS §D-10                                                              |
+| OPS-1 | ~~Publicar pelo Django admin não preenchia `published_at`.~~ **Resolvido**: `ArticleAdmin.save_model` carimba a data, com testes em `tests/test_admin.py`.                                                                                                                                                     | ✅  | `admin.py:21`                                                               |
 | OPS-2 | **Acoplamento de responsabilidades**: `articles` carrega SEO (sitemap), conteúdo institucional (robots.txt), middleware de crawler (OG) e conversor global (`<uslug:>`). Coesão fraca por critério SRP. Refactor candidato: extrair `apps/seo/` (sitemap + robots + og_middleware).                            | 🟡  | `sitemaps.py`, `robots_view.py`, `og_middleware.py`, `converters.py`        |
 | OPS-3 | `SITE_URL` com fallback `http://localhost:5173` hardcoded em 3 lugares (`og_middleware.py:51`, `sitemaps.py:22`, `robots_view.py:9`). Esquecer var em prod → meta tags + sitemap publicam URL de dev. Sem hard-fail.                                                                                           | 🟠  | observação #884; deve virar `raise ImproperlyConfigured` em `production.py` |
 | OPS-4 | `og_middleware._CRAWLER_RE` é case-insensitive (`re.IGNORECASE` linha 31). **OK** — `WhatsApp/2.0` casa com `WhatsApp` no padrão. Verificado: não é débito.                                                                                                                                                    | ⚪  | `og_middleware.py:28-32` (refutado)                                         |
@@ -312,7 +297,6 @@ Bug conhecido (observação #883 — admin não chama o code-path da view). Miti
 
 **Não é débito** (refutações):
 
-- `signals.py` faz `from apps.newsletter.tasks import ...` **dentro** do receiver (linha 57). Parece anti-pattern (#6 em CONCERNS) mas aqui é **deliberado**: anti-import-circular (`newsletter` → `articles` lazy via Article; `articles` → `newsletter.tasks` síncrono explodiria no boot). Comment na linha 53-55 justifica.
 - `og_middleware._escape` funciona — não é vulnerável. Débito S-11 é de **gate de auditoria**, não de segurança ativa.
 
 ---
@@ -331,20 +315,21 @@ Bug conhecido (observação #883 — admin não chama o code-path da view). Miti
   - [busca-editorial/DESIGN.md](../busca-editorial/DESIGN.md) — read-projection sobre Article (CQRS-lite, ADR-016/018)
 - **ADRs do projeto** (em `docs/planning/Improvement-system.md` — gitignored, ver O-01 em CONCERNS):
   - ADR-002 — tags livres deferidas (categoria fixa)
-  - ADR-009 — newsletter via Celery (signal usa `.delay()` ao invés de chamada síncrona)
+  - ADR-009 — newsletter via Celery
+  - ADR-059 — resumo semanal no lugar do e-mail por matéria (`docs/planning/adrs/`)
   - ADR-010 — `/api/v1/` prefix
   - ADR-012 — `transaction.atomic` em saves com side-effect múltiplo
   - ADR-014 — `body` texto puro hoje (JSON estruturado deferido)
   - ADR-018 — `SearchIndex` mantido por trigger PL/pgSQL (não signal)
 - **Tests**: [`backend/apps/articles/tests/test_views.py`](../../../backend/apps/articles/tests/test_views.py) — 21+ testes, todos batem DB
-- **Improvement-system**: C2 (signal de email único — `test_views.py:378`), C4 (view_count rate-limit — `:324`), C12 (admin resend `.delay()`), C13 (`get_client_ip` único), A20 (Redis), S-XX (sanitização HTML)
+- **Improvement-system**: C2 (email duplicado ao publicar — hoje `test_publishing_sends_no_email`), C4 (view_count rate-limit — `:324`), C12 (admin resend — action removida, ADR-059), C13 (`get_client_ip` único), A20 (Redis), S-XX (sanitização HTML)
 
 ---
 
 ## 9. Open questions (para futuro DESIGN evolutivo)
 
 1. **Sanitização HTML no boundary** (S-01): `nh3` ou `bleach.clean()` no `ArticleWriteSerializer.validate_body`? Decisão depende do roadmap do ADR-014 (body texto puro → JSON estruturado). Se `body` virar JSON com blocos tipados, sanitização migra para o renderizador.
-2. **`published_at` em `model.save()`** vs view (OPS-1)? Mover lógica do view para o `Article.save()` resolve o divergence com admin — mas acopla model a regra de boundary. Alternativa: override `ArticleAdmin.save_model` (mais cirúrgico, sem impactar testes existentes).
+2. ~~**`published_at` em `model.save()`** vs view (OPS-1)?~~ Resolvida com override de `ArticleAdmin.save_model`.
 3. **`status` expandido** (`submitted`, `archived`)? RF-001 template lista; código tem só `draft`/`published`. Decisão de produto: precisamos de "review antes de publicar"? Se sim, ADR formal.
 4. **`view_count` atômico via Redis `INCR`** (A20)? Resolve S-06 (vaza entre workers) **e** torna o bucket realmente unique. Trade-off: depende de Redis em prod (já planejado).
 5. **Refactor SEO** (OPS-2): extrair `apps/seo/` (sitemap + robots + og_middleware)? Custo: tocar `MIDDLEWARE` em `base.py` + URL config global + dependências de model. Benefício: SRP + reuso do middleware em outros tipos de página (Sobre, Newsletter).
@@ -355,6 +340,6 @@ Bug conhecido (observação #883 — admin não chama o code-path da view). Miti
 
 ---
 
-_Spec retroativo criado em 2026-06-09 (Sprint housekeeping). Alinha com [CONCERNS.md](../codebase/CONCERNS.md) (auditoria brownfield) e [comments/DESIGN.md](../comments/DESIGN.md) (mesmo estilo retroativo). Anti-sycophancy: nem todo débito listado vira tarefa de Sprint; alguns (S-11, OPS-4) são fricções pequenas e justificadas. Próximo passo: preencher RF-001 (negócio) e priorizar OPS-1 + D-10 (impacto direto em produção)._
+_Spec retroativo criado em 2026-06-09 (Sprint housekeeping). Alinha com [CONCERNS.md](../codebase/CONCERNS.md) (auditoria brownfield) e [comments/DESIGN.md](../comments/DESIGN.md) (mesmo estilo retroativo). Anti-sycophancy: nem todo débito listado vira tarefa de Sprint; alguns (S-11, OPS-4) são fricções pequenas e justificadas. Próximo passo: preencher RF-001 (negócio). Atualizado em 2026-12-31: sinais e ação de reenvio removidos (ADR-059); OPS-1 e D-10 marcados como resolvidos._
 
 _Skills aplicadas: `tlc-spec-driven`, `backend-architect`, `django-pro`, `architecture-decision-records`, `api-design-principles`._

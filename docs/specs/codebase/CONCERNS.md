@@ -164,7 +164,7 @@
 - **CONFIRMADO:** observação #885 (2026-05-29 1:26a). Templates de email do app newsletter referenciam `article.cover_image.url` que devolve `/media/covers/2026/05/x.jpg` (path relativo). Cliente de email (Gmail, Outlook) não tem `<base href>` do site — imagem quebra.
 - **IMPACTO:** todos os subscribers recebem newsletter com imagem ❌. Marca afetada (Substack/NYT nunca quebram cover em email). Engagement cai.
 - **MITIGAR:** templates de email DEVEM usar URL absoluta. Pattern: helper `absolute_media_url(file_field)` que prepend `settings.SITE_URL` ou domínio CDN. Aplicar em **todos** os templates de email.
-- **STATUS:** débito de marca; alta-prio antes de ativar newsletter.
+- **STATUS:** ✅ resolvido em 2026-06-09 (`39b85c67`); o resumo semanal (ADR-059) leva a mesma prova.
 
 ### D-09 — `AuditLogMiddleware._SKIP_PATHS` é frozen set rígido sem documentação de "por que skip"
 

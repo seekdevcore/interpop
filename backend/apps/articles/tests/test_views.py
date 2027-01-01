@@ -1,6 +1,6 @@
 """
 Testes E2E do CRUD de Article + permissões + C4 (view_count rate-limit) +
-C2 (signal de email único).
+publicação sem e-mail.
 
 Cobertura prioritária:
 - ArticleAccess: leitor anon pode GET; criação requer publisher
@@ -8,18 +8,17 @@ Cobertura prioritária:
 - Visibilidade: anon vê só `status=published`; editorial vê drafts.
 - Edição/exclusão: dono OU admin (ArticleAccess).
 - C4 regression: view_count NÃO dobra com 2 POSTs do mesmo IP em <5min.
-- C2 regression: publish dispara EXATAMENTE 1 chamada a
-  _dispatch_article_notification_sync (não 2 — o signal de newsletter foi
-  removido em 1d7d3eb).
+- Publicar não manda e-mail aos inscritos: o envio é semanal (F6, ADR-059).
+  Substitui a regressão C2, que cobrava um envio por publicação.
 """
 from __future__ import annotations
 
 import pytest
 from django.core.cache import cache
 from django.core.files.uploadedfile import SimpleUploadedFile
-from unittest.mock import patch
 
 from apps.articles.models import Article, Category
+from apps.newsletter.models import NewsletterSubscriber
 
 
 ARTICLES_URL = '/api/v1/articles/'  # ADR-010 aplicado
@@ -394,38 +393,31 @@ def test_view_count_unpublished_article_not_incremented(
     assert art.view_count == 0
 
 
-# ── C2 regression: 1 task de email por publish, não 2 ────────────────────────
+# ── Publicar não manda e-mail (F6, ADR-059) ──────────────────────────────────
 
-def test_article_publish_triggers_send_article_notification_once(
-    make_article, editor_user,
+def test_publishing_sends_no_email(
+    make_article, editor_user, authed_client_factory, mailoutbox,
 ):
-    """C2 regression (1d7d3eb): antes do delete de apps/newsletter/signals.py,
-    publicar disparava 2 emails (signal pre_save em newsletter + signal
-    post_save em articles). Agora deve ser EXATAMENTE 1 chamada a
-    _dispatch_article_notification_sync (a task wrapper síncrona).
-    Estratégia: criar draft, depois transição draft→published, contar
-    chamadas mockadas ao send."""
-    with patch('apps.newsletter.services._dispatch_article_notification_sync') as mock_send:
-        mock_send.return_value = (0, 0)
-        art = make_article(editor_user, status='draft', title='To Publish')
-        # Transition: draft → published
-        art.status = Article.Status.PUBLISHED
-        art.save()
+    """O inscrito só recebe o resumo da semana. Cobre o modelo (caminho do
+    admin) e a API, e a edição de matéria que já está no ar. Em teste o Celery
+    roda na hora: um envio enfileirado apareceria na caixa de saída."""
+    NewsletterSubscriber.objects.create(email='leitor@example.com')
 
-        assert mock_send.call_count == 1, (
-            f'C2 REGRESSION: send_article_notification chamado '
-            f'{mock_send.call_count} vezes (esperado 1). Verificar se '
-            f'apps/newsletter/signals.py voltou a existir junto com '
-            f'apps/articles/signals.py — só este último deve permanecer.'
-        )
+    through_model = make_article(editor_user, status='draft', title='Pelo modelo')
+    through_model.status = Article.Status.PUBLISHED
+    through_model.save()
 
+    through_api = make_article(editor_user, status='draft', title='Pela API')
+    res = authed_client_factory(editor_user).patch(
+        f'{ARTICLES_URL}{through_api.slug}/', {'status': 'published'}, format='json',
+    )
+    assert res.status_code == 200
+    through_api.refresh_from_db()
+    assert through_api.status == Article.Status.PUBLISHED
+    # Sem a data, a matéria ficaria fora do resumo da semana.
+    assert through_api.published_at is not None
 
-def test_draft_save_does_not_trigger_notification(
-    make_article, editor_user,
-):
-    """Salvar draft sem transição não dispara notificação."""
-    with patch('apps.newsletter.services._dispatch_article_notification_sync') as mock_send:
-        art = make_article(editor_user, status='draft', title='Draft Stay')
-        art.body = 'Updated body still draft'
-        art.save()
-        assert mock_send.call_count == 0
+    through_api.title = 'Pela API, revisada'
+    through_api.save()
+
+    assert mailoutbox == []

@@ -30,7 +30,7 @@ flowchart TD
   Crawler[Crawler social<br/>facebookexternalhit / Twitterbot / WhatsApp]:::actor
   Uptime[UptimeRobot<br/>HEAD /healthz/]:::actor
   Cron[Celery beat<br/>django-celery-beat DB scheduler]:::actor
-  SendGrid[(SendGrid / SMTP<br/>welcome, notification, password reset)]:::ext
+  SendGrid[(SendGrid / SMTP<br/>welcome, resumo semanal, password reset)]:::ext
   Sentry[(Sentry<br/>errors + 10% traces)]:::ext
 
   %% Edge
@@ -100,15 +100,15 @@ em <50ms. UptimeRobot bate por minuto; smoke test do deploy também usa.
 
 ### §2.1 Tabela-resumo
 
-| App          | Responsabilidade (1 frase)                                                                                                   | Modelos principais                                     | Endpoints públicos                                                                                                                                                 |
-| ------------ | ---------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `users`      | Identidade, auth, roles, permissions canônicas, password reset, token blacklist.                                             | `User` (`models.py:12`), `PasswordResetToken` (`:110`) | `/api/v1/auth/login/`, `/logout/`, `/register/`, `/refresh/`, `/me/`, `/me/password/`, `/password-reset/`, `/password-reset/confirm/`, `/users/`, `/users/<uuid>/` |
-| `articles`   | Conteúdo editorial: artigos, categorias, view_count bucket, sitemap/robots, OG middleware.                                   | `Article` (`models.py:25`), `Category` (`:7`)          | `/api/v1/categories/`, `/articles/`, `/articles/<uslug:slug>/`, `/articles/<slug>/view/`                                                                           |
-| `comments`   | Comentários encadeados (`parent_id`), likes, soft-delete.                                                                    | `Comment` (`models.py:6`), `CommentLike` (`:51`)       | `/api/v1/articles/<slug>/comments/`, `/comments/<uuid>/`, `/comments/<uuid>/like/`                                                                                 |
-| `moderation` | Banimento direto (admin) + `BanRequest` (editor solicita, admin decide).                                                     | `BanRequest` (`models.py:6`), `Ban` (`:65`)            | `/api/v1/moderation/bans/`, `/bans/<uuid>/`, `/ban-requests/`, `/ban-requests/<uuid>/decide/`                                                                      |
-| `newsletter` | Inscrição + welcome + per-article notification (Celery), unsubscribe via token.                                              | `NewsletterSubscriber` (`models.py:5`)                 | `/api/v1/newsletter/subscribe/`, `/newsletter/unsubscribe/`                                                                                                        |
-| `audit`      | Request-id, AuditLog, security headers, `/healthz/`, `AdminMetricsView` (read-model agregado), Sentry init, `get_client_ip`. | `AuditLog` (`models.py:5`)                             | `/api/v1/admin/metrics/`, `/healthz/`, `/sitemap.xml`-mount-helper                                                                                                 |
-| `search`     | Read-projection full-text (CQRS leve, ADR-016) sobre Article. Trigger Postgres mantém `SearchIndex`.                         | `SearchIndex` (`models.py:28`), `SearchLog` (`:71`)    | `/api/v1/search/articles/`                                                                                                                                         |
+| App          | Responsabilidade (1 frase)                                                                                                   | Modelos principais                                                  | Endpoints públicos                                                                                                                                                 |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `users`      | Identidade, auth, roles, permissions canônicas, password reset, token blacklist.                                             | `User` (`models.py:12`), `PasswordResetToken` (`:110`)              | `/api/v1/auth/login/`, `/logout/`, `/register/`, `/refresh/`, `/me/`, `/me/password/`, `/password-reset/`, `/password-reset/confirm/`, `/users/`, `/users/<uuid>/` |
+| `articles`   | Conteúdo editorial: artigos, categorias, view_count bucket, sitemap/robots, OG middleware.                                   | `Article` (`models.py:25`), `Category` (`:7`)                       | `/api/v1/categories/`, `/articles/`, `/articles/<uslug:slug>/`, `/articles/<slug>/view/`                                                                           |
+| `comments`   | Comentários encadeados (`parent_id`), likes, soft-delete.                                                                    | `Comment` (`models.py:6`), `CommentLike` (`:51`)                    | `/api/v1/articles/<slug>/comments/`, `/comments/<uuid>/`, `/comments/<uuid>/like/`                                                                                 |
+| `moderation` | Banimento direto (admin) + `BanRequest` (editor solicita, admin decide).                                                     | `BanRequest` (`models.py:6`), `Ban` (`:65`)                         | `/api/v1/moderation/bans/`, `/bans/<uuid>/`, `/ban-requests/`, `/ban-requests/<uuid>/decide/`                                                                      |
+| `newsletter` | Inscrição + welcome + resumo semanal agendado (Celery beat, ADR-059), unsubscribe via token.                                 | `NewsletterSubscriber` (`models.py:5`), `NewsletterEdition` (`:23`) | `/api/v1/newsletter/subscribe/`, `/newsletter/unsubscribe/`                                                                                                        |
+| `audit`      | Request-id, AuditLog, security headers, `/healthz/`, `AdminMetricsView` (read-model agregado), Sentry init, `get_client_ip`. | `AuditLog` (`models.py:5`)                                          | `/api/v1/admin/metrics/`, `/healthz/`, `/sitemap.xml`-mount-helper                                                                                                 |
+| `search`     | Read-projection full-text (CQRS leve, ADR-016) sobre Article. Trigger Postgres mantém `SearchIndex`.                         | `SearchIndex` (`models.py:28`), `SearchLog` (`:71`)                 | `/api/v1/search/articles/`                                                                                                                                         |
 
 ### §2.2 Matriz de dependência inter-app (evidência: `grep -rn "from apps\." backend/apps/`)
 
@@ -123,7 +123,6 @@ graph LR
   search[search]
 
   %% Production imports (não-test)
-  articles -->|admin.py:3 + signals.py:57<br/>send_article_notification.delay| newsletter
   articles -->|views.py:9<br/>get_client_ip| audit
   articles -->|views.py:10<br/>IsOwnerOrAdmin, IsPublisherOrReadOnly| users
   articles -->|serializers.py:2<br/>UserPublicSerializer| users
@@ -136,7 +135,7 @@ graph LR
   moderation -->|services.py:16 + serializers.py:3<br/>User| users
   moderation -->|tasks.py:32 lazy<br/>User in email body| users
 
-  newsletter -->|tasks.py:34 lazy<br/>Article| articles
+  newsletter -->|services.py:26<br/>Article| articles
 
   audit -->|views.py:27-30<br/>Article, Category, Comment, CommentLike,<br/>NewsletterSubscriber, IsAdminUser| articles
   audit -->|views.py:28| comments
@@ -155,51 +154,51 @@ graph LR
 
 **Leitura desta matriz** (verificação direta no diff de imports):
 
-| App          | Importa de (production)                                                                                                        | É importado por (production)                       | Métricas (Ca / Ce / I)                                                                    |
-| ------------ | ------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| `users`      | — (zero deps outbound em código não-test; `tests/test_auth_flow.py:64` importa `moderation.services.ban_user` apenas em teste) | `articles`, `comments`, `moderation`, `audit`      | **Ca=4 / Ce=0 / I=0** — núcleo estável (correto: User é Aggregate Root global)            |
-| `articles`   | `users` (permissions, serializer), `audit` (`get_client_ip`), `newsletter` (task)                                              | `comments`, `audit`, `newsletter`, `search`        | **Ca=4 / Ce=3 / I=0.43** — hub editorial                                                  |
-| `comments`   | `users`, `articles`                                                                                                            | `audit`                                            | **Ca=1 / Ce=2 / I=0.67**                                                                  |
-| `moderation` | `users` (3 caminhos)                                                                                                           | (zero em produção)                                 | **Ca=0 / Ce=1 / I=1.0** — folha instável (acoplamento direto a User OK; é o domínio dela) |
-| `newsletter` | `articles` (lazy em task)                                                                                                      | `articles` (lazy em admin/signals), `audit` (read) | **Ca=2 / Ce=1 / I=0.33**                                                                  |
-| `audit`      | `articles`, `comments`, `newsletter`, `users`                                                                                  | `articles` (`get_client_ip`)                       | **Ca=1 / Ce=4 / I=0.8** — ⚠ ver §6                                                        |
-| `search`     | `articles` (read-only do modelo)                                                                                               | (zero)                                             | **Ca=0 / Ce=1 / I=1.0** — folha instável correta (CQRS read side, ADR-015/016)            |
+| App          | Importa de (production)                                                                                                        | É importado por (production)                  | Métricas (Ca / Ce / I)                                                                    |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `users`      | — (zero deps outbound em código não-test; `tests/test_auth_flow.py:64` importa `moderation.services.ban_user` apenas em teste) | `articles`, `comments`, `moderation`, `audit` | **Ca=4 / Ce=0 / I=0** — núcleo estável (correto: User é Aggregate Root global)            |
+| `articles`   | `users` (permissions, serializer), `audit` (`get_client_ip`)                                                                   | `comments`, `audit`, `newsletter`, `search`   | **Ca=4 / Ce=2 / I=0.33** — hub editorial                                                  |
+| `comments`   | `users`, `articles`                                                                                                            | `audit`                                       | **Ca=1 / Ce=2 / I=0.67**                                                                  |
+| `moderation` | `users` (3 caminhos)                                                                                                           | (zero em produção)                            | **Ca=0 / Ce=1 / I=1.0** — folha instável (acoplamento direto a User OK; é o domínio dela) |
+| `newsletter` | `articles` (`services.py`)                                                                                                     | `audit` (read)                                | **Ca=1 / Ce=1 / I=0.5**                                                                   |
+| `audit`      | `articles`, `comments`, `newsletter`, `users`                                                                                  | `articles` (`get_client_ip`)                  | **Ca=1 / Ce=4 / I=0.8** — ⚠ ver §6                                                        |
+| `search`     | `articles` (read-only do modelo)                                                                                               | (zero)                                        | **Ca=0 / Ce=1 / I=1.0** — folha instável correta (CQRS read side, ADR-015/016)            |
 
 **Convenção `dispatch_uid` em signals**: `apps/search/signals.py:48,68` usa
 `dispatch_uid='search.invalidate_on_*'` para evitar dupla-conexão em reload.
-`apps/articles/signals.py` não usa — `_PREV_STATUS_ATTR` é o anti-double-fire.
 `apps/moderation/signals.py` filtra por `created and PENDING`.
 
 ### §2.3 Signals — quem dispara, quem escuta
 
 | Sinal         | Sender                  | Receiver                                          | O que dispara                                                                                                         | Arquivo:linha              |
 | ------------- | ----------------------- | ------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- | -------------------------- |
-| `pre_save`    | `articles.Article`      | `articles.signals._capture_previous_status`       | Salva status anterior em `instance._prev_status` para o post_save detectar draft→published.                           | `articles/signals.py:30`   |
-| `post_save`   | `articles.Article`      | `articles.signals._notify_subscribers_on_publish` | Enfileira `newsletter.tasks.send_article_notification.delay(article_id)`. Cross-app via lazy import (linha 56).       | `articles/signals.py:46`   |
 | `post_save`   | `articles.Article`      | `search.signals._invalidate_on_article_save`      | `cache.delete_pattern('search:v1:*')`. Logs em `interpop.search.signals`.                                             | `search/signals.py:51`     |
 | `post_delete` | `articles.Article`      | `search.signals._invalidate_on_article_delete`    | Mesma invalidação.                                                                                                    | `search/signals.py:69`     |
 | `post_save`   | `moderation.BanRequest` | `moderation.signals.notify_admins_on_new_request` | Enfileira `moderation.tasks.notify_admins_on_new_ban_request.delay(ban_request_id)` se `created and status==PENDING`. | `moderation/signals.py:24` |
 
-**O que NÃO existe (verificado)**: `users/signals.py` e `comments/signals.py`
-e `audit/signals.py` estão vazios. Mutações de `User` (mudança de senha,
+**O que NÃO existe (verificado)**: `articles/signals.py` saiu em 2026-12-31
+(ADR-059), e publicar uma matéria não manda e-mail. `users/signals.py`,
+`comments/signals.py` e `audit/signals.py` estão vazios. Mutações de `User` (mudança de senha,
 ban, password reset confirm) não disparam signal — usam **chamada
 explícita** ao service `blacklist_all_user_tokens()` (ver §5).
 
 ### §2.4 Celery tasks (encontradas em `apps/<app>/tasks.py`)
 
-| Task                                               | App          | Decorator      | Disparada por                                                                                      | Arquivo:linha            |
-| -------------------------------------------------- | ------------ | -------------- | -------------------------------------------------------------------------------------------------- | ------------------------ |
-| `notify_admins_on_new_ban_request(ban_request_id)` | `moderation` | `@shared_task` | `moderation/signals.py` em `post_save` BanRequest PENDING                                          | `moderation/tasks.py:27` |
-| `send_article_notification(article_id)`            | `newsletter` | `@shared_task` | `articles/signals.py:57` em transição draft→published; também ação manual em `articles/admin.py:3` | `newsletter/tasks.py:27` |
-| `send_welcome_email(subscriber_id)`                | `newsletter` | `@shared_task` | `newsletter/views.py` SubscribeView                                                                | `newsletter/tasks.py:57` |
-| `send_password_reset_email(user_email, token)`     | `users`      | `@shared_task` | `users/views.py` PasswordResetRequestView                                                          | `users/tasks.py:31`      |
+| Task                                               | App          | Decorator      | Disparada por                                             | Arquivo:linha            |
+| -------------------------------------------------- | ------------ | -------------- | --------------------------------------------------------- | ------------------------ |
+| `notify_admins_on_new_ban_request(ban_request_id)` | `moderation` | `@shared_task` | `moderation/signals.py` em `post_save` BanRequest PENDING | `moderation/tasks.py:27` |
+| `send_weekly_digest()`                             | `newsletter` | `@shared_task` | Celery beat, sexta-feira às 9h de Brasília                | `newsletter/tasks.py:23` |
+| `send_digest_email(subscriber_id, edition_id)`     | `newsletter` | `@shared_task` | `send_weekly_digest`, uma por inscrito ativo              | `newsletter/tasks.py:56` |
+| `send_welcome_email(subscriber_id)`                | `newsletter` | `@shared_task` | `newsletter/views.py` SubscribeView                       | `newsletter/tasks.py:76` |
+| `send_password_reset_email(user_email, token)`     | `users`      | `@shared_task` | `users/views.py` PasswordResetRequestView                 | `users/tasks.py:31`      |
 
 **Celery beat (cron)**: `CELERY_BEAT_SCHEDULER = 'django_celery_beat.schedulers:DatabaseScheduler'`
-(`config/settings/base.py:365`). Schedules **persistidos no DB**, editáveis
-em `/django-admin/`. **Hoje não há schedule periódico cadastrado** (verificável
-via `PeriodicTask.objects.all()`). Comentários em `base.py:38` mencionam
-"Article auto-purge" como uso futuro; sem código que crie esse schedule
-automaticamente.
+(`config/settings/base.py:393`). Há **um** agendamento, `newsletter-weekly-digest`
+(resumo semanal da newsletter, ADR-059), definido no código em
+`CELERY_BEAT_SCHEDULE` (`base.py:402`). O beat copia essa configuração para o
+banco toda vez que sobe: o horário se muda no código, porque uma mudança feita só
+em `/django-admin/` se perde. Comentários em `base.py:38` mencionam "Article
+auto-purge" como uso futuro; não há código para isso.
 
 `CELERY_TASK_ALWAYS_EAGER` é ativo em
 `config/settings/development.py` — em dev, tasks rodam síncronas no thread
@@ -361,44 +360,28 @@ sequenceDiagram
   participant SPA as SPA
   participant API as Django (gunicorn)
   participant DB as Postgres
-  participant Sig as articles/signals.py
   participant Search as search/signals.py
-  participant CelB as Celery broker (Redis)
-  participant CelW as Celery worker
   participant Cache as Redis cache
-  participant SMTP as SendGrid
 
   E->>SPA: submit form em /criar-publicacao
   SPA->>API: POST /api/v1/articles/ {status: 'published', …}
   Note over API: AuditLogMiddleware ENVOLVE este request (POST)
   API->>API: ArticleListView.create → IsPublisherOrReadOnly OK
   API->>API: ArticleWriteSerializer.save()
-  Note over Sig: pre_save Article: snapshot status anterior
   API->>DB: INSERT articles ... status='published'
-  Note over Sig: post_save Article com prev_status=None + now='published'
-  Sig->>Sig: became_published = True
-  Sig->>CelB: send_article_notification.delay(article_id)
   Note over Search: post_save Article: invalida search:v1:*
   Search->>Cache: delete_pattern('search:v1:*')
   Note over DB: TRIGGER trg_articles_sync_search<br/>(migration 0003+0005 ENABLE ALWAYS)<br/>UPSERT em search_index<br/>com tsvector ponderado A/B/C
   DB->>DB: search_index sincronizado<br/>(prod Postgres apenas; dev SQLite no-op)
   API->>API: AuditLogMiddleware.persist → INSERT audit_log
   API-->>SPA: 201 Created
-  CelW->>CelB: dequeue
-  CelW->>DB: SELECT subscribers WHERE confirmed=True
-  CelW->>SMTP: send email batch
-  SMTP-->>CelW: 250 OK
 ```
 
 **Pontos críticos verificáveis**:
 
-- `pre_save` (`articles/signals.py:30`) captura `_PREV_STATUS_ATTR` para
-  distinguir transição vs. edição.
-- `became_published = now_published and (created or prev_status != PUBLISHED)`
-  (`articles/signals.py:51`).
-- Enqueue via lazy import (`articles/signals.py:62`: `from apps.newsletter.tasks import send_article_notification`) — quebra ciclo de import em startup.
-- Em dev (`CELERY_TASK_ALWAYS_EAGER=True`), `delay()` roda sync no mesmo
-  request thread → mesma cobertura de teste.
+- Publicar **não manda e-mail** (ADR-059). A matéria entra no resumo semanal
+  da newsletter, que lê as publicadas da semana na sexta-feira às 9h. O fluxo
+  do envio está em [`specs/newsletter/DESIGN.md`](../newsletter/DESIGN.md).
 - Trigger SQL é a **fonte de verdade da consistência** (ADR-018);
   signal só faz cache invalidation. Em SQLite (dev), trigger é no-op
   (ADR-020) e busca cai em `__icontains` fallback (`search/services.py:5`).
@@ -473,10 +456,6 @@ flowchart LR
   WriteView[ArticleWriteSerializer.save] --> DB1[(UPDATE articles<br/>status='published')]
   DB1 --> Trig[trg_articles_sync_search<br/>PL/pgSQL]
   Trig --> SI[(search_index<br/>UPSERT tsvector)]
-  DB1 -.->|post_save signal| Sig1[articles/signals.py:46]
-  Sig1 --> Cel[(Redis broker:<br/>send_article_notification)]
-  Cel --> Worker[Celery worker]
-  Worker --> SMTP[SendGrid]
   DB1 -.->|post_save signal| Sig2[search/signals.py:51]
   Sig2 --> Inv[delete_pattern<br/>search:v1:*]
   Inv --> RC[(Redis cache cleared)]
@@ -530,10 +509,10 @@ ORM-level filter exclusivo.
 | App          | Pode importar (today)                                                                          | NÃO pode importar (today)                             | Justificativa                                                                                                                                                                              |
 | ------------ | ---------------------------------------------------------------------------------------------- | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `users`      | Nada local (Aggregate Root). Pode importar Django stdlib, DRF, SimpleJWT.                      | Qualquer `apps.*`.                                    | Core de identidade. Acoplamento outbound zerado preserva estabilidade (Ca=4, Ce=0, I=0).                                                                                                   |
-| `articles`   | `users.{permissions, serializers}`; `audit.utils.get_client_ip`; `newsletter.tasks` (lazy).    | `comments`, `moderation`, `search`.                   | Hub editorial — pode depender de utilitário (`audit`) e enfileirar tarefa (`newsletter`), não pode conhecer feedback dos leitores.                                                         |
+| `articles`   | `users.{permissions, serializers}`; `audit.utils.get_client_ip`.                               | `comments`, `moderation`, `newsletter`, `search`.     | Hub editorial — pode depender de utilitário (`audit`), não pode conhecer feedback dos leitores nem a newsletter, que lê as matérias por conta própria (ADR-059).                           |
 | `comments`   | `users.{permissions, serializers}`; `articles.models.Article`.                                 | `moderation`, `newsletter`, `search`, `audit`.        | Folha de engagement.                                                                                                                                                                       |
 | `moderation` | `users.{models, permissions, serializers}` (3 caminhos).                                       | Outros 4 apps.                                        | Domínio próprio sobre identidade.                                                                                                                                                          |
-| `newsletter` | `articles.models.Article` (lazy em task).                                                      | `users`, `comments`, `moderation`, `audit`, `search`. | Read-only de Article para montar email; nada mais.                                                                                                                                         |
+| `newsletter` | `articles.models.Article` (em `services.py`).                                                  | `users`, `comments`, `moderation`, `audit`, `search`. | Read-only de Article para montar email; nada mais.                                                                                                                                         |
 | `audit`      | `articles`, `comments`, `newsletter`, `users` — **read-only** (modelos para metrics agregado). | Escrever em outros apps.                              | Telemetria + read-projection em `AdminMetricsView`. ⚠ Esse Ce=4 é proposital (CQRS read model), mas significa que `audit` precisa rebuildar a cada mudança de schema em qualquer um dos 4. |
 | `search`     | `articles.models.Article` (read em service + signal).                                          | Escrever em `articles`; importar qualquer outro app.  | Read-projection canônica (ADR-015/016).                                                                                                                                                    |
 
@@ -546,7 +525,6 @@ ORM-level filter exclusivo.
    `IsPublisherOrReadOnly`. Verificado: 4 apps importam de lá; nenhum
    redefine.
 3. **Enqueue de tarefa cross-app via lazy import**. Padrão atual em
-   `articles/signals.py:62`, `newsletter/tasks.py:34`,
    `moderation/signals.py:34`. Quebra ciclo em startup e evita
    `AppRegistryNotReady`.
 4. **Cache de busca só é invalidado pelo `search`**. Outros apps
@@ -562,12 +540,9 @@ ORM-level filter exclusivo.
 
 ### §6.3 Acoplamentos surpreendentes (achados durante mapeamento)
 
-1. **`articles.admin` importa `newsletter.tasks` no topo** (`articles/admin.py:3`,
-   import eager, não lazy). É a única dependência cross-app **não-lazy**
-   no caminho `articles → newsletter`. Risco baixo (não há ciclo: `newsletter`
-   só importa Article lazy), mas inverte o padrão de "task import dentro
-   do receiver". Justificativa: é uma admin action (`@admin.action`) que
-   precisa de referência direta para registrar no admin site. Tolerável.
+1. ~~**`articles.admin` importa `newsletter.tasks` no topo**~~ — resolvido em
+   2026-12-31: a ação de reenvio saiu junto com o e-mail por matéria (ADR-059),
+   e `articles` não conhece mais a `newsletter`.
 
 2. **`audit.views` importa de 4 outros apps** para servir `AdminMetricsView`
    (`audit/views.py:27-30`: `Article`, `Category`, `Comment`, `CommentLike`,

@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 {% comment %}
-  Reusable email layout — applied to all newsletter emails (welcome,
-  article notification, etc.). Constraints (Litmus / CanIEmail):
+  Reusable email layout — applied to all newsletter emails (welcome
+  and weekly digest). Constraints (Litmus / CanIEmail):
     - Table-based layout (Outlook can't render flex/grid).
     - Inline CSS (Gmail strips <style> in some quoted-reply contexts).
     - 600px max-width (industry standard, fits all popular clients).
@@ -35,6 +35,9 @@
       .text-primary { color: #ffffff !important; }
       .text-muted { color: #c5c2db !important; }
       .border-soft { border-color: #2a2563 !important; }
+      .callout { background: #2a2563 !important; border-color: #c5c2db !important; }
+      .button { background: #ffffff !important; }
+      .button a { color: #19144c !important; }
     }
   </style>
 </head>
@@ -44,7 +47,7 @@
     {% block preheader %}{% endblock %}
   </div>
 
-  <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="background:#f7f8fa;">
+  <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" class="body-bg" style="background:#f7f8fa;">
     <tr>
       <td align="center" style="padding:32px 16px;">
 
@@ -52,7 +55,7 @@
         <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="600" style="max-width:600px;width:100%;">
           <tr>
             <td align="left" style="padding:0 0 24px 0;">
-              <a href="{{ site_url }}" style="text-decoration:none;color:#19144c;font-family:Georgia,'Times New Roman',serif;font-style:italic;font-size:24px;font-weight:500;letter-spacing:-0.5px;">
+              <a href="{{ site_url }}" class="text-primary" style="text-decoration:none;color:#19144c;font-family:Georgia,'Times New Roman',serif;font-style:italic;font-size:24px;font-weight:500;letter-spacing:-0.5px;">
                 interpop<span style="font-weight:700;font-style:normal;">!</span>
               </a>
             </td>
@@ -60,7 +63,7 @@
         </table>
 
         <!-- Card -->
-        <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="600" class="card-bg" style="max-width:600px;width:100%;background:#ffffff;border-radius:12px;border:1px solid #E8EAED;" class="border-soft">
+        <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="600" class="card-bg border-soft" style="max-width:600px;width:100%;background:#ffffff;border-radius:12px;border:1px solid #E8EAED;">
           <tr>
             <td style="padding:40px;">
               {% block content %}{% endblock %}

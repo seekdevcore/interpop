@@ -58,7 +58,7 @@
   - `backend/config/settings/production.py:58-64` — mesmo backend, lê `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, `DEFAULT_FROM_EMAIL` via decouple.
   - `backend/config/settings/development.py:35-40` — `console.EmailBackend` por padrão; `USE_REAL_EMAIL=True` faz fallback para SMTP.
 - **Migração para SendGrid SMTP**: trocar `EMAIL_HOST=smtp.sendgrid.net`, `EMAIL_HOST_USER=apikey`, `EMAIL_HOST_PASSWORD=<api_key>`. Sem biblioteca extra.
-- **Onde dispara**: 4 fluxos identificados pela ADR-009 — password reset (`users/views.py`), article publish (`articles/signals.py`), ban request notify (`moderation/signals.py`), welcome (`newsletter/views.py` + `newsletter/signals.py`). Todos devem rodar via Celery quando ADR-009 fechar.
+- **Onde dispara**: 4 fluxos identificados pela ADR-009 — password reset (`users/views.py`), resumo semanal da newsletter (`newsletter/tasks.py`, agendado no Celery beat — ADR-059; antes, um e-mail por matéria publicada), ban request notify (`moderation/signals.py`), welcome (`newsletter/views.py` + `newsletter/signals.py`). Todos devem rodar via Celery quando ADR-009 fechar.
 - **Plano B**: Postmark (50/dia free) — rejeitado por preferência declarada na ADR-004; AWS SES (custo variável + complexidade).
 - **ADR**: [ADR-004](../../planning/adrs/ADR-004-sendgrid-email.md).
 

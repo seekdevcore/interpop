@@ -168,7 +168,7 @@ e2e/
 **Estado no Interpop.** ✅ Ativo. Exemplos reais:
 
 - **C1** (`rotate_refresh_token` quebrado): regression em [`test_services.py::test_rotate_refresh_token_returns_true_for_valid_cookie`](../../backend/apps/users/tests/test_services.py). Mensagem de assertion diagnóstica aponta pra causa raiz.
-- **C2** (signal duplicado de email): regression em [`test_views.py::test_article_publish_triggers_send_article_notification_once`](../../backend/apps/articles/tests/test_views.py). Mock confirma `call_count == 1` (era 2).
+- **C2** (email duplicado ao publicar): desde 2026-12-31 publicar não manda e-mail (ADR-059), e quem cobre é [`test_views.py::test_publishing_sends_no_email`](../../backend/apps/articles/tests/test_views.py). O envio sem repetição do resumo semanal está provado em [`test_digest.py`](../../backend/apps/newsletter/tests/test_digest.py).
 - **C3** (transação atomic): regression em [`test_services.py::test_ban_user_rollback_on_failure`](../../backend/apps/moderation/tests/test_services.py). Mock força falha no segundo write e valida rollback.
 - **C4** (anti-abuse view_count): regression em [`test_views.py::test_view_count_incremented_once_per_5min_window`](../../backend/apps/articles/tests/test_views.py). 3 POSTs do mesmo IP em sequência → counter = 1.
 
