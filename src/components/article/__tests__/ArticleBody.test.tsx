@@ -207,6 +207,45 @@ describe('ArticleBody: vídeo', () => {
   });
 });
 
+describe('ArticleBody: foto', () => {
+  const photos = [
+    {
+      name: 'palco.jpg',
+      url: '/media/photos/a.webp',
+      width: 1600,
+      height: 900,
+    },
+  ];
+  const figure = (name: string) =>
+    `\\begin{figure}\n\\image{${name}}\n\\caption{O \\textit{palco}. Foto: Agência}\n\\end{figure}`;
+  const showPhotos = (body: string, preview = false) =>
+    render(
+      <MemoryRouter>
+        <ArticleBody body={body} photos={photos} preview={preview} />
+      </MemoryRouter>,
+    ).container;
+
+  it('mostra a foto da biblioteca com a legenda, sem pular a página', () => {
+    const container = showPhotos(figure('palco.jpg'));
+    const image = screen.getByRole('img', { name: 'O palco. Foto: Agência' });
+    expect(image).toHaveAttribute('src', '/media/photos/a.webp');
+    // O espaço fica reservado, e a foto só carrega quando chega perto da tela.
+    expect(image).toHaveAttribute('width', '1600');
+    expect(image).toHaveAttribute('height', '900');
+    expect(image).toHaveAttribute('loading', 'lazy');
+    expect(container.querySelector('figcaption')).toHaveTextContent(
+      'O palco. Foto: Agência',
+    );
+    expect(container.querySelector('figcaption em')).toHaveTextContent('palco');
+  });
+
+  it('foto que não está na biblioteca vira trecho com erro na prévia', () => {
+    const container = showPhotos(figure('outra.jpg'), true);
+    expect(container.querySelector('img')).toBeNull();
+    expect(container.querySelector('mark')).toHaveTextContent('outra.jpg');
+  });
+});
+
 describe('ArticleBody: trecho com erro', () => {
   const body =
     'Antes.\n\nUm \\negrito{comando} errado.\n\n\\begin{video}\nDepois.';

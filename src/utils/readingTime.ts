@@ -9,6 +9,7 @@ function blockText(block: Block): string {
     case 'quote':
       return [...block.paragraphs, block.cite].map(inlineText).join('\n');
     case 'video':
+    case 'photo':
       return inlineText(block.caption);
     default:
       return inlineText(block.children);

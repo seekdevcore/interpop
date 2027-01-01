@@ -16,6 +16,8 @@ export interface DraftCopy<Form extends object = Record<string, unknown>> {
   savedAt: string;
   /** Havia capa nova escolhida; a imagem não cabe na cópia. */
   hadCover: boolean;
+  /** Havia foto nova na biblioteca; também não cabe. */
+  hadPhotos: boolean;
 }
 
 /** `article`: id da matéria; `null` na matéria que ainda não foi salva. */

@@ -27,7 +27,8 @@ function at(marked: string): [string, number, number] {
 }
 
 const tool = (label: string) => TOOLS.find((t) => t.label === label)!;
-const more = (label: string) => MORE_COMMANDS.find((c) => c.label === label)!;
+const more = (label: string) =>
+  MORE_COMMANDS.flatMap(({ items }) => items).find((c) => c.label === label)!;
 
 describe('barra de formatação', () => {
   it('envolve o trecho escolhido e o deixa selecionado', () => {
@@ -80,6 +81,14 @@ describe('menu "Mais comandos"', () => {
       'antes\n\n\\begin{quote}[«»]\n“Insira a citação aqui.”\n\\end{quote}',
     );
   });
+
+  it('põe a imagem com o cursor no nome do arquivo', () => {
+    expect(
+      applied('', insertCommand('', 0, 0, more('Imagem com legenda'))),
+    ).toBe(
+      '\\begin{figure}\n  \\image{«»}\n  \\caption{Legenda ou crédito.}\n\\end{figure}',
+    );
+  });
 });
 
 describe('comando sob o cursor', () => {
@@ -87,6 +96,7 @@ describe('comando sob o cursor', () => {
     ['veja \\artigo{k-p|', { name: 'artigo', typed: 'k-p', from: 13 }],
     ['veja \\artigo{|}{Leia}', { name: 'artigo', typed: '', from: 13 }],
     ['\\begin{quote}[Bong J|]', { name: 'quote', typed: 'Bong J', from: 14 }],
+    ['  \\image{pal|}', { name: 'image', typed: 'pal', from: 9 }],
   ])('%s', (marked, expected) => {
     const [value, caret] = at(marked);
     expect(commandAt(value, caret)).toEqual(expected);
@@ -99,6 +109,7 @@ describe('comando sob o cursor', () => {
     '\\begin{quote}|',
     '\\begin{quote}[Autoria]|',
     '\\artigo{k-pop\n|',
+    '\\image{palco.jpg}|',
   ])('nenhum em %s', (marked) => {
     const [value, caret] = at(marked);
     expect(commandAt(value, caret)).toBeNull();
@@ -131,6 +142,15 @@ describe('escolher uma sugestão', () => {
       '\\begin{quote}[Bia]«»\nOi\n\\end{quote}',
     );
   });
+
+  it('a imagem fecha o comando e não ganha texto de link', () => {
+    expect(choose('\\image{pa|', 'palco (1).jpg')).toBe(
+      '\\image{palco (1).jpg}«»',
+    );
+    expect(choose('\\image{pa|lco.jpg}\n', 'plateia.jpg')).toBe(
+      '\\image{plateia.jpg}«»\n',
+    );
+  });
 });
 
 describe('guia', () => {
@@ -153,6 +173,8 @@ describe('guia', () => {
       '\\tag{',
       '\\artigo{',
       '\\href{',
+      '\\begin{figure}',
+      '\\image{',
       '\\begin{video}',
       '\\url{',
       '\\caption{',

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   bodyErrors,
+  linkedImages,
   parseArticleBody,
   videoPlayerUrl,
 } from '@/utils/articleBody';
@@ -9,7 +10,7 @@ import shared from './articleBodyCases.json';
 // O pytest lê o mesmo arquivo (backend/apps/articles/tests/test_body_syntax.py).
 describe('sintaxe do corpo: casos compartilhados com o servidor', () => {
   it.each(shared.cases)('$name', ({ body, errors }) => {
-    expect(bodyErrors(body, shared.articles)).toEqual(errors);
+    expect(bodyErrors(body, shared.articles, shared.photos)).toEqual(errors);
   });
 });
 
@@ -17,6 +18,26 @@ describe('sintaxe do corpo: o que só existe no site', () => {
   it('sem a lista de matérias, \\artigo não acusa endereço inexistente', () => {
     expect(bodyErrors('\\artigo{some}{x}')).toEqual([]);
     expect(bodyErrors('\\artigo{../admin}{x}')).toHaveLength(1);
+  });
+
+  it('sem a lista de fotos, \\image não acusa arquivo inexistente', () => {
+    const body =
+      '\\begin{figure}\n\\image{ palco.jpg }\n\\caption{Palco.}\n\\end{figure}';
+    expect(bodyErrors(body)).toEqual([]);
+    expect(bodyErrors(body, [], [])).toHaveLength(1);
+    expect(parseArticleBody(body).blocks).toEqual([
+      {
+        type: 'photo',
+        name: 'palco.jpg',
+        caption: [{ type: 'text', text: 'Palco.' }],
+      },
+    ]);
+  });
+
+  it('linkedImages acha os nomes citados, sem os espaços das pontas', () => {
+    const body =
+      '\\image{ a (1).jpg }\r\n\\image{b.png} \\image{b.png} \\image{';
+    expect([...linkedImages(body)]).toEqual(['a (1).jpg', 'b.png']);
   });
 
   it('entrega os blocos na ordem do texto', () => {

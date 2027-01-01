@@ -12,7 +12,8 @@
 
 ## B
 
-- **Body** — Corpo do artigo (texto editorial longo). Texto com comandos para título, citação, link e vídeo ([ADR-061](../planning/adrs/ADR-061-sintaxe-do-corpo-e-regras-de-publicacao.md)); JSONField estruturado em backlog (ADR-014).
+- **Body** — Corpo do artigo (texto editorial longo). Texto com comandos para título, citação, link, vídeo e foto ([ADR-061](../planning/adrs/ADR-061-sintaxe-do-corpo-e-regras-de-publicacao.md)); JSONField estruturado em backlog (ADR-014).
+- **Biblioteca de mídia** — As fotos de uma matéria, até 5, sem contar a capa. O texto cita cada uma pelo nome do arquivo, com `\image{…}` ([ADR-062](../planning/adrs/ADR-062-biblioteca-de-fotos-da-materia.md)).
 - **BanRequest** — Pedido formal de ban aberto por editor; aprovado/rejeitado por admin. NUNCA aplicado direto pelo editor.
 
 ## C

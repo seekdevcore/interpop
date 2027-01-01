@@ -598,6 +598,74 @@ describe('artigos e categorias', () => {
       expect(res.data).toEqual({ [field]: [message] });
     });
 
+    // Biblioteca de mídia (ADR-062).
+    describe('fotos', () => {
+      const photo = (name: string) =>
+        new File([new Uint8Array([1])], name, { type: 'image/jpeg' });
+      const body =
+        '\\begin{figure}\n\\image{show.jpg}\n\\caption{Foto: X}\n\\end{figure}';
+      const withPhoto = async () => {
+        const { data } = await articleService.create({
+          ...complete(),
+          body,
+          new_photos: [photo('show.jpg'), photo('outra.jpg')],
+        });
+        return data;
+      };
+      const names = (photos?: { name: string }[]) => photos?.map((p) => p.name);
+
+      it('entram com a matéria, voltam no detalhe e ficam fora da lista', async () => {
+        const saved = await withPhoto();
+        expect(names(saved.photos)).toEqual(['show.jpg', 'outra.jpg']);
+        const { data } = await articleService.get(saved.slug);
+        expect(data.photos).toEqual(saved.photos);
+        expect(data.photos![0]).toMatchObject({
+          id: expect.any(String),
+          url: expect.stringMatching(/^blob:/),
+        });
+        const list = await articleService.list();
+        expect(list.data.results[0]).not.toHaveProperty('photos');
+      });
+
+      it('salvar sem mexer nas fotos mantém todas; retirar tira só a pedida', async () => {
+        const { slug, photos } = await withPhoto();
+        const kept = await articleService.update(slug, { title: 'Outro' });
+        expect(kept.data.photos).toEqual(photos);
+        const { data } = await articleService.update(slug, {
+          new_photos: [photo('nova.jpg')],
+          removed_photos: [photos![1].id],
+        });
+        expect(names(data.photos)).toEqual(['show.jpg', 'nova.jpg']);
+      });
+
+      it('não deixa no ar matéria que usa foto retirada ou que não existe', async () => {
+        const { slug, photos } = await withPhoto();
+        const message =
+          'Linha 2: a imagem “show.jpg” não está na biblioteca de mídia';
+        const removed = await failure(
+          articleService.update(slug, { removed_photos: [photos![0].id] }),
+        );
+        expect(removed.data).toEqual({ body: [message] });
+        const missing = await failure(
+          articleService.create({ ...complete(), body }),
+        );
+        expect(missing.data).toEqual({ body: [message] });
+      });
+
+      it('trocar a foto que o corpo usa conta como edição; a que ele não usa, não', async () => {
+        const { slug, photos } = await withPhoto();
+        const edited = async (id: string, name: string) => {
+          await articleService.update(slug, {
+            new_photos: [photo(name)],
+            removed_photos: [id],
+          });
+          return (await articleService.get(slug)).data.edited_at;
+        };
+        expect(await edited(photos![1].id, 'outra.jpg')).toBeNull();
+        expect(await edited(photos![0].id, 'show.jpg')).toBeTruthy();
+      });
+    });
+
     it('toda matéria de exemplo no ar passa nas regras de publicação', () => {
       const { articles } = demoDb.state;
       const published = articles.filter((a) => a.status === 'published');

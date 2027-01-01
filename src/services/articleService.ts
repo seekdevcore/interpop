@@ -6,6 +6,15 @@ export interface ApiCategory {
   slug: string;
 }
 
+/** Foto da biblioteca da matéria (ADR-062). O corpo a chama pelo nome. */
+export interface ApiPhoto {
+  id: string;
+  name: string;
+  url: string;
+  width: number;
+  height: number;
+}
+
 export interface ApiArticle {
   id: string;
   slug: string;
@@ -16,6 +25,8 @@ export interface ApiArticle {
   /** Legenda da capa (G1-style: "Pessoa — Foto: Agência"). Só vem na detail
    *  view (`GET /api/v1/articles/<slug>/`), não na listagem — evita inflar payload. */
   cover_caption?: string;
+  /** Só na detail view. */
+  photos?: ApiPhoto[];
   author: {
     id: string;
     username: string;
@@ -60,6 +71,10 @@ export interface ArticleWritePayload {
   is_featured?: boolean;
   cover_image?: File | null;
   cover_caption?: string;
+  /** O nome do arquivo é o nome da foto no corpo. */
+  new_photos?: File[];
+  /** Os `id` das fotos retiradas. */
+  removed_photos?: string[];
 }
 
 /** O que a gravação devolve: os campos de escrita, o id e o endereço. */
@@ -72,6 +87,7 @@ export type SavedArticle = Pick<
   | 'body'
   | 'cover_image'
   | 'cover_caption'
+  | 'photos'
   | 'status'
   | 'is_featured'
 >;
@@ -90,12 +106,14 @@ export function invalidateCategoriesCache(): void {
   _categoriesPromise = null;
 }
 
-/** Campo ausente não muda; `null` vai vazio, e o servidor o limpa. */
+/** Campo ausente não muda; `null` vai vazio, e o servidor o limpa. A lista
+ *  repete o campo. */
 function toForm(payload: Partial<ArticleWritePayload>) {
   const form = new FormData();
   Object.entries(payload).forEach(([name, value]) => {
     if (value === undefined) return;
-    form.append(name, value instanceof Blob ? value : String(value ?? ''));
+    for (const item of Array.isArray(value) ? value : [value])
+      form.append(name, item instanceof Blob ? item : String(item ?? ''));
   });
   return form;
 }

@@ -11,6 +11,7 @@ const copy = (title: string) => ({
   form: { title, body: 'Texto com emoji 🎬' },
   savedAt: '2027-01-01T17:32:00.000Z',
   hadCover: false,
+  hadPhotos: false,
 });
 
 describe('cópia local do editor', () => {

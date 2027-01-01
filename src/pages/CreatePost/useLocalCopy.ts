@@ -13,6 +13,8 @@ interface Draft {
   changed: boolean;
   /** Há capa nova escolhida, que não cabe na cópia. */
   hadCover: boolean;
+  /** Há foto nova na biblioteca, que também não cabe. */
+  hadPhotos: boolean;
   /** Com a oferta de recuperar aberta, a cópia não pode ser trocada. */
   paused: boolean;
 }
@@ -40,7 +42,8 @@ export function useLocalCopy(draft: Draft, existed: boolean) {
   }, []);
 
   const store = useCallback(() => {
-    const { user, article, form, changed, hadCover, paused } = latest.current;
+    const { user, article, form, changed, hadCover, hadPhotos, paused } =
+      latest.current;
     if (paused) return;
     if (!changed) {
       if (known.current) clear(article);
@@ -48,7 +51,7 @@ export function useLocalCopy(draft: Draft, existed: boolean) {
       return;
     }
     const savedAt = new Date().toISOString();
-    if (writeDraftCopy(user, article, { form, savedAt, hadCover })) {
+    if (writeDraftCopy(user, article, { form, savedAt, hadCover, hadPhotos })) {
       known.current = true;
       setNote({ at: savedAt });
     } else {
@@ -56,11 +59,11 @@ export function useLocalCopy(draft: Draft, existed: boolean) {
     }
   }, [clear]);
 
-  const { article, form, changed, hadCover, paused } = draft;
+  const { article, form, changed, hadCover, hadPhotos, paused } = draft;
   useEffect(() => {
     const timer = setTimeout(store, DELAY_MS);
     return () => clearTimeout(timer);
-  }, [store, article, form, changed, hadCover, paused]);
+  }, [store, article, form, changed, hadCover, hadPhotos, paused]);
 
   useEffect(() => {
     window.addEventListener('pagehide', store);

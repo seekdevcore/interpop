@@ -95,12 +95,15 @@ export function authenticate(
 
 export type Body = Record<string, unknown>;
 
-/** Corpo como objeto: JSON ou multipart (valores string ou File). */
+/** Corpo como objeto: JSON ou multipart (valores string ou File; campo
+ *  repetido vira lista). */
 export async function readBody(request: Request): Promise<Body> {
   const type = request.headers.get('content-type') ?? '';
   if (type.includes('multipart/form-data')) {
     const out: Body = {};
-    (await request.formData()).forEach((v, k) => (out[k] = v));
+    (await request.formData()).forEach((v, k) => {
+      out[k] = k in out ? [out[k], v].flat() : v;
+    });
     return out;
   }
   try {

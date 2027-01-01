@@ -29,6 +29,8 @@ export type Block =
   | { type: 'section' | 'subsection' | 'paragraph'; children: Inline[] }
   | { type: 'quote'; paragraphs: Inline[][]; cite: Inline[] }
   | { type: 'video'; video: Video; caption: Inline[] }
+  /** `name`: nome da foto na biblioteca da matéria. */
+  | { type: 'photo'; name: string; caption: Inline[] }
   | { type: 'error'; text: string };
 
 export interface BodyError {
@@ -64,13 +66,23 @@ const ARGUMENTS = new Map([
   ['artigo', 2],
   ['href', 2],
 ]);
+/** Blocos de mídia: o comando que aponta a mídia, além da legenda. */
+const MEDIA = new Map([
+  ['video', 'url'],
+  ['figure', 'image'],
+]);
+/** Comandos que só existem dentro de um bloco de mídia. */
+const PLACE = new Map([
+  ['url', '\\begin{video}'],
+  ['image', '\\begin{figure}'],
+  ['caption', '\\begin{figure} ou \\begin{video}'],
+]);
 const isLink = (name: string): name is LinkName =>
   name === 'tag' || name === 'artigo' || name === 'href';
 
 const FILE =
   '\\file não é aceito; use \\url{…} com um link do YouTube ou do Vimeo';
-const VIDEO_ONLY =
-  'dentro de \\begin{video} só cabem um \\url{…} e um \\caption{…}';
+const NO_CAPTION = 'falta o \\caption{…} com a descrição e o crédito da foto';
 const VIDEO_URL =
   'o \\url{…} precisa ser o link https de um vídeo do YouTube ou do Vimeo';
 const HREF_URL =
@@ -139,13 +151,18 @@ interface Read {
   next: number;
 }
 
-/** `articles`: endereços que existem. Sem ela, `\artigo` só confere o formato. */
+/**
+ * `articles`: endereços que existem. `photos`: nomes da biblioteca da matéria.
+ * Sem a lista, `\artigo` e `\image` só conferem o formato.
+ */
 export function parseArticleBody(
   body: string,
   articles?: Iterable<string>,
+  photos?: Iterable<string>,
 ): { blocks: Block[]; errors: BodyError[] } {
   const src = body.replace(/\r\n?/g, '\n');
   const known = articles && new Set(articles);
+  const library = photos && new Set(photos);
   const found: { start: number; message: string }[] = [];
 
   const commandFrom = cursor(src, COMMAND);
@@ -258,11 +275,10 @@ export function parseArticleBody(
       }
       return { next: close + 1 };
     }
+    const place = PLACE.get(name);
     if (name === 'file') fail(start, FILE);
-    else if (name === 'url' || name === 'caption') {
-      fail(start, `\\${name} só funciona dentro de \\begin{video}`);
-    } else
-      fail(start, `o comando \\${name} não existe; veja o guia de sintaxe`);
+    else if (place) fail(start, `\\${name} só funciona dentro de ${place}`);
+    else fail(start, `o comando \\${name} não existe; veja o guia de sintaxe`);
     return { next: afterGroups(position, end) };
   }
 
@@ -374,21 +390,31 @@ export function parseArticleBody(
     return { type: 'quote', paragraphs, cite };
   }
 
-  function video(begin: number, start: number, end: number): Block | null {
+  function media(
+    kind: string,
+    begin: number,
+    start: number,
+    end: number,
+  ): Block | null {
+    const isVideo = kind === 'video';
+    const source = MEDIA.get(kind)!;
+    const accepted = [source, 'caption', ...(isVideo ? ['file'] : [])];
     const seen = new Set<string>();
-    let result: Video | null = null;
+    let video: Video | null = null;
+    let photo: string | null = null;
     let caption: Inline[] = [];
+    let hasCaption = false;
     let position = skip(start);
     while (position < end) {
       const command = commandFrom(position);
       const name = command?.start === position ? command.name : '';
-      if (
-        !command ||
-        !['url', 'caption', 'file'].includes(name) ||
-        seen.has(name)
-      ) {
+      if (!command || !accepted.includes(name) || seen.has(name)) {
         // Um aviso basta: o resto do bloco costuma ser a mesma confusão.
-        if (!seen.has('stray')) fail(position, VIDEO_ONLY);
+        if (!seen.has('stray'))
+          fail(
+            position,
+            `dentro de \\begin{${kind}} só cabem um \\${source}{…} e um \\caption{…}`,
+          );
         seen.add('stray');
         position = Math.min(commandFrom(position + 1)?.start ?? end, end);
         continue;
@@ -396,25 +422,51 @@ export function parseArticleBody(
       seen.add(name);
       const close = group(command.end, end);
       if (name === 'file') fail(position, FILE);
-      else if (close === null) fail(position, missingText(name));
-      else if (close === -1) {
+      else if (close === null) {
+        fail(position, missingText(name));
+        hasCaption ||= name === 'caption';
+      } else if (close === -1) {
         fail(position, missingBrace(name));
         return null;
       } else if (name === 'caption') {
-        if (skip(command.end + 1) < close)
-          caption = inline(command.end + 1, close);
+        hasCaption = skip(command.end + 1) < close;
+        if (hasCaption) caption = inline(command.end + 1, close);
       } else {
         const from = skip(command.end + 1);
-        result = readVideo(src.slice(from, trim(from, close)));
-        if (!result) fail(position, VIDEO_URL);
+        const target = src.slice(from, trim(from, close));
+        if (isVideo) {
+          video = readVideo(target);
+          if (!video) fail(position, VIDEO_URL);
+        } else if (!target) {
+          fail(position, 'falta o nome do arquivo em \\image{…}');
+        } else if (library && !library.has(target)) {
+          fail(
+            position,
+            `a imagem “${target}” não está na biblioteca de mídia`,
+          );
+        } else photo = target;
       }
       position = skip(
         close === null || close === -1 ? lineEnd(position, end) : close + 1,
       );
     }
     const other = seen.has('file') || seen.has('stray');
-    if (!seen.has('url') && !other) fail(begin, 'falta o \\url{…} do vídeo');
-    return result && !other ? { type: 'video', video: result, caption } : null;
+    if (other) return null;
+    if (!seen.has(source)) {
+      fail(
+        begin,
+        isVideo
+          ? 'falta o \\url{…} do vídeo'
+          : 'falta o \\image{…} com o nome do arquivo',
+      );
+      return null;
+    }
+    if (video) return { type: 'video', video, caption };
+    if (!isVideo && !hasCaption) {
+      fail(begin, NO_CAPTION);
+      return null;
+    }
+    return photo ? { type: 'photo', name: photo, caption } : null;
   }
 
   function environment(marker: Match): { block: Block; next: number } {
@@ -423,13 +475,14 @@ export function parseArticleBody(
     const closed =
       following?.name === 'end' && following.block === name ? following : null;
     let block: Block | null = null;
-    if (name !== 'quote' && name !== 'video') {
+    if (name !== 'quote' && !MEDIA.has(name)) {
       fail(
         start,
         `o bloco \\begin{${name}} não existe; veja o guia de sintaxe`,
       );
     } else if (!closed) fail(start, `falta fechar com \\end{${name}}`);
-    else block = (name === 'quote' ? quote : video)(start, end, closed.start);
+    else if (name === 'quote') block = quote(start, end, closed.start);
+    else block = media(name, start, end, closed.start);
     const next = closed ? closed.end : paragraphEnd(start + 1, src.length);
     return {
       block: block ?? {
@@ -473,9 +526,20 @@ export function parseArticleBody(
 export function bodyErrors(
   body: string,
   articles?: Iterable<string>,
+  photos?: Iterable<string>,
 ): string[] {
-  return parseArticleBody(body, articles).errors.map(
+  return parseArticleBody(body, articles, photos).errors.map(
     ({ line, message }) => `Linha ${line}: ${message}`,
+  );
+}
+
+/** Nomes de foto citados em `\image`. */
+export function linkedImages(body: string): Set<string> {
+  const names = body.replace(/\r\n?/g, '\n').matchAll(/\\image\{([^{}]*)\}/g);
+  return new Set(
+    Array.from(names, ([, name]) =>
+      name.replace(/^[ \t\n\u00a0]+|[ \t\n\u00a0]+$/g, ''),
+    ),
   );
 }
 

@@ -73,7 +73,10 @@ function load(storage: StorageLike | null): DemoState | null {
   try {
     const state = JSON.parse(raw) as DemoState;
     if (state?.version !== DATA_VERSION) return null;
-    state.articles.forEach((a) => (a.cover_image = dropBlob(a.cover_image)));
+    state.articles.forEach((a) => {
+      a.cover_image = dropBlob(a.cover_image);
+      a.photos = a.photos.filter((photo) => dropBlob(photo.url));
+    });
     state.users.forEach((u) => (u.avatar = dropBlob(u.avatar)));
     return state;
   } catch {

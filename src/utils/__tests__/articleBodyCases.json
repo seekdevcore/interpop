@@ -1,5 +1,6 @@
 {
   "articles": ["hallyu", "ação-e-reação"],
+  "photos": ["palco.jpg", "público (2).png"],
   "cases": [
     { "name": "texto vazio", "body": "", "errors": [] },
     {
@@ -217,18 +218,122 @@
       ]
     },
     {
-      "name": "imagem ainda não é aceita",
-      "body": "\\image{foto.jpg}",
+      "name": "foto com legenda",
+      "body": "\\begin{figure}\n\\image{palco.jpg}\n\\caption{Palco. Foto: Agência}\n\\end{figure}",
+      "errors": []
+    },
+    {
+      "name": "foto com a legenda antes, linha em branco e espaços",
+      "body": "\\begin{figure}\n  \\caption{De \\textit{cena}.}\n\n  \\image{ público (2).png }\n\\end{figure}",
+      "errors": []
+    },
+    {
+      "name": "foto fora do figure",
+      "body": "\\image{palco.jpg}",
+      "errors": ["Linha 1: \\image só funciona dentro de \\begin{figure}"]
+    },
+    {
+      "name": "foto que não está na biblioteca",
+      "body": "\\begin{figure}\n\\image{outra.jpg}\n\n\\caption{Legenda.}\n\\end{figure}\n\nDepois \\foo",
       "errors": [
-        "Linha 1: o comando \\image não existe; veja o guia de sintaxe"
+        "Linha 2: a imagem “outra.jpg” não está na biblioteca de mídia",
+        "Linha 7: o comando \\foo não existe; veja o guia de sintaxe"
       ]
     },
     {
-      "name": "figure ainda não é aceito",
-      "body": "\\begin{figure}\n\\image{foto.jpg}\n\n\\caption{Legenda.}\n\\end{figure}\n\nDepois \\foo",
+      "name": "maiúscula conta no nome da foto",
+      "body": "\\begin{figure}\n\\image{Palco.jpg}\n\\caption{x}\n\\end{figure}",
       "errors": [
-        "Linha 1: o bloco \\begin{figure} não existe; veja o guia de sintaxe",
-        "Linha 7: o comando \\foo não existe; veja o guia de sintaxe"
+        "Linha 2: a imagem “Palco.jpg” não está na biblioteca de mídia"
+      ]
+    },
+    {
+      "name": "foto sem nome",
+      "body": "\\begin{figure}\n\\image{ }\n\\caption{x}\n\\end{figure}",
+      "errors": ["Linha 2: falta o nome do arquivo em \\image{…}"]
+    },
+    {
+      "name": "foto sem chave",
+      "body": "\\begin{figure}\n\\image palco.jpg\n\\caption{x}\n\\end{figure}",
+      "errors": ["Linha 2: falta o texto entre chaves em \\image{…}"]
+    },
+    {
+      "name": "foto com a chave aberta",
+      "body": "\\begin{figure}\n\\image{palco.jpg\n\\caption{x}\n\\end{figure}",
+      "errors": ["Linha 2: falta fechar a chave de \\image{"]
+    },
+    {
+      "name": "foto sem legenda",
+      "body": "\\begin{figure}\n\\image{palco.jpg}\n\\end{figure}",
+      "errors": [
+        "Linha 1: falta o \\caption{…} com a descrição e o crédito da foto"
+      ]
+    },
+    {
+      "name": "foto com legenda vazia",
+      "body": "\\begin{figure}\n\\image{palco.jpg}\n\\caption{ }\n\\end{figure}",
+      "errors": [
+        "Linha 1: falta o \\caption{…} com a descrição e o crédito da foto"
+      ]
+    },
+    {
+      "name": "foto com a legenda sem chave",
+      "body": "\\begin{figure}\n\\image{palco.jpg}\n\\caption Palco.\n\\end{figure}",
+      "errors": ["Linha 3: falta o texto entre chaves em \\caption{…}"]
+    },
+    {
+      "name": "figure vazio",
+      "body": "\\begin{figure}\n\n\\end{figure}",
+      "errors": ["Linha 1: falta o \\image{…} com o nome do arquivo"]
+    },
+    {
+      "name": "figure só com legenda",
+      "body": "\\begin{figure}\n\\caption{x}\n\\end{figure}",
+      "errors": ["Linha 1: falta o \\image{…} com o nome do arquivo"]
+    },
+    {
+      "name": "figure com duas fotos",
+      "body": "\\begin{figure}\n\\image{palco.jpg}\n\\image{palco.jpg}\n\\caption{x}\n\\end{figure}",
+      "errors": [
+        "Linha 3: dentro de \\begin{figure} só cabem um \\image{…} e um \\caption{…}"
+      ]
+    },
+    {
+      "name": "figure com vídeo",
+      "body": "\\begin{figure}\n\\url{https://vimeo.com/76979871}\n\\caption{x}\n\\end{figure}",
+      "errors": [
+        "Linha 2: dentro de \\begin{figure} só cabem um \\image{…} e um \\caption{…}"
+      ]
+    },
+    {
+      "name": "figure com arquivo de vídeo",
+      "body": "\\begin{figure}\n\\file{video.mp4}\n\\caption{x}\n\\end{figure}",
+      "errors": [
+        "Linha 2: dentro de \\begin{figure} só cabem um \\image{…} e um \\caption{…}"
+      ]
+    },
+    {
+      "name": "figure com texto solto",
+      "body": "\\begin{figure}\nTexto.\n\\image{palco.jpg}\n\\caption{x}\n\\end{figure}",
+      "errors": [
+        "Linha 2: dentro de \\begin{figure} só cabem um \\image{…} e um \\caption{…}"
+      ]
+    },
+    {
+      "name": "figure sem fechar",
+      "body": "\\begin{figure}\n\\image{palco.jpg}\n\\caption{x}",
+      "errors": ["Linha 1: falta fechar com \\end{figure}"]
+    },
+    {
+      "name": "erro dentro da legenda da foto",
+      "body": "\\begin{figure}\n\\image{palco.jpg}\n\\caption{De \\foo}\n\\end{figure}",
+      "errors": ["Linha 3: o comando \\foo não existe; veja o guia de sintaxe"]
+    },
+    {
+      "name": "foto dentro do vídeo",
+      "body": "\\begin{video}\n\\image{palco.jpg}\n\\end{video}",
+      "errors": [
+        "Linha 2: dentro de \\begin{video} só cabem um \\url{…} e um \\caption{…}"
       ]
     },
     {
@@ -381,7 +486,7 @@
       "name": "caption e url fora do vídeo",
       "body": "\\caption{x}\n\\url{https://vimeo.com/1}",
       "errors": [
-        "Linha 1: \\caption só funciona dentro de \\begin{video}",
+        "Linha 1: \\caption só funciona dentro de \\begin{figure} ou \\begin{video}",
         "Linha 2: \\url só funciona dentro de \\begin{video}"
       ]
     },

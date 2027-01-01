@@ -1,9 +1,9 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { ChevronDown } from 'lucide-react';
-import { MORE_COMMANDS } from './commands';
+import { ChevronDown, Plus } from 'lucide-react';
+import { MORE_COMMANDS, type Command } from './commands';
 
 interface MoreCommandsProps {
-  onPick: (command: (typeof MORE_COMMANDS)[number]) => void;
+  onPick: (command: Command) => void;
   onGuide: () => void;
 }
 
@@ -54,30 +54,44 @@ export function MoreCommands({ onPick, onGuide }: MoreCommandsProps) {
           role="group"
           aria-label="Mais comandos"
         >
-          <button
-            type="button"
-            className="editor-more__guide"
-            onClick={() => {
-              setOpen(false);
-              // O guia devolve o foco a quem o tinha ao abrir.
-              toggle.current?.focus();
-              onGuide();
-            }}
-          >
-            Ver guia completo
-          </button>
-          {MORE_COMMANDS.map((command) => (
+          <div className="editor-more__head">
+            <strong>Mais comandos</strong>
             <button
-              key={command.label}
               type="button"
               onClick={() => {
                 setOpen(false);
-                onPick(command);
+                // O guia devolve o foco a quem o tinha ao abrir.
+                toggle.current?.focus();
+                onGuide();
               }}
             >
-              <span>{command.label}</span>{' '}
-              <code>{command.text.replace('|', '').split('\n')[0]}</code>
+              Ver guia completo
             </button>
+          </div>
+          {MORE_COMMANDS.map(({ title, items }, index) => (
+            <div
+              key={title}
+              className="editor-more__group"
+              role="group"
+              aria-labelledby={`${panelId}-${index}`}
+            >
+              <span id={`${panelId}-${index}`}>{title}</span>
+              {items.map((command) => (
+                <button
+                  key={command.label}
+                  type="button"
+                  onClick={() => {
+                    setOpen(false);
+                    onPick(command);
+                  }}
+                >
+                  <span>
+                    <strong>{command.label}</strong> <code>{command.hint}</code>
+                  </span>
+                  <Plus size={13} aria-hidden="true" />
+                </button>
+              ))}
+            </div>
           ))}
         </div>
       )}

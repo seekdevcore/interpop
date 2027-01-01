@@ -6,6 +6,7 @@ import {
   type ReactNode,
 } from 'react';
 import { ChevronRight, FileText, Plus, Search } from 'lucide-react';
+import type { BodyPhoto } from '@/components/article/ArticleBody';
 import { Avatar } from '@/components/ui/Avatar';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import {
@@ -15,6 +16,7 @@ import {
   TOOLS,
   wrapSelection,
   type Edit,
+  type OpenCommand,
 } from './commands';
 import { Field } from './Field';
 import { MoreCommands } from './MoreCommands';
@@ -31,6 +33,8 @@ interface BodyFieldProps {
   invalidBy?: string;
   /** A matéria aberta, que não aparece nas sugestões de `\artigo`. */
   ownId?: string;
+  /** As da biblioteca, para o `\image`. */
+  photos: BodyPhoto[];
   /** Vai logo embaixo do campo: a lista de erros. */
   children?: ReactNode;
 }
@@ -42,6 +46,12 @@ interface BodyFieldProps {
 const LIST_ROOM = 328;
 const LIST_ROOM_ON_PHONE = 243;
 
+const LIST_TITLE: Record<OpenCommand['name'], string> = {
+  artigo: 'Matérias do site',
+  quote: 'Autores disponíveis',
+  image: 'Imagens disponíveis',
+};
+
 /** O corpo da matéria, com a barra, as sugestões e o guia (ADR-061). */
 export function BodyField({
   id,
@@ -50,6 +60,7 @@ export function BodyField({
   error,
   invalidBy,
   ownId,
+  photos,
   children,
 }: BodyFieldProps) {
   const area = useRef<HTMLTextAreaElement>(null);
@@ -75,7 +86,7 @@ export function BodyField({
   const [closedAt, setClosedAt] = useState<string | null>(null);
   const [picked, setPicked] = useState<{ key: string | null; index: number }>();
   const shown = key !== closedAt ? command : null;
-  const { options, loading } = useSuggestions(shown, ownId);
+  const { options, loading } = useSuggestions(shown, photos, ownId);
   const active =
     picked?.key === key ? Math.min(picked.index, options.length - 1) : 0;
   const listed = shown !== null && options.length > 0;
@@ -161,9 +172,7 @@ export function BodyField({
                 >
                   <div className="editor-suggestions__head">
                     <strong id={`${listId}-title`}>
-                      {shown.name === 'artigo'
-                        ? 'Matérias do site'
-                        : 'Autores disponíveis'}
+                      {LIST_TITLE[shown.name]}
                     </strong>
                     <span role="status">
                       {shown.typed
@@ -177,7 +186,7 @@ export function BodyField({
                       role="listbox"
                       aria-labelledby={`${listId}-title`}
                     >
-                      {options.map(({ value, label, detail }, index) => (
+                      {options.map(({ value, label, detail, image }, index) => (
                         <li
                           key={value}
                           id={`${listId}-${index}`}
@@ -185,7 +194,9 @@ export function BodyField({
                           aria-selected={index === active}
                           onClick={() => choose(value)}
                         >
-                          {shown.name === 'artigo' ? (
+                          {image ? (
+                            <img src={image} alt="" />
+                          ) : shown.name === 'artigo' ? (
                             <span
                               className="editor-suggestions__icon"
                               aria-hidden="true"
@@ -219,7 +230,9 @@ export function BodyField({
                               : 'Nenhuma opção disponível'}
                           </strong>{' '}
                           <small>
-                            Revise o texto digitado entre os delimitadores.
+                            {shown.name === 'image'
+                              ? 'Adicione o arquivo na seção de metadados.'
+                              : 'Revise o texto digitado entre os delimitadores.'}
                           </small>
                         </p>
                       )}

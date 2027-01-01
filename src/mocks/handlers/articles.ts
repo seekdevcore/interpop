@@ -33,6 +33,7 @@ import {
   type ErrorBag,
 } from '@/mocks/demo/http';
 import { articleDetail, articleListItem } from '@/mocks/demo/serializers';
+import { linkedImages } from '@/utils/articleBody';
 
 const ORDERING_FIELDS = ['published_at', 'view_count', 'created_at'] as const;
 type OrderField = (typeof ORDERING_FIELDS)[number];
@@ -133,6 +134,22 @@ function statusField(
   return undefined;
 }
 
+/** As fotos que a matéria terá: as que ficam e, depois, as novas. */
+function photosField(body: Body, before: DemoArticle | null) {
+  const sent = [body.new_photos ?? []].flat();
+  const removed = [body.removed_photos ?? []].flat();
+  return [
+    ...(before?.photos ?? []).filter((photo) => !removed.includes(photo.id)),
+    ...sent
+      .filter((file) => file instanceof File)
+      .map((file) => ({
+        id: crypto.randomUUID() as string,
+        name: file.name.normalize('NFC').trim(),
+        url: fileUrl(file) ?? '',
+      })),
+  ];
+}
+
 /**
  * ArticleWriteSerializer: o formato de cada campo e, sem erro de formato, as
  * regras de rascunho e de publicação sobre o estado final. `before` é null ao
@@ -157,6 +174,7 @@ function validateWrite(body: Body, before: DemoArticle | null) {
     is_featured: 'is_featured' in body ? bool(body.is_featured) : undefined,
     cover_image:
       body.cover_image === '' ? null : (fileUrl(body.cover_image) ?? undefined),
+    photos: photosField(body, before),
   };
   if (bag.has()) return { error: bag.response() } as const;
   // Só os campos enviados: o que faltar fica como está.
@@ -177,6 +195,7 @@ function stampPublication(a: DemoArticle, f: ArticleChanges) {
   if ((f.status ?? a.status) !== 'published') return;
   const now = demoDb.nowIso();
   const text = ['title', 'excerpt', 'body', 'cover_caption'] as const;
+  const used = linkedImages(f.body ?? a.body);
   if (!a.published_at) {
     a.published_at = now;
     if (a.status !== 'published')
@@ -184,6 +203,7 @@ function stampPublication(a: DemoArticle, f: ArticleChanges) {
   } else if (a.status !== 'published') a.republished_at = now;
   else if (
     f.cover_image ||
+    f.photos?.some((p) => used.has(p.name) && !a.photos.includes(p)) ||
     text.some(
       (k) => f[k] !== undefined && comparable(f[k]) !== comparable(a[k]),
     )
@@ -208,6 +228,7 @@ const writeOut = (a: DemoArticle) => ({
   body: a.body,
   cover_image: a.cover_image,
   cover_caption: a.cover_caption,
+  photos: a.photos,
   category_id: a.category_id,
   status: a.status,
   is_featured: a.is_featured,
@@ -309,6 +330,7 @@ export const articleHandlers = [
       updated_at: now,
       republished_at: null,
       edited_at: null,
+      photos: f.photos ?? [],
     };
     demoDb.state.articles.push(article);
     enforceSingleFeatured(article);

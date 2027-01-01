@@ -1,6 +1,10 @@
+from functools import partial
+
+from django.db import transaction
 from rest_framework import serializers
 from apps.users.serializers import UserPublicSerializer
-from .models import Article, Category
+from .models import Article, ArticlePhoto, Category
+from .photos import photo_name, prepare_photos
 from .validation import TITLE_REQUIRED, article_errors
 
 
@@ -25,17 +29,28 @@ class ArticleListSerializer(serializers.ModelSerializer):
         ]
 
 
+class ArticlePhotoSerializer(serializers.ModelSerializer):
+    url = serializers.ImageField(source='image', read_only=True)
+
+    class Meta:
+        model  = ArticlePhoto
+        fields = ['id', 'name', 'url', 'width', 'height']
+
+
 class ArticleDetailSerializer(ArticleListSerializer):
+    photos = ArticlePhotoSerializer(many=True, read_only=True)
+
     class Meta(ArticleListSerializer.Meta):
-        # cover_caption só na detail view — não inflate o payload da listagem.
+        # Corpo, legenda e fotos só na detail view — não inflate o payload da listagem.
         fields = ArticleListSerializer.Meta.fields + [
-            'body', 'cover_caption', 'updated_at', 'republished_at', 'edited_at',
+            'body', 'cover_caption', 'photos', 'updated_at', 'republished_at', 'edited_at',
         ]
 
 
 class ArticleWriteSerializer(serializers.ModelSerializer):
     """Aqui só o formato de cada campo. O que cada situação exige, os limites e a
-    sintaxe do corpo estão em `validation.py`, que o admin do Django também usa."""
+    sintaxe do corpo estão em `validation.py`, que o admin do Django também usa; as
+    regras das fotos, em `photos.py`."""
     title = serializers.CharField(
         error_messages={'required': TITLE_REQUIRED, 'blank': TITLE_REQUIRED},
     )
@@ -46,24 +61,59 @@ class ArticleWriteSerializer(serializers.ModelSerializer):
         queryset=Category.objects.all(), source='category', required=False, allow_null=True
     )
 
+    photos = ArticlePhotoSerializer(many=True, read_only=True)
+    # Arquivo vazio passa daqui para receber o mesmo aviso, com nome, dos outros.
+    new_photos = serializers.ListField(
+        child=serializers.FileField(allow_empty_file=True), write_only=True, required=False,
+    )
+    removed_photos = serializers.ListField(
+        child=serializers.UUIDField(), write_only=True, required=False,
+    )
+
     class Meta:
         model  = Article
         fields = [
             'id', 'slug', 'title', 'excerpt', 'body', 'cover_image', 'cover_caption',
             'category_id', 'status', 'is_featured',
+            'photos', 'new_photos', 'removed_photos',
         ]
         # Voltam na resposta: o editor precisa do id e do endereço do rascunho que
         # acabou de criar, e do endereço que a primeira publicação refez.
         read_only_fields = ['id', 'slug']
 
     def validate(self, attrs):
-        errors = article_errors(self.instance, attrs)
+        saved = self.instance.photos.values_list('pk', 'name') if self.instance else ()
+        removed = attrs.get('removed_photos', ())
+        kept = {name for pk, name in saved if pk not in removed}
+        uploads = attrs.get('new_photos', ())
+
+        # A foto recusada conta como presente: o corpo não precisa reclamar também.
+        photos = kept | {photo_name(upload) for upload in uploads}
+        errors = article_errors(self.instance, attrs, photos)
         if 'category' in errors:
             errors['category_id'] = errors.pop('category')
+        try:
+            attrs['new_photos'] = prepare_photos(kept, uploads)
+        except serializers.ValidationError as refused:
+            errors['photos'] = refused.detail
         if errors:
             raise serializers.ValidationError(errors)
         return attrs
 
     def create(self, validated_data):
         validated_data['author'] = self.context['request'].user
-        return super().create(validated_data)
+        return self._save(super().create, validated_data)
+
+    def update(self, instance, validated_data):
+        return self._save(partial(super().update, instance), validated_data)
+
+    @transaction.atomic
+    def _save(self, save_article, validated_data):
+        """A matéria e as fotos entram juntas ou não entram."""
+        new = validated_data.pop('new_photos', ())
+        removed = validated_data.pop('removed_photos', ())
+        article = save_article(validated_data)
+        # Primeiro as que saem: a nova pode ter o mesmo nome.
+        article.photos.filter(pk__in=removed).delete()
+        article.photos.add(*new, bulk=False)
+        return article

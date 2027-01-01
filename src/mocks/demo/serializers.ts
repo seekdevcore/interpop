@@ -131,6 +131,7 @@ export function articleDetail(db: DemoDb, a: DemoArticle) {
     ...articleListItem(db, a),
     body: a.body,
     cover_caption: a.cover_caption,
+    photos: a.photos,
     updated_at: a.updated_at,
     republished_at: a.republished_at,
     edited_at: a.edited_at,

@@ -29,7 +29,7 @@ export function resetEditor() {
   vi.clearAllMocks();
   localStorage.clear();
   // O jsdom não tem as duas.
-  URL.createObjectURL = vi.fn(() => 'blob:capa');
+  URL.createObjectURL = vi.fn((file) => `blob:${(file as File).name}`);
   URL.revokeObjectURL = vi.fn();
   vi.stubGlobal('scrollTo', vi.fn());
   narrowScreen(false);

@@ -1,8 +1,12 @@
 import { useRef } from 'react';
+import photo from '@/assets/sobre/kpop-soft-power-800.webp';
 import { ArticleBody } from '@/components/article/ArticleBody';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
 import { GUIDE } from './commands';
+
+/** A do exemplo de `\image{}`. */
+const PHOTOS = [{ name: 'arquivo.jpg', url: photo, width: 800, height: 533 }];
 
 interface SyntaxGuideProps {
   open: boolean;
@@ -55,7 +59,7 @@ export function SyntaxGuide({ open, onClose }: SyntaxGuideProps) {
                   <p className="syntax-guide__result">Resultado</p>
                   {/* Só para ver: links e vídeo de exemplo não recebem foco. */}
                   <div className="article-body" inert>
-                    <ArticleBody body={example} preview />
+                    <ArticleBody body={example} photos={PHOTOS} preview />
                   </div>
                 </div>
               </div>

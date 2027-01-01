@@ -284,7 +284,7 @@ export function Article() {
 
         <div className="container-sm">
           <div className="article-body">
-            <ArticleBody body={article.body ?? ''} />
+            <ArticleBody body={article.body ?? ''} photos={article.photos} />
           </div>
 
           <hr className="article-divider" />

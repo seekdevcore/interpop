@@ -639,6 +639,164 @@ select.create-post__control {
   margin-bottom: var(--sp-2);
 }
 
+/* ─── Biblioteca de mídia ─── */
+.media-library {
+  padding: 0;
+  background: var(--clr-surface);
+  color: var(--clr-subtle);
+  font-size: var(--text-xs);
+}
+
+.media-library:focus-visible {
+  outline: 2px solid var(--clr-primary-text);
+  outline-offset: 2px;
+}
+
+.media-library .create-post__cover-head {
+  margin: 0;
+  padding: 14px 15px 11px;
+  border-bottom: 1px solid var(--clr-border);
+}
+
+.media-library__count {
+  flex-shrink: 0;
+  margin-left: auto;
+  padding: 5px 7px;
+  border: 1px solid var(--clr-border);
+  border-radius: 10px;
+}
+
+.media-library__grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  padding: 14px 15px 8px;
+  list-style: none;
+}
+
+.media-library__photo {
+  position: relative;
+  height: 105px;
+  border: 1px solid var(--clr-border);
+  border-radius: 7px;
+  background: var(--clr-border-soft);
+  overflow: hidden;
+}
+
+.media-library__photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.media-library__photo code,
+.media-library__photo button,
+.media-library__number {
+  position: absolute;
+  background: var(--clr-media-scrim-60);
+  color: var(--clr-on-media);
+}
+
+.media-library__photo code {
+  right: 5px;
+  bottom: 5px;
+  left: 5px;
+  padding: 5px 6px;
+  border-radius: 4px;
+  overflow: hidden;
+  font-weight: 600;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.media-library__number {
+  top: 6px;
+  left: 6px;
+  display: grid;
+  place-items: center;
+  width: 19px;
+  height: 19px;
+  border-radius: 50%;
+  font-weight: 700;
+}
+
+.media-library__photo button {
+  top: 5px;
+  right: 5px;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 5px;
+  transition: background var(--t-fast);
+}
+
+.media-library__photo button:hover {
+  background: var(--clr-danger);
+}
+
+.media-library__photo button:focus-visible {
+  outline: 2px solid var(--clr-on-media);
+  outline-offset: -1px;
+  background: var(--clr-primary);
+}
+
+.media-library__add {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 105px;
+  border: 1px dashed var(--clr-field-line);
+  border-radius: 7px;
+  background: var(--clr-bg);
+  color: inherit;
+  font-size: inherit;
+  text-align: center;
+  transition:
+    border-color var(--t-fast),
+    background var(--t-fast);
+}
+
+.media-library__add svg {
+  color: var(--clr-primary-text);
+}
+
+.media-library__add strong {
+  margin: 6px 0 3px;
+  color: var(--clr-text);
+}
+
+.media-library__add:hover,
+.media-library__add--active {
+  border-color: var(--clr-primary-text);
+  background: var(--clr-border-soft);
+}
+
+.media-library__add:focus-visible {
+  outline: 2px solid var(--clr-primary-text);
+  outline-offset: 2px;
+}
+
+.media-library__problems {
+  margin: 0;
+  padding: 0 15px 8px;
+  overflow-wrap: anywhere;
+}
+
+.media-library__note {
+  padding: 0 15px 14px;
+  line-height: 1.5;
+}
+
+.media-library__note code {
+  padding: 2px 4px;
+  border-radius: 3px;
+  background: var(--clr-border-soft);
+}
+
 /* ─── Preview pane ─── */
 .create-post__preview {
   position: sticky;
@@ -927,46 +1085,119 @@ select.create-post__control {
 /* Preso à barra, e não ao botão, o menu não sai da tela no celular. */
 .editor-more__panel {
   position: absolute;
-  top: calc(100% + 4px);
-  right: 8px;
+  top: calc(100% - 1px);
+  right: 7px;
   z-index: 12;
-  display: flex;
-  flex-direction: column;
-  width: 320px;
-  max-height: min(420px, 60vh);
-  overflow: auto;
-  padding: var(--sp-2);
+  width: min(305px, 100% - 14px);
+  max-height: min(410px, 70vh);
+  overflow-y: auto;
+  padding: 7px;
   border: 1px solid var(--clr-border);
-  border-radius: var(--radius-md);
+  border-radius: 8px;
   background: var(--clr-surface);
   box-shadow: var(--shadow-lg);
+  color: var(--clr-subtle);
+  font-size: var(--text-xs);
 }
 
-.editor-more__panel button {
+@media (prefers-reduced-motion: no-preference) {
+  .editor-more__panel {
+    animation: editor-more-in 0.16s ease-out;
+  }
+}
+
+@keyframes editor-more-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+.editor-more__head {
   display: flex;
-  flex-direction: column;
-  flex-shrink: 0;
-  gap: 2px;
-  padding: var(--sp-2);
-  border-radius: var(--radius-sm);
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 7px 9px;
+  border-bottom: 1px solid var(--clr-border);
+}
+
+.editor-more__head strong {
   color: var(--clr-text);
-  font-size: var(--text-sm);
+}
+
+.editor-more__head button {
+  padding: 4px 3px;
+  color: var(--clr-terracotta);
+  font-size: inherit;
+  font-weight: 700;
+}
+
+.editor-more__head button:hover {
+  text-decoration: underline;
+}
+
+.editor-more__group {
+  padding: 8px 2px 2px;
+}
+
+.editor-more__group > span {
+  display: block;
+  padding: 0 6px 4px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.editor-more__group button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  min-height: 43px;
+  padding: 7px 8px;
+  border-radius: 5px;
+  color: inherit;
+  font-size: inherit;
   text-align: left;
 }
 
-.editor-more__panel button:hover {
-  background: var(--clr-primary-50);
+.editor-more__group button:hover {
+  background: var(--clr-border-soft);
 }
 
-.editor-more__panel .editor-more__guide {
-  color: var(--clr-primary-text);
-  font-weight: 600;
+.editor-more__group button > span {
+  min-width: 0;
 }
 
-.editor-more__panel code,
+.editor-more__group strong,
+.editor-more__group code {
+  display: block;
+}
+
+.editor-more__group strong {
+  color: var(--clr-muted);
+}
+
+.editor-more__group code {
+  margin-top: 3px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.editor-more__group svg {
+  flex-shrink: 0;
+}
+
+.editor-more__group code,
+.media-library code,
 .syntax-guide pre {
   font-family: 'Menlo', 'Monaco', 'Consolas', monospace;
   font-size: var(--text-xs);
+}
+
+.syntax-guide pre {
   color: var(--clr-muted);
 }
 
@@ -1041,9 +1272,15 @@ select.create-post__control {
 }
 
 .editor-suggestions__avatar,
-.editor-suggestions__icon {
+.editor-suggestions__icon,
+.editor-suggestions img {
   width: 38px;
   height: 38px;
+}
+
+.editor-suggestions img {
+  border-radius: 7px;
+  object-fit: cover;
 }
 
 .editor-suggestions__icon {
@@ -1252,15 +1489,16 @@ select.create-post__control {
   .editor-suggestions ul {
     max-height: 166px;
   }
-  .editor-more__panel {
-    right: 8px;
-    left: 8px;
-    width: auto;
-  }
   .create-post__preview-body {
     padding-inline: 20px;
   }
   .create-post__preview-cover {
     margin-inline: -20px;
+  }
+}
+
+@media (max-width: 480px) {
+  .media-library__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
