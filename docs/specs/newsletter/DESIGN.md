@@ -130,7 +130,7 @@ Assunto do resumo: o título da matéria mais recente e, se houver mais, "e mais
 
 ```mermaid
 sequenceDiagram
-  participant FE as NewsletterInvite.tsx (Interpop FE)
+  participant FE as NewsletterInvite.tsx ou Newsletter.tsx (Interpop FE)
   participant API as SubscribeView
   participant SER as SubscribeSerializer
   participant DB as Postgres
@@ -381,4 +381,4 @@ Antes de a lista chegar a cerca de 400 ativos, trocar de provedor (INT-1). Hoje 
 
 ---
 
-_Spec retroativo criado em 2026-06-09. Atualizado em 2026-12-31 com o resumo semanal (ADR-059): saem o sinal, a tarefa e os templates do envio por matéria; entram a tabela de edições, o agendamento e o teto do Gmail. BUG-1 e BUG-2, corrigidos desde junho, passam a constar como resolvidos._
+_Spec retroativo criado em 2026-06-09. Atualizado em 2026-12-31 com o resumo semanal (ADR-059): saem o sinal, a tarefa e os templates do envio por matéria; entram a tabela de edições, o agendamento e o teto do Gmail. BUG-1 e BUG-2, corrigidos desde junho, passam a constar como resolvidos. Em 2027-01-01, o fluxo 4.1 passa a citar também a página `/newsletter`._
