@@ -42,7 +42,7 @@ ADMIN = [
     'users.view', 'users.view_email',
     'bans.request', 'bans.review', 'bans.apply',
     'articles.create', 'articles.manage_own',
-    'articles.edit_others', 'articles.delete_others',
+    'articles.edit_others', 'articles.delete_others', 'articles.review',
     'panel.access', 'metrics.view', 'permissions.manage',
 ]
 INITIAL = {

@@ -135,6 +135,7 @@ export function articleDetail(db: DemoDb, a: DemoArticle) {
     updated_at: a.updated_at,
     republished_at: a.republished_at,
     edited_at: a.edited_at,
+    version: a.version,
   };
 }
 

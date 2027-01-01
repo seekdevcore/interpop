@@ -30,6 +30,7 @@ const SECTION_PERMISSIONS: Record<AdminSection, PermissionCode[]> = {
     'articles.manage_own',
     'articles.edit_others',
     'articles.delete_others',
+    'articles.review',
   ],
   metricas: ['metrics.view'],
 };

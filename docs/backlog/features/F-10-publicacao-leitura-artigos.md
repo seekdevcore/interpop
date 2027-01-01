@@ -22,9 +22,9 @@ Esta é a **Feature consolidada** que materializa todo o ciclo editorial. As 4 s
 
 | ID                                                             | Requisito                                                                                        | Relação                                    |
 | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ | ------------------------------------------ |
-| [RF-001](../../requirements/RF/RF-001-articles.md)             | Sistema permite publicação editorial + leitura via slug humano + OG meta + view_count anti-abuse | Realiza diretamente (todas as 5 subseções) |
+| [RF-001](../../requirements/RF/RF-001-articles.md)             | Sistema permite publicação editorial + leitura via slug humano + OG meta + view_count anti-abuse | Realiza diretamente (todas as 6 subseções) |
 | [RNF-perf](../../requirements/RNF/RNF-perf.md)                 | Listing público p95 ≤ 200ms; índices `(status, -published_at)` + `(author, status)`              | Realiza CA12                               |
-| [RNF-security](../../requirements/RNF/RNF-security.md)         | `IsPublisherOrReadOnly` + `IsOwnerOrAdmin` object-level; escape XSS no boundary                  | Realiza CA13                               |
+| [RNF-security](../../requirements/RNF/RNF-security.md)         | `ArticleAccess`, com as permissões da ADR-054; escape XSS no boundary                            | Realiza CA13                               |
 | [RNF-a11y](../../requirements/RNF/RNF-a11y.md)                 | WCAG 2.2 AA na página de artigo; landmarks; contraste em legenda                                 | Realiza implícito (frontend)               |
 | [RNF-lgpd](../../requirements/RNF/RNF-lgpd.md)                 | IP do leitor usado apenas como chave de bucket (5 min TTL); não persistido                       | Realiza CA06                               |
 | [RNF-availability](../../requirements/RNF/RNF-availability.md) | Crawler social tem path server-side dedicado; SPA quebrada não impede preview                    | Realiza CA07                               |
@@ -33,30 +33,34 @@ Esta é a **Feature consolidada** que materializa todo o ciclo editorial. As 4 s
 
 ## Critérios de Aceitação (CAs)
 
-| ID       | Critério                                                                                                                                                                                                                                               | Como verificar                                                                                                                              | Status                                                                               |
-| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| **CA01** | Editor publica artigo com título, resumo, corpo de texto, autor, editoria, capa e legenda da capa. O rascunho exige só o título (ADR-061)                                                                                                              | `test_draft_needs_only_the_title`, `test_publishing_without_anything_lists_everything_missing`                                              | ✅                                                                                   |
-| **CA02** | Slug é gerado do título (kebab-case, único: sufixa `-1`, `-2` em caso de colisão) e aceita acentuação portuguesa. É refeito na primeira publicação, porque o rascunho pode ter nascido com título provisório, e depois não muda                        | DB constraint `unique=True`; `test_address_is_remade_at_the_first_publication`, `test_address_does_not_change_after_the_first_publication`  | ✅                                                                                   |
-| **CA03** | A primeira publicação carimba `published_at = now()` automaticamente, pela API e pelo Django admin; a data não muda ao republicar (ADR-060)                                                                                                            | `test_publishing_sends_no_email` (API) e `test_save_model_sets_published_at_when_transitioning_to_published` (admin)                        | ✅                                                                                   |
-| **CA04** | Artigo com `status=published` nunca tem `published_at NULL` (invariante I1)                                                                                                                                                                            | Query `Article.objects.filter(status='published', published_at__isnull=True).count() == 0`                                                  | 🟠 violado por OPS-1 (mesma causa de CA03)                                           |
-| **CA05** | Leitor lê artigo via `/noticia/<slug>` em qualquer dispositivo; slug em português (`/noticia/o-novo-disco-da-céu`) funciona                                                                                                                            | Conversor `UnicodeSlugConverter` registrado em `apps.py:17`                                                                                 | ✅                                                                                   |
-| **CA06** | `view_count` incrementa apenas 1× por tupla (article, IP, janela 5 min) — bucket anti-abuse                                                                                                                                                            | `test_view_count_incremented_once_per_5min_window`                                                                                          | 🟡 **vaza entre workers gunicorn** (S-06 — Redis resolve)                            |
-| **CA07** | Crawler social conhecido (Twitterbot, WhatsApp, facebookexternalhit, LinkedInBot, Slackbot, Discordbot, TelegramBot, Pinterest, redditbot, Applebot) recebe HTML com OG/Twitter Card meta — interceptado por `SocialOGMiddleware` em `/noticia/<slug>` | Manual `curl -A "WhatsApp/2.0" .../noticia/<slug>/`                                                                                         | 🟡 **sem teste automatizado** (GAP-1)                                                |
-| **CA08** | Sistema oferece exatamente 5 editorias canônicas (Música, Moda, Cinema, Literatura, Cultura Digital) — data migration `0003` idempotente                                                                                                               | Migration `0003_seed_pop_culture_categories.py` (linhas 1-19)                                                                               | ✅                                                                                   |
-| **CA09** | Cada editoria tem cor e ícone próprios na UI (tokens `--clr-cat-*`)                                                                                                                                                                                    | Tokens em `src/styles/global.css`                                                                                                           | ✅                                                                                   |
-| **CA10** | Imagem de capa tem fallback se ausente; `cover_image` + `cover_caption` são obrigatórios para publicar, pela API e pelo Django admin                                                                                                                   | `test_publish_rules.py` e `test_admin_refuses_to_publish_an_incomplete_article`                                                             | ✅                                                                                   |
-| **CA11** | Apenas 1 matéria no ar com `is_featured=True` (invariante I2): publicar uma com o destaque desmarca a outra em uma única transação atômica; marcar num rascunho não mexe na que está no ar                                                             | `test_marking_article_featured_unsets_previous`, `test_only_one_featured_after_multiple_marks`, `test_featured_draft_waits_to_be_published` | ✅                                                                                   |
-| **CA12** | Ordenação default em listings: `-published_at, -created_at`                                                                                                                                                                                            | `Article.Meta.ordering` (`models.py:65`)                                                                                                    | ✅                                                                                   |
-| **CA13** | Corpo de texto (`body`) nunca vira HTML — os comandos da ADR-061 são desenhados com elementos do React, e o resto é texto escapado via JSX (defesa em camada única, débito S-01 documentado)                                                           | `ArticleBody.test.tsx` (o que parece HTML continua texto; `javascript:` nunca vira link); zero `dangerouslySetInnerHTML` em `src/`          | 🟡 **defesa única** (S-01 — quando `body` virar JSON estruturado, sanitização migra) |
-| **CA14** | Anon **não vê** rascunhos; editorial autenticado (`user.can_publish`) vê drafts seus na listagem                                                                                                                                                       | `test_list_articles_anon_returns_only_published`, `_editor_sees_drafts`, `_reader_does_not_see_drafts`                                      | ✅                                                                                   |
-| **CA15** | Editor X não edita/apaga artigo de editor Y via API — `IsOwnerOrAdmin` object-level garante                                                                                                                                                            | `test_editor_cannot_update_other_editors_article`, `_cannot_delete_`                                                                        | ✅                                                                                   |
-| **CA16** | Ao lado da data original, a matéria mostra "Publicada novamente" ou "Editada" quando voltou ao ar ou teve título, resumo, texto, capa ou legenda alterados; vale a mudança mais recente (ADR-060)                                                      | `test_views.py` ("Datas da matéria"), `test_admin.py` e `Article.dates.test.tsx`                                                            | ✅                                                                                   |
-| **CA17** | O corpo aceita título, subtítulo, negrito, itálico, citação com autoria, link para categoria, matéria e endereço externo, e vídeo do YouTube ou do Vimeo, que só carrega depois do clique (ADR-061)                                                    | `articleBodyCases.json`, lido por `test_body_syntax.py` e `articleBody.test.ts`; `ArticleBody.test.tsx`                                     | ✅                                                                                   |
-| **CA18** | Publicar com erro de sintaxe responde 400 com a linha de cada erro; rascunho com erro é salvo; matéria no ar com `\artigo` quebrado ainda aceita correção no título (ADR-061)                                                                          | `test_publish_rules.py`                                                                                                                     | ✅                                                                                   |
-| **CA19** | Título até 120 e resumo até 240 caracteres, pela API e pelo Django admin (ADR-061)                                                                                                                                                                     | `test_limits`, `test_admin_has_the_same_limits`                                                                                             | ✅                                                                                   |
-| **CA20** | No editor, a pessoa salva rascunho e publica um rascunho salvo; cada erro do corpo aparece com a linha, e clicar nele leva o cursor até lá; com erro, a matéria não é publicada                                                                        | `CreatePost.test.tsx`, `BodyField.test.tsx`                                                                                                 | ✅                                                                                   |
-| **CA21** | O texto não salvo fica guardado neste navegador, por pessoa e por matéria. A cópia some ao salvar e ao sair da conta, e fica quando a sessão expira. Sair da tela com alteração não salva pede confirmação                                             | `LocalCopy.test.tsx`, `draftCopy.test.ts`, `AuthContext.test.tsx`                                                                           | ✅                                                                                   |
-| **CA22** | A matéria aceita até 5 fotos no texto, em JPEG, PNG ou WebP de até 10 MB. O servidor regrava cada uma, sem localização nem dados da câmera. Foto citada que não está na biblioteca impede publicar, com a linha do erro (ADR-062)                      | `test_photos.py`, `test_body_syntax.py`, `Photos.test.tsx`, `ArticleBody.test.tsx`                                                          | ✅                                                                                   |
+| ID       | Critério                                                                                                                                                                                                                                                                                                | Como verificar                                                                                                                                                                                                                       | Status                                                                               |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------ |
+| **CA01** | Editor publica artigo com título, resumo, corpo de texto, autor, editoria, capa e legenda da capa. O rascunho exige só o título (ADR-061)                                                                                                                                                               | `test_draft_needs_only_the_title`, `test_publishing_without_anything_lists_everything_missing`                                                                                                                                       | ✅                                                                                   |
+| **CA02** | Slug é gerado do título (kebab-case, único: sufixa `-1`, `-2` em caso de colisão) e aceita acentuação portuguesa. É refeito na primeira publicação, porque o rascunho pode ter nascido com título provisório, e depois não muda                                                                         | DB constraint `unique=True`; `test_address_is_remade_at_the_first_publication`, `test_address_does_not_change_after_the_first_publication`                                                                                           | ✅                                                                                   |
+| **CA03** | A primeira publicação carimba `published_at = now()` automaticamente, pela API e pelo Django admin; a data não muda ao republicar (ADR-060)                                                                                                                                                             | `test_publishing_sends_no_email` (API) e `test_save_model_sets_published_at_when_transitioning_to_published` (admin)                                                                                                                 | ✅                                                                                   |
+| **CA04** | Artigo com `status=published` nunca tem `published_at NULL` (invariante I1)                                                                                                                                                                                                                             | Query `Article.objects.filter(status='published', published_at__isnull=True).count() == 0`                                                                                                                                           | 🟠 violado por OPS-1 (mesma causa de CA03)                                           |
+| **CA05** | Leitor lê artigo via `/noticia/<slug>` em qualquer dispositivo; slug em português (`/noticia/o-novo-disco-da-céu`) funciona                                                                                                                                                                             | Conversor `UnicodeSlugConverter` registrado em `apps.py:17`                                                                                                                                                                          | ✅                                                                                   |
+| **CA06** | `view_count` incrementa apenas 1× por tupla (article, IP, janela 5 min) — bucket anti-abuse                                                                                                                                                                                                             | `test_view_count_incremented_once_per_5min_window`                                                                                                                                                                                   | 🟡 **vaza entre workers gunicorn** (S-06 — Redis resolve)                            |
+| **CA07** | Crawler social conhecido (Twitterbot, WhatsApp, facebookexternalhit, LinkedInBot, Slackbot, Discordbot, TelegramBot, Pinterest, redditbot, Applebot) recebe HTML com OG/Twitter Card meta — interceptado por `SocialOGMiddleware` em `/noticia/<slug>`                                                  | Manual `curl -A "WhatsApp/2.0" .../noticia/<slug>/`                                                                                                                                                                                  | 🟡 **sem teste automatizado** (GAP-1)                                                |
+| **CA08** | Sistema oferece exatamente 5 editorias canônicas (Música, Moda, Cinema, Literatura, Cultura Digital) — data migration `0003` idempotente                                                                                                                                                                | Migration `0003_seed_pop_culture_categories.py` (linhas 1-19)                                                                                                                                                                        | ✅                                                                                   |
+| **CA09** | Cada editoria tem cor e ícone próprios na UI (tokens `--clr-cat-*`)                                                                                                                                                                                                                                     | Tokens em `src/styles/global.css`                                                                                                                                                                                                    | ✅                                                                                   |
+| **CA10** | Imagem de capa tem fallback se ausente; `cover_image` + `cover_caption` são obrigatórios para publicar, pela API e pelo Django admin                                                                                                                                                                    | `test_publish_rules.py` e `test_admin_refuses_to_publish_an_incomplete_article`                                                                                                                                                      | ✅                                                                                   |
+| **CA11** | Apenas 1 matéria no ar com `is_featured=True` (invariante I2): publicar uma com o destaque desmarca a outra na mesma transação; marcar num rascunho não mexe na que está no ar. Só quem tem `articles.review` marca ou tira, e a matéria que sai do ar perde a marca (ADR-052)                          | `test_marking_article_featured_unsets_previous`, `test_only_one_featured_after_multiple_marks`, `test_featured_draft_waits_to_be_published`, `test_editor_does_not_feature_when_creating`, `test_leaving_the_air_takes_the_mark_off` | ✅                                                                                   |
+| **CA12** | Ordenação default em listings: `-published_at, -created_at`                                                                                                                                                                                                                                             | `Article.Meta.ordering` (`models.py:65`)                                                                                                                                                                                             | ✅                                                                                   |
+| **CA13** | Corpo de texto (`body`) nunca vira HTML — os comandos da ADR-061 são desenhados com elementos do React, e o resto é texto escapado via JSX (defesa em camada única, débito S-01 documentado)                                                                                                            | `ArticleBody.test.tsx` (o que parece HTML continua texto; `javascript:` nunca vira link); zero `dangerouslySetInnerHTML` em `src/`                                                                                                   | 🟡 **defesa única** (S-01 — quando `body` virar JSON estruturado, sanitização migra) |
+| **CA14** | Anon **não vê** rascunhos; quem tem `articles.create` ou `articles.review` vê os de todos, e quem só tem `articles.manage_own` vê os seus                                                                                                                                                               | `test_list_articles_anon_returns_only_published`, `_editor_sees_drafts`, `_reader_does_not_see_drafts`                                                                                                                               | ✅                                                                                   |
+| **CA15** | Editor X não edita nem apaga artigo de editor Y via API (`ArticleAccess`, no objeto); pode propor a mudança (CA23)                                                                                                                                                                                      | `test_editor_cannot_update_other_editors_article`, `_cannot_delete_`                                                                                                                                                                 | ✅                                                                                   |
+| **CA16** | Ao lado da data original, a matéria mostra "Publicada novamente" ou "Editada" quando voltou ao ar ou teve título, resumo, texto, capa ou legenda alterados; vale a mudança mais recente (ADR-060)                                                                                                       | `test_views.py` ("Datas da matéria"), `test_admin.py` e `Article.dates.test.tsx`                                                                                                                                                     | ✅                                                                                   |
+| **CA17** | O corpo aceita título, subtítulo, negrito, itálico, citação com autoria, link para categoria, matéria e endereço externo, e vídeo do YouTube ou do Vimeo, que só carrega depois do clique (ADR-061)                                                                                                     | `articleBodyCases.json`, lido por `test_body_syntax.py` e `articleBody.test.ts`; `ArticleBody.test.tsx`                                                                                                                              | ✅                                                                                   |
+| **CA18** | Publicar com erro de sintaxe responde 400 com a linha de cada erro; rascunho com erro é salvo; matéria no ar com `\artigo` quebrado ainda aceita correção no título (ADR-061)                                                                                                                           | `test_publish_rules.py`                                                                                                                                                                                                              | ✅                                                                                   |
+| **CA19** | Título até 120 e resumo até 240 caracteres, pela API e pelo Django admin (ADR-061)                                                                                                                                                                                                                      | `test_limits`, `test_admin_has_the_same_limits`                                                                                                                                                                                      | ✅                                                                                   |
+| **CA20** | No editor, a pessoa salva rascunho e publica um rascunho salvo; cada erro do corpo aparece com a linha, e clicar nele leva o cursor até lá; com erro, a matéria não é publicada                                                                                                                         | `CreatePost.test.tsx`, `BodyField.test.tsx`                                                                                                                                                                                          | ✅                                                                                   |
+| **CA21** | O texto não salvo fica guardado neste navegador, por pessoa e por matéria. A cópia some ao salvar e ao sair da conta, e fica quando a sessão expira. Sair da tela com alteração não salva pede confirmação                                                                                              | `LocalCopy.test.tsx`, `draftCopy.test.ts`, `AuthContext.test.tsx`                                                                                                                                                                    | ✅                                                                                   |
+| **CA22** | A matéria aceita até 5 fotos no texto, em JPEG, PNG ou WebP de até 10 MB. O servidor regrava cada uma, sem localização nem dados da câmera. Foto citada que não está na biblioteca impede publicar, com a linha do erro (ADR-062)                                                                       | `test_photos.py`, `test_body_syntax.py`, `Photos.test.tsx`, `ArticleBody.test.tsx`                                                                                                                                                   | ✅                                                                                   |
+| **CA23** | Quem não pode editar a matéria de outra pessoa propõe a mudança de título, resumo, corpo, categoria ou legenda. A matéria no ar só muda quando alguém com `articles.review` aprova, e ninguém aprova a própria proposta. Recusar exige motivo. Há no máximo uma proposta pendente por matéria (ADR-052) | `test_proposals.py`, `test_approval_access.py`                                                                                                                                                                                       | ✅ no servidor; telas na fatia 13b                                                   |
+| **CA24** | O autor pede o destaque da própria matéria no ar e pode cancelar. O pedido vence em 7 dias; aprovado, troca o destaque da home. Há no máximo um pedido pendente por matéria (ADR-052)                                                                                                                   | `test_feature_requests.py`                                                                                                                                                                                                           | ✅ no servidor; telas na fatia 13b                                                   |
+| **CA25** | Nenhuma gravação apaga o texto de outra: quem salva a partir de uma versão antiga recebe 409 e nada muda, e a proposta feita sobre texto que mudou fica desatualizada (ADR-052)                                                                                                                         | `test_versions.py`, `test_any_change_to_the_article_outdates_the_proposal`, `test_approvals_concurrency.py` (só PostgreSQL)                                                                                                          | ✅                                                                                   |
+| **CA26** | A matéria no ar guarda o histórico do texto, com quem escreveu e quem decidiu. Proposta, pedido e histórico só aparecem para a equipe; para os demais, o endereço responde 404 (ADR-052)                                                                                                                | `test_versions.py`, `test_outsiders_get_the_same_answer_as_for_an_address_that_does_not_exist`                                                                                                                                       | ✅ no servidor; telas na fatia 13b                                                   |
 
 ---
 
@@ -116,7 +120,7 @@ Cenário: Editor X não edita artigo de editor Y
   Quando envio PATCH "/api/v1/articles/sobre-o-bts/" com {"title": "Tentativa hostil"}
   Então recebo 403 Forbidden
   E o título original permanece inalterado
-  # IsOwnerOrAdmin object-level — admin e dev seguem podendo editar
+  # ArticleAccess, no objeto: quem tem articles.edit_others edita; os demais propõem (US10.5)
 
 Cenário: Slug é único — sufixa em caso de colisão
   Dado que já existe um artigo com slug "sobre-o-bts"
@@ -124,14 +128,22 @@ Cenário: Slug é único — sufixa em caso de colisão
   Então o novo artigo recebe slug "sobre-o-bts-1"
 
 Cenário: Hero único — marcar como featured desmarca o anterior atomicamente
-  Dado que existe artigo A no ar com is_featured=True
+  Dado que estou autenticado como admin
+  E existe artigo A no ar com is_featured=True
   Quando publico o artigo B com is_featured=True
   Então B fica com is_featured=True
   E A fica com is_featured=False
   E a transação é atômica (transaction.atomic)
 
+Cenário: Editor não marca o destaque
+  Dado que estou autenticado como editor, sem a permissão articles.review
+  Quando publico o artigo B com is_featured=True
+  Então B é publicado com is_featured=False
+  # O editor pede o destaque (US10.6)
+
 Cenário: Destaque marcado num rascunho espera a publicação
-  Dado que existe artigo A no ar com is_featured=True
+  Dado que estou autenticado como admin
+  E existe artigo A no ar com is_featured=True
   Quando salvo o rascunho B com is_featured=True
   Então A continua com is_featured=True
   E A só perde o destaque quando B é publicado
@@ -191,13 +203,13 @@ Cenário: Anônimo NÃO vê rascunho
   Dado que existe artigo com status="draft"
   Quando o anônimo lista "/api/v1/articles/"
   Então o draft NÃO aparece na resposta
-  # IsPublisherOrReadOnly + filter status='published' para anon
+  # visible_to (access.py): o anônimo só recebe as publicadas
 
 Cenário: Editor autenticado vê drafts seus na listagem
   Dado que estou autenticado como editor com 2 drafts e 1 published
   Quando faço GET "/api/v1/articles/"
   Então a resposta contém os 3 artigos (incluindo drafts)
-  # user.can_publish controla o boundary
+  # visible_to (access.py): articles.create vê todos os rascunhos
 
 Cenário: View_count incrementa 1× por (article, IP, 5min)
   Dado que existe artigo publicado com slug "sobre-o-bts" e view_count=10
@@ -325,49 +337,150 @@ Cenário: Filtrar listagem por editoria
 
 ---
 
+### US10.5 — Editor propõe mudança na matéria de outra pessoa
+
+> **Como** editor
+> **Quero** propor uma correção na matéria de outra pessoa
+> **Para** melhorar o texto sem mudar o que está no ar antes de alguém conferir.
+
+- **Prioridade**: 🟠 Alta
+- **Sprint**: fatia 13a do Painel (servidor) e 13b (telas)
+- **Status**: ✅ servidor · ⬜ telas
+- **CAs cobertos**: CA15, CA23, CA25, CA26
+- **Persona**: editor + admin + dev
+
+#### Cenários BDD (Gherkin pt-BR)
+
+```gherkin
+Funcionalidade: Proposta de alteração
+  Como editor do Interpop
+  Quero propor mudanças em matérias de outras pessoas
+  Para que elas sejam conferidas antes de ir ao ar
+
+Cenário: Proposta enviada não muda a matéria
+  Dado que estou autenticado como editor "joao@interpop.com.br"
+  E existe uma matéria no ar de "ana@interpop.com.br", na versão 3
+  Quando envio uma proposta com outro título, a partir da versão 3
+  Então recebo 201 Created
+  E a matéria no ar continua com o título original
+  E quem tem articles.review recebe um e-mail com o link do Painel
+
+Cenário: Aprovar põe a proposta no ar
+  Dado que existe uma proposta pendente de "joao@interpop.com.br"
+  Quando um admin aprova a proposta
+  Então a matéria mostra o texto proposto e o aviso "Editada"
+  E o histórico registra quem propôs e quem aprovou
+
+Cenário: Quem propôs não aprova
+  Dado que enviei uma proposta e tenho articles.review
+  Quando tento aprovar a minha proposta
+  Então recebo 403 Forbidden
+
+Cenário: A matéria mudou depois da proposta
+  Dado que existe uma proposta pendente feita sobre a versão 3
+  Quando a autora salva a matéria, que passa para a versão 4
+  Então a proposta fica desatualizada
+  E aprovar responde 409 Conflict, sem mudar o texto da autora
+
+Cenário: Leitor não descobre que a proposta existe
+  Dado que estou autenticado como leitor
+  Quando abro o endereço de uma proposta
+  Então recebo 404 Not Found
+```
+
+---
+
+### US10.6 — Autor pede o destaque da home
+
+> **Como** autor de uma matéria no ar
+> **Quero** pedir que ela vire o destaque da home
+> **Para** dar mais visibilidade ao texto, sem trocar o destaque por conta própria.
+
+- **Prioridade**: 🟠 Alta
+- **Sprint**: fatia 13a do Painel (servidor) e 13b (telas)
+- **Status**: ✅ servidor · ⬜ telas
+- **CAs cobertos**: CA11, CA24, CA26
+- **Persona**: editor + admin + dev
+
+#### Cenários BDD (Gherkin pt-BR)
+
+```gherkin
+Funcionalidade: Pedido de destaque
+  Como autor de uma matéria
+  Quero pedir o destaque da home
+  Para que alguém responsável decida a troca
+
+Cenário: Pedido aprovado troca o destaque
+  Dado que a matéria A é o destaque da home
+  E existe um pedido pendente para a matéria B
+  Quando um admin aprova o pedido
+  Então B vira o destaque da home
+  E A deixa de ser
+
+Cenário: Pedido vence em 7 dias
+  Dado que existe um pedido feito há mais de 7 dias
+  Quando um admin tenta aprovar
+  Então recebo 409 Conflict
+  E o autor pode fazer um pedido novo
+
+Cenário: Matéria que saiu do ar
+  Dado que existe um pedido pendente para uma matéria que voltou a rascunho
+  Quando um admin tenta aprovar
+  Então recebo 409 Conflict
+  E o destaque da home não muda
+```
+
+---
+
 ## Tasks (implementação — retroativas Sprint 1-2, pre-busca)
 
 ### Tasks US-bound (T10.X — todas ✅ Done — Sprint 1-2, pre-busca)
 
-| ID       | Descrição                                                                                                                                                                | Prioridade | Sprint | Nota                                                                                             |
-| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------- | ------ | ------------------------------------------------------------------------------------------------ |
-| T10.1.1  | Bootstrap `apps.articles` (apps.py, urls.py, admin.py, models.py base)                                                                                                   | 🔴         | 1      | ✅ Done (Sprint 1-2, pre-busca)                                                                  |
-| T10.1.2  | Model `Article` (UUID PK, title, slug unique, excerpt, body, cover_image, author PROTECT, status)                                                                        | 🔴         | 1      | ✅ Done (Sprint 1-2, pre-busca)                                                                  |
-| T10.1.3  | Model `Category` (name unique, slug unique, ordering by name)                                                                                                            | 🔴         | 1      | ✅ Done (Sprint 1-2, pre-busca)                                                                  |
-| T10.1.4  | Migrations `0001_initial` + `0002_initial` — schema base                                                                                                                 | 🔴         | 1      | ✅ Done (Sprint 1-2, pre-busca)                                                                  |
-| T10.1.5  | `Article._unique_slug()` — sufixa `-1`, `-2` em caso de colisão                                                                                                          | 🟠         | 1      | ✅ Done (Sprint 1-2, pre-busca)                                                                  |
-| T10.1.6  | `Article.save()` override com `transaction.atomic` para invariante I2 (único featured)                                                                                   | 🟠         | 1      | ✅ Done (Sprint 1-2, pre-busca) — ADR-012                                                        |
-| T10.1.7  | `Category.save()` override com `slugify(name, allow_unicode=True)`                                                                                                       | 🟡         | 1      | ✅ Done (Sprint 1-2, pre-busca)                                                                  |
-| T10.1.8  | `ArticleWriteSerializer` — `cover_image` + `cover_caption` obrigatórios na criação                                                                                       | 🟠         | 1      | ✅ Done (Sprint 1-2, pre-busca)                                                                  |
-| T10.1.9  | `ArticleListSerializer` (plano, sem body) + `ArticleDetailSerializer` (com body + cover_caption)                                                                         | 🟠         | 1      | ✅ Done (Sprint 1-2, pre-busca)                                                                  |
-| T10.1.10 | `ArticleListView` + `ArticleDetailView` (DRF generic views) com filtros `category__slug`, `status`, `is_featured`, busca `?search=`, ordering                            | 🟠         | 1      | ✅ Done (Sprint 1-2, pre-busca)                                                                  |
-| T10.1.11 | `CategoryListView` (read-only, AllowAny — 5 itens fixos)                                                                                                                 | 🟡         | 1      | ✅ Done (Sprint 1-2, pre-busca)                                                                  |
-| T10.1.12 | URLs `/api/v1/articles/` + `/api/v1/articles/<uslug:slug>/` + `/api/v1/categories/` (prefixo ADR-010)                                                                    | 🟠         | 1      | ✅ Done (Sprint 1-2, pre-busca)                                                                  |
-| T10.1.13 | `ArticleDetailView.perform_create/update` carimba `published_at = now()` em transição draft → published                                                                  | 🔴         | 1      | ✅ Done (Sprint 1-2, pre-busca) — **causa de OPS-1** (não roda via admin)                        |
-| T10.1.14 | Permissions: `IsPublisherOrReadOnly` (view-level) + `IsOwnerOrAdmin` (object-level — editor X não toca artigo de editor Y)                                               | 🔴         | 1      | ✅ Done (Sprint 1-2, pre-busca)                                                                  |
-| T10.1.15 | Signal `pre_save` — snapshot `_prev_status` (anti-double-fire de newsletter)                                                                                             | 🟠         | 2      | 🔁 Removido em 2026-12-31 (ADR-059): publicar não manda e-mail                                   |
-| T10.1.16 | Signal `post_save` — dispara `send_article_notification.delay(article_id)` (lazy import anti-circular)                                                                   | 🟠         | 2      | 🔁 Removido em 2026-12-31 (ADR-059): publicar não manda e-mail                                   |
-| T10.1.17 | `ArticleAdmin` Django — `list_display`, `list_filter`, `search_fields`, `prepopulated_fields={'slug':('title',)}`, ~~action `resend_notification`~~ (saiu com a ADR-059) | 🟡         | 1      | ✅ Done (Sprint 1-2, pre-busca) — **OPS-1 origina aqui** (admin não chama perform_create/update) |
-| T10.1.18 | Migration `0003_seed_pop_culture_categories` — idempotente via `get_or_create`; remove 6 legadas se vazias                                                               | 🔴         | 2      | ✅ Done (Sprint 1-2, pre-busca) — pivô editorial                                                 |
-| T10.1.19 | Migration `0004_article_cover_caption` — `CharField(300)` blank/default                                                                                                  | 🟡         | 2      | ✅ Done (Sprint 1-2, pre-busca)                                                                  |
-| T10.2.1  | `ArticleViewCountView` (POST `/api/v1/articles/<slug>/view/`) — bucket anti-abuse `cache.add(key, True, 300)`                                                            | 🟠         | 2      | ✅ Done (Sprint 1-2, pre-busca)                                                                  |
-| T10.2.2  | Atomic update `Article.objects.filter(slug=..., status='published').update(view_count=F('view_count')+1)`                                                                | 🟠         | 2      | ✅ Done (Sprint 1-2, pre-busca) — invariante I8                                                  |
-| T10.2.3  | `apps.audit.get_client_ip` — extração X-Forwarded-For única no projeto (C13)                                                                                             | 🟠         | 2      | ✅ Done (Sprint 1-2, pre-busca)                                                                  |
-| T10.3.1  | `og_middleware.py` — `SocialOGMiddleware` com regex `_CRAWLER_RE` (10 user agents)                                                                                       | 🟠         | 2      | ✅ Done (Sprint 1-2, pre-busca)                                                                  |
-| T10.3.2  | `_render_og_html(article)` — gera HTML mínimo com OG/Twitter Card meta; escape via `_escape` custom (débito S-11)                                                        | 🟡         | 2      | ✅ Done (Sprint 1-2, pre-busca)                                                                  |
-| T10.3.3  | `sitemaps.py` — sitemap.xml manual (SimplerXMLGenerator) apontando para `SITE_URL` (frontend), não backend                                                               | 🟡         | 2      | ✅ Done (Sprint 1-2, pre-busca)                                                                  |
-| T10.3.4  | `robots_view.py` — robots.txt dinâmico com `Disallow: /api/`, `/django-admin/` + linha Sitemap                                                                           | 🟡         | 2      | ✅ Done (Sprint 1-2, pre-busca)                                                                  |
-| T10.3.5  | `converters.py` — `UnicodeSlugConverter` registrado como `<uslug:>` global em `ready()` (anti-`RemovedInDjango60Warning`)                                                | 🟠         | 2      | ✅ Done (Sprint 1-2, pre-busca)                                                                  |
-| T10.4.1  | `Category` admin com `prepopulated_fields={'slug':('name',)}` (criação manual rápida)                                                                                    | 🟡         | 2      | ✅ Done (Sprint 1-2, pre-busca)                                                                  |
+| ID       | Descrição                                                                                                                                                                | Prioridade | Sprint    | Nota                                                                                             |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------- | --------- | ------------------------------------------------------------------------------------------------ |
+| T10.1.1  | Bootstrap `apps.articles` (apps.py, urls.py, admin.py, models.py base)                                                                                                   | 🔴         | 1         | ✅ Done (Sprint 1-2, pre-busca)                                                                  |
+| T10.1.2  | Model `Article` (UUID PK, title, slug unique, excerpt, body, cover_image, author PROTECT, status)                                                                        | 🔴         | 1         | ✅ Done (Sprint 1-2, pre-busca)                                                                  |
+| T10.1.3  | Model `Category` (name unique, slug unique, ordering by name)                                                                                                            | 🔴         | 1         | ✅ Done (Sprint 1-2, pre-busca)                                                                  |
+| T10.1.4  | Migrations `0001_initial` + `0002_initial` — schema base                                                                                                                 | 🔴         | 1         | ✅ Done (Sprint 1-2, pre-busca)                                                                  |
+| T10.1.5  | `Article._unique_slug()` — sufixa `-1`, `-2` em caso de colisão                                                                                                          | 🟠         | 1         | ✅ Done (Sprint 1-2, pre-busca)                                                                  |
+| T10.1.6  | `Article.save()` override com `transaction.atomic` para invariante I2 (único featured)                                                                                   | 🟠         | 1         | ✅ Done (Sprint 1-2, pre-busca) — ADR-012                                                        |
+| T10.1.7  | `Category.save()` override com `slugify(name, allow_unicode=True)`                                                                                                       | 🟡         | 1         | ✅ Done (Sprint 1-2, pre-busca)                                                                  |
+| T10.1.8  | `ArticleWriteSerializer` — `cover_image` + `cover_caption` obrigatórios na criação                                                                                       | 🟠         | 1         | ✅ Done (Sprint 1-2, pre-busca)                                                                  |
+| T10.1.9  | `ArticleListSerializer` (plano, sem body) + `ArticleDetailSerializer` (com body + cover_caption)                                                                         | 🟠         | 1         | ✅ Done (Sprint 1-2, pre-busca)                                                                  |
+| T10.1.10 | `ArticleListView` + `ArticleDetailView` (DRF generic views) com filtros `category__slug`, `status`, `is_featured`, busca `?search=`, ordering                            | 🟠         | 1         | ✅ Done (Sprint 1-2, pre-busca)                                                                  |
+| T10.1.11 | `CategoryListView` (read-only, AllowAny — 5 itens fixos)                                                                                                                 | 🟡         | 1         | ✅ Done (Sprint 1-2, pre-busca)                                                                  |
+| T10.1.12 | URLs `/api/v1/articles/` + `/api/v1/articles/<uslug:slug>/` + `/api/v1/categories/` (prefixo ADR-010)                                                                    | 🟠         | 1         | ✅ Done (Sprint 1-2, pre-busca)                                                                  |
+| T10.1.13 | `ArticleDetailView.perform_create/update` carimba `published_at = now()` em transição draft → published                                                                  | 🔴         | 1         | ✅ Done (Sprint 1-2, pre-busca) — **causa de OPS-1** (não roda via admin)                        |
+| T10.1.14 | Permissions: `IsPublisherOrReadOnly` (view-level) + `IsOwnerOrAdmin` (object-level — editor X não toca artigo de editor Y)                                               | 🔴         | 1         | ✅ Done (Sprint 1-2, pre-busca)                                                                  |
+| T10.1.15 | Signal `pre_save` — snapshot `_prev_status` (anti-double-fire de newsletter)                                                                                             | 🟠         | 2         | 🔁 Removido em 2026-12-31 (ADR-059): publicar não manda e-mail                                   |
+| T10.1.16 | Signal `post_save` — dispara `send_article_notification.delay(article_id)` (lazy import anti-circular)                                                                   | 🟠         | 2         | 🔁 Removido em 2026-12-31 (ADR-059): publicar não manda e-mail                                   |
+| T10.1.17 | `ArticleAdmin` Django — `list_display`, `list_filter`, `search_fields`, `prepopulated_fields={'slug':('title',)}`, ~~action `resend_notification`~~ (saiu com a ADR-059) | 🟡         | 1         | ✅ Done (Sprint 1-2, pre-busca) — **OPS-1 origina aqui** (admin não chama perform_create/update) |
+| T10.1.18 | Migration `0003_seed_pop_culture_categories` — idempotente via `get_or_create`; remove 6 legadas se vazias                                                               | 🔴         | 2         | ✅ Done (Sprint 1-2, pre-busca) — pivô editorial                                                 |
+| T10.1.19 | Migration `0004_article_cover_caption` — `CharField(300)` blank/default                                                                                                  | 🟡         | 2         | ✅ Done (Sprint 1-2, pre-busca)                                                                  |
+| T10.2.1  | `ArticleViewCountView` (POST `/api/v1/articles/<slug>/view/`) — bucket anti-abuse `cache.add(key, True, 300)`                                                            | 🟠         | 2         | ✅ Done (Sprint 1-2, pre-busca)                                                                  |
+| T10.2.2  | Atomic update `Article.objects.filter(slug=..., status='published').update(view_count=F('view_count')+1)`                                                                | 🟠         | 2         | ✅ Done (Sprint 1-2, pre-busca) — invariante I8                                                  |
+| T10.2.3  | `apps.audit.get_client_ip` — extração X-Forwarded-For única no projeto (C13)                                                                                             | 🟠         | 2         | ✅ Done (Sprint 1-2, pre-busca)                                                                  |
+| T10.3.1  | `og_middleware.py` — `SocialOGMiddleware` com regex `_CRAWLER_RE` (10 user agents)                                                                                       | 🟠         | 2         | ✅ Done (Sprint 1-2, pre-busca)                                                                  |
+| T10.3.2  | `_render_og_html(article)` — gera HTML mínimo com OG/Twitter Card meta; escape via `_escape` custom (débito S-11)                                                        | 🟡         | 2         | ✅ Done (Sprint 1-2, pre-busca)                                                                  |
+| T10.3.3  | `sitemaps.py` — sitemap.xml manual (SimplerXMLGenerator) apontando para `SITE_URL` (frontend), não backend                                                               | 🟡         | 2         | ✅ Done (Sprint 1-2, pre-busca)                                                                  |
+| T10.3.4  | `robots_view.py` — robots.txt dinâmico com `Disallow: /api/`, `/django-admin/` + linha Sitemap                                                                           | 🟡         | 2         | ✅ Done (Sprint 1-2, pre-busca)                                                                  |
+| T10.3.5  | `converters.py` — `UnicodeSlugConverter` registrado como `<uslug:>` global em `ready()` (anti-`RemovedInDjango60Warning`)                                                | 🟠         | 2         | ✅ Done (Sprint 1-2, pre-busca)                                                                  |
+| T10.4.1  | `Category` admin com `prepopulated_fields={'slug':('name',)}` (criação manual rápida)                                                                                    | 🟡         | 2         | ✅ Done (Sprint 1-2, pre-busca)                                                                  |
+| T10.6.1  | Permissão `articles.review`, versão da matéria e histórico (`saving.py`, migration `0007`)                                                                               | 🟠         | fatia 13a | ✅ Servidor (ADR-052)                                                                            |
+| T10.6.2  | Proposta de alteração: enviar, ler, aprovar, recusar e desatualizar (`proposals.py`)                                                                                     | 🟠         | fatia 13a | ✅ Servidor (ADR-052)                                                                            |
+| T10.6.3  | Pedido de destaque: pedir, cancelar, aprovar, recusar e vencer (`featuring.py`)                                                                                          | 🟠         | fatia 13a | ✅ Servidor (ADR-052)                                                                            |
+| T10.6.4  | E-mail a quem decide, auditoria e contagem de "Esperando aprovação"                                                                                                      | 🟠         | fatia 13a | ✅ Servidor (ADR-052)                                                                            |
+| T10.6.5  | Telas das aprovações no Painel e no editor                                                                                                                               | 🟠         | fatia 13b | ⬜ A fazer                                                                                       |
 
 ### Tasks de teste (baseline retroativa — Sprint 1-2, pre-busca)
 
-| ID      | Descrição                                                                                          | Prioridade | Sprint | Status                                                         |
-| ------- | -------------------------------------------------------------------------------------------------- | ---------- | ------ | -------------------------------------------------------------- |
-| T10.5.1 | `test_views.py` — 21+ testes cobrindo CRUD, permissões, filtros, featured-único, view_count        | 🔴         | 1-2    | ✅ Done (Sprint 1-2, pre-busca)                                |
-| T10.5.2 | `test_article_publish_triggers_send_article_notification_once` — invariante I1 + dispatcher Celery | 🔴         | 4      | 🔁 Removido em 2026-12-31 (ADR-059): publicar não manda e-mail |
-| T10.5.3 | `test_view_count_incremented_once_per_5min_window` — bucket anti-abuse (I4)                        | 🟠         | 2      | ✅ Done (Sprint 1-2, pre-busca)                                |
-| T10.5.4 | `test_only_one_featured_after_multiple_marks` — invariante I2 (atomic)                             | 🟠         | 1      | ✅ Done (Sprint 1-2, pre-busca)                                |
+| ID      | Descrição                                                                                                                       | Prioridade | Sprint    | Status                                                         |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------- | ---------- | --------- | -------------------------------------------------------------- |
+| T10.5.1 | `test_views.py` — 21+ testes cobrindo CRUD, permissões, filtros, featured-único, view_count                                     | 🔴         | 1-2       | ✅ Done (Sprint 1-2, pre-busca)                                |
+| T10.5.2 | `test_article_publish_triggers_send_article_notification_once` — invariante I1 + dispatcher Celery                              | 🔴         | 4         | 🔁 Removido em 2026-12-31 (ADR-059): publicar não manda e-mail |
+| T10.5.3 | `test_view_count_incremented_once_per_5min_window` — bucket anti-abuse (I4)                                                     | 🟠         | 2         | ✅ Done (Sprint 1-2, pre-busca)                                |
+| T10.5.4 | `test_only_one_featured_after_multiple_marks` — invariante I2 (atomic)                                                          | 🟠         | 1         | ✅ Done (Sprint 1-2, pre-busca)                                |
+| T10.5.5 | Testes das aprovações: permissões, versões, propostas, pedidos, avisos e duas gravações ao mesmo tempo (estes só no PostgreSQL) | 🟠         | fatia 13a | ✅ Done (ADR-052)                                              |
 
 ### Tasks transversais (TX-NN — configurações técnicas e infraestrutura cruzada)
 
@@ -428,7 +541,7 @@ Cenário: Filtrar listagem por editoria
 | ↑ Requisitos atendidos     | [RF-001](../../requirements/RF/RF-001-articles.md), [RNF-perf](../../requirements/RNF/RNF-perf.md), [RNF-security](../../requirements/RNF/RNF-security.md), [RNF-a11y](../../requirements/RNF/RNF-a11y.md), [RNF-lgpd](../../requirements/RNF/RNF-lgpd.md), [RNF-availability](../../requirements/RNF/RNF-availability.md) |
 | ↑ Epic pai                 | [EP-02](../epics/EP-02-publicacao-editorial.md)                                                                                                                                                                                                                                                                            |
 | → Sprint(s)                | Sprint 1 (bootstrap), Sprint 2 (pivô editorial + middleware OG)                                                                                                                                                                                                                                                            |
-| → Specs técnicas           | [DESIGN.md retroativo](../../specs/articles/DESIGN.md) + ADRs 002/009/010/012/014/018                                                                                                                                                                                                                                      |
+| → Specs técnicas           | [DESIGN.md retroativo](../../specs/articles/DESIGN.md) + ADRs 002/009/010/012/014/018/052                                                                                                                                                                                                                                  |
 | → Features filhas          | n/a (F-10 consolida — não é Epic)                                                                                                                                                                                                                                                                                          |
 | → Features que dependem    | [F-30 Busca por texto livre](F-30-busca-texto-livre.md) (read-projection via trigger PL/pgSQL sobre Article — ADR-018)                                                                                                                                                                                                     |
 | ← Features irmãs sob EP-02 | (única Feature do Epic — granularidade deliberada)                                                                                                                                                                                                                                                                         |

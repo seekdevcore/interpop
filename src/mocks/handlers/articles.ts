@@ -3,8 +3,8 @@
  * `/api/v1/articles/*`
  * (backend/apps/articles/{views,serializers}.py).
  *
- * Rascunho: quem cria publicações vê todos; quem só gerencia as próprias vê os
- * seus. Os demais recebem 404 pelo endereço.
+ * Rascunho: quem cria publicações ou decide aprovações vê todos; quem só
+ * gerencia as próprias vê os seus. Os demais recebem 404 pelo endereço.
  */
 import {
   articleErrors,
@@ -33,6 +33,7 @@ import {
   type ErrorBag,
 } from '@/mocks/demo/http';
 import { articleDetail, articleListItem } from '@/mocks/demo/serializers';
+import type { PermissionCode } from '@/services/permissionService';
 import { linkedImages } from '@/utils/articleBody';
 
 const ORDERING_FIELDS = ['published_at', 'view_count', 'created_at'] as const;
@@ -74,10 +75,11 @@ function sortArticles(items: DemoArticle[], ordering: string | null) {
   });
 }
 
-/** `_visible_to`: o que a pessoa enxerga, publicado ou não. */
+/** `visible_to`: o que a pessoa enxerga, publicado ou não. */
 const visibleTo = (viewer: DemoUser | null) => (a: DemoArticle) =>
   a.status === 'published' ||
   demoDb.can(viewer, 'articles.create') ||
+  demoDb.can(viewer, 'articles.review') ||
   (a.author_id === viewer?.id && demoDb.can(viewer, 'articles.manage_own'));
 
 const findArticle = (slug: string) => {
@@ -89,21 +91,32 @@ const notFound = () => detail(MSG.notFound('Article'), 404);
 
 type OthersCode = 'articles.edit_others' | 'articles.delete_others';
 
+/** `_only_marks`: para só ligar ou desligar o destaque basta `articles.review`. */
+const onlyMarks = (body: Body) =>
+  'is_featured' in body &&
+  Object.keys(body).every((key) => key === 'is_featured' || key === 'version');
+
 /**
  * `ArticleAccess`: escrever depende de a matéria ser da pessoa ou de outra.
- * Devolve a matéria ou a recusa.
+ * Devolve a matéria e quem escreve, ou a recusa.
  */
 function writable(
   slug: string,
   others: OthersCode,
-): { article: DemoArticle; error?: undefined } | { error: Response } {
-  const auth = authenticate({ needs: ['articles.manage_own', others] });
+  marks = false,
+):
+  | { article: DemoArticle; user: DemoUser; error?: undefined }
+  | { error: Response } {
+  const needs: PermissionCode[] = ['articles.manage_own', others];
+  if (marks) needs.push('articles.review');
+  const auth = authenticate({ needs });
   if (auth.error) return { error: auth.error };
   const article = findArticle(slug);
   if (!article) return { error: notFound() };
   const own = article.author_id === auth.user.id;
-  return demoDb.can(auth.user, own ? 'articles.manage_own' : others)
-    ? { article }
+  return demoDb.can(auth.user, own ? 'articles.manage_own' : others) ||
+    (marks && demoDb.can(auth.user, 'articles.review'))
+    ? { article, user: auth.user }
     : { error: detail(MSG.forbidden, 403) };
 }
 
@@ -134,6 +147,9 @@ function statusField(
   return undefined;
 }
 
+const CHANGED =
+  'Esta matéria mudou desde que você a abriu. Recarregue a página para ver a versão atual.';
+
 /** As fotos que a matéria terá: as que ficam e, depois, as novas. */
 function photosField(body: Body, before: DemoArticle | null) {
   const sent = [body.new_photos ?? []].flat();
@@ -151,11 +167,16 @@ function photosField(body: Body, before: DemoArticle | null) {
 }
 
 /**
- * ArticleWriteSerializer: o formato de cada campo e, sem erro de formato, as
- * regras de rascunho e de publicação sobre o estado final. `before` é null ao
- * criar. Devolve os campos enviados ou o erro no formato do DRF.
+ * ArticleWriteSerializer: o formato de cada campo; sem erro de formato, a versão
+ * que a pessoa abriu e as regras de rascunho e de publicação sobre o estado
+ * final. `before` é null ao criar. Devolve os campos enviados ou o erro no
+ * formato do DRF.
  */
-function validateWrite(body: Body, before: DemoArticle | null) {
+function validateWrite(
+  body: Body,
+  before: DemoArticle | null,
+  writer: DemoUser,
+) {
   const bag = errorBag();
   const optional = { required: false, allowBlank: true };
   const sent = {
@@ -171,12 +192,17 @@ function validateWrite(body: Body, before: DemoArticle | null) {
     }),
     category_id: categoryField(bag, body),
     status: statusField(bag, body),
-    is_featured: 'is_featured' in body ? bool(body.is_featured) : undefined,
+    is_featured:
+      'is_featured' in body && demoDb.can(writer, 'articles.review')
+        ? bool(body.is_featured)
+        : undefined,
     cover_image:
       body.cover_image === '' ? null : (fileUrl(body.cover_image) ?? undefined),
     photos: photosField(body, before),
   };
   if (bag.has()) return { error: bag.response() } as const;
+  if (before && 'version' in body && Number(body.version) !== before.version)
+    return { error: detail(CHANGED, 409) } as const;
   // Só os campos enviados: o que faltar fica como está.
   const fields: ArticleChanges = Object.fromEntries(
     Object.entries(sent).filter(([, value]) => value !== undefined),
@@ -187,6 +213,33 @@ function validateWrite(body: Body, before: DemoArticle | null) {
     : ({ fields } as const);
 }
 
+const TEXT = ['title', 'excerpt', 'body', 'cover_caption'] as const;
+const VERSIONED = [...TEXT, 'category_id', 'cover_image', 'status'] as const;
+
+/** `differs`: mudança de verdade. Vazio e nulo são o mesmo. */
+function differs(
+  a: DemoArticle,
+  f: ArticleChanges,
+  fields: readonly (typeof VERSIONED)[number][],
+) {
+  const plain = (value: string | number | null | undefined) =>
+    (typeof value === 'string' ? comparable(value) : value) || null;
+  return fields.some((k) => f[k] !== undefined && plain(f[k]) !== plain(a[k]));
+}
+
+/** `save_article`, antes de aplicar o PATCH: a versão sobe quando a matéria
+ *  muda (o destaque não conta), e o que sai do ar perde o destaque. */
+function stampVersion(a: DemoArticle, f: ArticleChanges) {
+  const photos = f.photos ?? a.photos;
+  if (
+    differs(a, f, VERSIONED) ||
+    photos.length !== a.photos.length ||
+    photos.some((photo) => !a.photos.includes(photo))
+  )
+    a.version += 1;
+  if (a.status === 'published' && f.status === 'draft') f.is_featured = false;
+}
+
 /**
  * `publication_fields`, antes de aplicar o PATCH: a data original não muda, e o
  * endereço só é refeito na primeira publicação.
@@ -194,7 +247,6 @@ function validateWrite(body: Body, before: DemoArticle | null) {
 function stampPublication(a: DemoArticle, f: ArticleChanges) {
   if ((f.status ?? a.status) !== 'published') return;
   const now = demoDb.nowIso();
-  const text = ['title', 'excerpt', 'body', 'cover_caption'] as const;
   const used = linkedImages(f.body ?? a.body);
   if (!a.published_at) {
     a.published_at = now;
@@ -204,9 +256,7 @@ function stampPublication(a: DemoArticle, f: ArticleChanges) {
   else if (
     f.cover_image ||
     f.photos?.some((p) => used.has(p.name) && !a.photos.includes(p)) ||
-    text.some(
-      (k) => f[k] !== undefined && comparable(f[k]) !== comparable(a[k]),
-    )
+    differs(a, f, TEXT)
   )
     a.edited_at = now;
 }
@@ -232,6 +282,7 @@ const writeOut = (a: DemoArticle) => ({
   category_id: a.category_id,
   status: a.status,
   is_featured: a.is_featured,
+  version: a.version,
 });
 
 /** Throttle de view por slug (o backend usa LocMem de 5 min por IP). */
@@ -292,6 +343,7 @@ export const articleHandlers = [
         'articles.manage_own',
         'articles.edit_others',
         'articles.delete_others',
+        'articles.review',
       ],
     });
     if (auth.error) return auth.error;
@@ -301,13 +353,15 @@ export const articleHandlers = [
       total: seen.length,
       draft: drafts,
       published: seen.length - drafts,
+      // As propostas e os pedidos entram na demo com as telas (13b).
+      ...(demoDb.can(auth.user, 'articles.review') && { awaiting: 0 }),
     });
   }),
 
   route('post', '/articles/', async ({ request }) => {
     const auth = authenticate({ needs: 'articles.create' });
     if (auth.error) return auth.error;
-    const result = validateWrite(await readBody(request), null);
+    const result = validateWrite(await readBody(request), null, auth.user);
     if (result.error) return result.error;
     const f = result.fields;
     const now = demoDb.nowIso();
@@ -330,6 +384,7 @@ export const articleHandlers = [
       updated_at: now,
       republished_at: null,
       edited_at: null,
+      version: 1,
       photos: f.photos ?? [],
     };
     demoDb.state.articles.push(article);
@@ -346,12 +401,18 @@ export const articleHandlers = [
     'patch',
     '/articles/:slug/',
     async ({ params, request }) => {
-      const found = writable(params.slug, 'articles.edit_others');
+      const body = await readBody(request);
+      const found = writable(
+        params.slug,
+        'articles.edit_others',
+        onlyMarks(body),
+      );
       if (found.error) return found.error;
       const a = found.article;
-      const result = validateWrite(await readBody(request), a);
+      const result = validateWrite(body, a, found.user);
       if (result.error) return result.error;
       const f = result.fields;
+      stampVersion(a, f);
       stampPublication(a, f);
       Object.assign(a, f);
       a.updated_at = demoDb.nowIso();

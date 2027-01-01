@@ -300,6 +300,12 @@ describe('artigos e categorias', () => {
     expect(data).toEqual({ total: 14, draft: 2, published: 12 });
   });
 
+  it('o que espera aprovação só vai no resumo de quem decide', async () => {
+    await loginAs(ADMIN);
+    const { data } = await articleService.summary();
+    expect(data.awaiting).toBe(0);
+  });
+
   it('filtra por categoria e busca no texto', async () => {
     const musica = await articleService.list({ category__slug: 'música' });
     expect(musica.data.count).toBe(3);
@@ -346,8 +352,8 @@ describe('artigos e categorias', () => {
     );
   });
 
-  it('editor cria artigo (multipart) com slug unicode e vira destaque único', async () => {
-    await loginAs(EDITOR);
+  it('cria artigo (multipart) com slug unicode e vira destaque único', async () => {
+    await loginAs(ADMIN);
     const cover = new File([new Uint8Array([9])], 'capa.jpg', {
       type: 'image/jpeg',
     });
@@ -392,6 +398,52 @@ describe('artigos e categorias', () => {
     const back = await patch({ status: 'published' });
     expect(back.republished_at).toBeTruthy();
     expect(back.published_at).toBe(published_at);
+  });
+
+  it('a versão só sobe quando a matéria muda de verdade', async () => {
+    await loginAs(ADMIN);
+    const a = demoDb.state.articles.find((x) => x.status === 'published')!;
+    const save = async (
+      fields: Parameters<typeof articleService.update>[1],
+    ) => {
+      const { data } = await articleService.update(a.slug, fields);
+      expect((await articleService.get(a.slug)).data.version).toBe(
+        data.version,
+      );
+      return data.version;
+    };
+    expect(await save({ title: a.title, body: a.body })).toBe(1);
+    expect(await save({ is_featured: !a.is_featured })).toBe(1);
+    expect(await save({ title: 'Outro título' })).toBe(2);
+    expect(await save({ category_id: null, status: 'draft' })).toBe(3);
+    const photo = new File(['x'], 'palco.jpg', { type: 'image/jpeg' });
+    expect(await save({ new_photos: [photo] })).toBe(4);
+    const created = await articleService.create({ title: 'Ideia', version: 9 });
+    expect(created.data.version).toBe(1);
+  });
+
+  it('salvar por cima de uma versão que a pessoa não viu é recusado', async () => {
+    await loginAs(ADMIN);
+    const a = demoDb.state.articles.find((x) => x.status === 'published')!;
+    await articleService.update(a.slug, { title: 'De outra aba', version: 1 });
+    const res = await failure(
+      articleService.update(a.slug, { title: 'Por cima', version: 1 }),
+    );
+    expect(res).toMatchObject({
+      status: 409,
+      data: {
+        detail:
+          'Esta matéria mudou desde que você a abriu. Recarregue a página para ver a versão atual.',
+      },
+    });
+    expect(a.title).toBe('De outra aba');
+  });
+
+  it('tirar do ar apaga o destaque, para não voltar sem ninguém pedir', async () => {
+    await loginAs(ADMIN);
+    const star = demoDb.state.articles.find((a) => a.is_featured)!;
+    await articleService.update(star.slug, { status: 'draft' });
+    expect(star.is_featured).toBe(false);
   });
 
   it('rascunho perde a capa e a categoria quando elas vão vazias', async () => {

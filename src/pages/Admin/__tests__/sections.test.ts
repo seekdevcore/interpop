@@ -25,6 +25,7 @@ describe('seções do Painel', () => {
     ['articles.manage_own', ['publicacoes']],
     ['articles.edit_others', ['publicacoes']],
     ['articles.delete_others', ['publicacoes']],
+    ['articles.review', ['publicacoes']],
     ['metrics.view', ['metricas']],
     ['bans.request', []],
     ['users.view_email', []],

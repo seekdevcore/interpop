@@ -247,7 +247,8 @@ def test_unknown_category_is_refused(api, complete):
 
 # ── Destaque (fatia 12b) ─────────────────────────────────────────────────────
 
-def test_featured_draft_waits_to_be_published(api, make_article, editor_user):
+def test_featured_draft_waits_to_be_published(api, make_article, editor_user, allow):
+    allow('editor', 'articles.review')
     on_air = make_article(editor_user, title='No ar', is_featured=True)
     draft = make_article(editor_user, status='draft', title='Rascunho')
 

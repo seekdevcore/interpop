@@ -284,7 +284,7 @@
 12. **PR #30 main 1 ahead de develop** (resolvido em `1205f6b`). Pull antes de criar branch para evitar diff fantasma.
 13. **Repo transferido de `GabeMarques-Intetsu` → `seekdevcore`** — remote local pode estar desatualizado, funciona via redirect mas atualize `git remote set-url`.
 14. **Cache do search invalida com `cache.clear()` global em LocMem** (`apps/search/cache.py:131`). Em prod sem Redis = catástrofe de hit rate.
-15. **`is_featured` único** — `apps/articles/models.py:78-92` faz update em massa para desmarcar outros. Side effect silencioso ao salvar.
+15. **`is_featured` único** — `Article.save()` faz update em massa para desmarcar as outras no ar. Side effect silencioso ao salvar. No PostgreSQL, uma trava põe as trocas em fila (ADR-052); `QuerySet.update()` pula tudo isso.
 16. **`AuditLog` guarda a escrita feita no Django admin**, mas só método, caminho, status, pessoa e IP. O que mudou em cada campo está no `LogEntry` nativo.
 17. **`AuditLog.user_agent` truncado em 500 chars** — `apps/audit/middleware.py:82`. UA realmente longos (alguns bots Apple) ficam mutilados — pode atrapalhar fingerprint.
 18. **`OG middleware` intercepta `/noticia/<slug>` para crawlers sociais** — `apps/articles/og_middleware.py`. Confundir-se ao debugar response: testar com `User-Agent: WhatsApp` ≠ teste regular.
@@ -303,7 +303,7 @@
 | App          | Status     | Débitos identificados                                                                                                                                                                                                                        |
 | ------------ | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `users`      | ✅ Estável | S-02 (JWT_SIGNING_KEY fallback `SECRET_KEY`); S-04 (sem 2FA); S-08 (sem `cycle_key` pós-login).                                                                                                                                              |
-| `articles`   | 🟡 OK      | S-01 (body não sanitizado backend); S-06/P-01 (view_count bucket vaza entre workers); D-07 (lógica em view, não service); `is_featured` race em multi-save concorrente mitigado por `transaction.atomic` mas vale auditar.                   |
+| `articles`   | 🟡 OK      | S-01 (body não sanitizado backend); S-06/P-01 (view_count bucket vaza entre workers); D-07 (lógica em view, não service).                                                                                                                    |
 | `comments`   | 🟡 OK      | S-01 (content não sanitizado); D-04 (índice redundante `CommentLike`); soft-delete cleanup policy não documentada (sem cron de purge de `is_deleted=True` antigo).                                                                           |
 | `moderation` | 🟡 OK      | BanRequest workflow precisa runbook de "como editor solicita ban → admin aprova"; risco de queue sem SLA visível.                                                                                                                            |
 | `newsletter` | 🟡 OK      | Bounce handling Sprint 3+ ainda manual (ADR-004); sem webhook SendGrid configurado.                                                                                                                                                          |
@@ -321,7 +321,7 @@ Estes são padrões que existem **hoje** no codebase mas **não** devem ser usad
 3. **`models.TextField()` sem `max_length`** — `Article.body` (`models.py:34`) não tem cap. Atacante envia 100MB. Mitigado por `DATA_UPLOAD_MAX_MEMORY_SIZE = 10MB` (`base.py:250`), mas defesa única por config global. Adicionar cap explícito por field.
 4. **`get_client_ip(request)` com fallback `'0.0.0.0'`** — `apps/articles/views.py:112`. Significa: clientes sem IP detectável compartilham UM bucket. Cuidar ao usar — não é unique-per-client em todos cenários.
 5. **Comentários em código com instrução negativa ("NÃO use X")** — `apps/search/views.py:17-18` diz "NÃO usar `.extra()`". Comentário é educativo mas frágil — gate via semgrep/bandit é mais durável.
-6. **Imports circulares evitados via import-dentro-de-função** — `apps/articles/models.py:79` faz `from django.db import transaction` dentro de `save()`. Funciona mas oculta dependência. Refactor: top-of-file + reorganização.
+6. ~~**Import dentro de função sem necessidade**, em `Article.save()`.~~ Resolvido em 2027-01-01: o import foi para o topo do arquivo.
 
 ## Áreas onde "ler primeiro, mudar depois"
 

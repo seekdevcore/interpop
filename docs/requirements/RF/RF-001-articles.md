@@ -16,9 +16,19 @@
 >
 > O corpo aceita comandos para título, negrito, itálico, citação com autoria, link, vídeo do YouTube ou do Vimeo e foto com legenda. Cada matéria tem uma biblioteca de até 5 fotos, sem contar a capa, e o sistema tira delas e da capa a localização e os dados da câmera ([ADR-062](../../planning/adrs/ADR-062-biblioteca-de-fotos-da-materia.md)).
 
+### Subseção §aprovações
+
+> Quem escreve publica a própria matéria sem pedir licença. Duas coisas dependem de aprovação: mudar matéria de outra pessoa e pôr uma matéria no destaque da home. Aprova quem tem "Aprovar alterações e destaques" (no início: `admin` e `dev`), e ninguém aprova a própria proposta ([ADR-052](../../planning/adrs/ADR-052-aprovacoes-editoriais.md)).
+>
+> **Proposta de alteração**: quem não pode editar a matéria de outra pessoa manda uma proposta para o título, o resumo, o corpo, a categoria ou a legenda da capa. O que está no ar só muda com a aprovação. Se a matéria mudar antes disso, a proposta fica desatualizada e precisa ser refeita. Recusar exige motivo.
+>
+> **Pedido de destaque**: o autor pede o destaque da própria matéria, que já precisa estar no ar. O pedido vale 7 dias. Aprovado, a matéria toma o lugar da que estava em destaque.
+>
+> Cada matéria no ar guarda o histórico do que mudou, de quem escreveu e de quem decidiu, e só a equipe o vê. Quem salva a partir de uma tela antiga é avisado, e nada é gravado por cima do texto mais novo.
+
 ### Subseção §leitura
 
-> Qualquer leitor (anônimo ou autenticado) acessa o artigo via URL pública no formato `/noticia/<slug-humano>`. O slug aceita acentuação portuguesa (`/noticia/o-novo-disco-da-céu`). Só vê rascunho, na lista ou pelo endereço, quem tem "Criar publicações e ver rascunhos" (no início: `editor`, `admin` e `dev`) ou, sem ela, o próprio autor que pode editar as suas. Para os demais, o endereço de um rascunho responde "não encontrado" ([ADR-054](../../planning/adrs/ADR-054-permissoes-editaveis-no-site.md)).
+> Qualquer leitor (anônimo ou autenticado) acessa o artigo via URL pública no formato `/noticia/<slug-humano>`. O slug aceita acentuação portuguesa (`/noticia/o-novo-disco-da-céu`). Só vê rascunho, na lista ou pelo endereço, quem tem "Criar publicações e ver rascunhos" (no início: `editor`, `admin` e `dev`) ou "Aprovar alterações e destaques" e, sem nenhuma das duas, o próprio autor que pode editar as suas. Para os demais, o endereço de um rascunho responde "não encontrado" ([ADR-054](../../planning/adrs/ADR-054-permissoes-editaveis-no-site.md)).
 
 ### Subseção §view_count
 
@@ -41,12 +51,13 @@ Interpop é um veículo editorial brasileiro de análise crítica de Soft Power 
 Por que cada subseção existe:
 
 - **§publicação**: editor precisa de fluxo de rascunho → publicado para permitir revisão antes do leitor ver. Sem isso, todo erro de digitação vira erro público.
+- **§aprovações**: um texto assinado não muda sem que alguém responsável veja, e o destaque da home é um só, disputado por toda a equipe. O histórico mostra quem mudou o quê.
 - **§leitura**: URL humana (`/noticia/a-nova-hegemonia-coreana`) é melhor para SEO, compartilhamento e memorização do que `/articles/uuid/`. Acentuação portuguesa importa porque o público é brasileiro e títulos editoriais brasileiros têm acento.
 - **§view_count**: KPI editorial mais usado pelo time é "mais lidos da semana". Contagem inflada por F5 do próprio autor invalida o ranking.
 - **§OG-meta**: 60-80% do tráfego de artigos editoriais brasileiros vem de redes sociais (Twitter/X + WhatsApp). Cartão social pobre = cliques perdidos.
 - **§categorias-fixas**: editorias são identidade de marca. Tag livre cria caos taxonômico (sinônimos, plurais, capitalização) e dilui SEO.
 
-**Implicação de produto**: este RF é a **fundação editorial** — qualquer Sprint que toque artigos deve preservar todos os 5 sub-comportamentos sem regressão.
+**Implicação de produto**: este RF é a **fundação editorial** — qualquer Sprint que toque artigos deve preservar todos os 6 sub-comportamentos sem regressão.
 
 ---
 
@@ -62,13 +73,13 @@ Este requisito é executado pelos seguintes Epics e Features:
 
 ## Requisitos Não-Funcionais que limitam este RF
 
-| RNF                                            | Limite imposto                                                                                                                                                                  |
-| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [RNF-perf](../RNF/RNF-perf.md)                 | Listing público p95 ≤ 200ms server (cobre índice `(status, -published_at)` em `articles`); LCP/INP/CLS dentro dos gates                                                         |
-| [RNF-security](../RNF/RNF-security.md)         | `ArticleAccess` (com os valores iniciais do ADR-054, editor X não toca artigo de editor Y); escape XSS no boundary do `body` (defesa em camada única documentada — débito S-01) |
-| [RNF-a11y](../RNF/RNF-a11y.md)                 | Página de artigo passa WCAG 2.2 AA; landmarks corretos (`<article>`, `<main>`, `<aside>`); contraste em legenda de capa                                                         |
-| [RNF-lgpd](../RNF/RNF-lgpd.md)                 | IP do leitor usado apenas como chave de bucket anti-abuse (5 min TTL); não persistido em log de leitura                                                                         |
-| [RNF-availability](../RNF/RNF-availability.md) | Crawler social tem código próprio — middleware funciona mesmo com SPA quebrada; sitemap.xml e robots.txt servidos dinamicamente                                                 |
+| RNF                                            | Limite imposto                                                                                                                                                                                                |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [RNF-perf](../RNF/RNF-perf.md)                 | Listing público p95 ≤ 200ms server (cobre índice `(status, -published_at)` em `articles`); LCP/INP/CLS dentro dos gates                                                                                       |
+| [RNF-security](../RNF/RNF-security.md)         | `ArticleAccess` (com os valores iniciais do ADR-054, editor X não muda artigo de editor Y, só propõe a mudança; ADR-052); escape XSS no boundary do `body` (defesa em camada única documentada — débito S-01) |
+| [RNF-a11y](../RNF/RNF-a11y.md)                 | Página de artigo passa WCAG 2.2 AA; landmarks corretos (`<article>`, `<main>`, `<aside>`); contraste em legenda de capa                                                                                       |
+| [RNF-lgpd](../RNF/RNF-lgpd.md)                 | IP do leitor usado apenas como chave de bucket anti-abuse (5 min TTL); não persistido em log de leitura                                                                                                       |
+| [RNF-availability](../RNF/RNF-availability.md) | Crawler social tem código próprio — middleware funciona mesmo com SPA quebrada; sitemap.xml e robots.txt servidos dinamicamente                                                                               |
 
 ---
 
@@ -92,8 +103,9 @@ Detalhe completo em [`docs/planning/Improvement-system.md`](../../planning/Impro
 - **ADR-002** — Tags livres deferidas: vocabulário editorial fica restrito a 5 editorias canônicas (justifica §categorias-fixas)
 - **ADR-009** — Newsletter via Celery. Desde a **ADR-059**, publicar não manda e-mail: a matéria entra no resumo semanal
 - **ADR-010** — Prefixo `/api/v1/` em todos os endpoints REST (justifica `GET /api/v1/articles/` vs URL pública `/noticia/<slug>`)
-- **ADR-012** — `transaction.atomic` em saves com side-effect múltiplo: garante invariante "apenas 1 matéria no ar em destaque" (`Article.save()`)
+- **ADR-012** — `transaction.atomic` em saves com side-effect múltiplo: garante invariante "apenas 1 matéria no ar em destaque" (`Article.save()`). Desde a ADR-052, uma trava do PostgreSQL cobre também duas trocas no mesmo instante
 - **ADR-014** — JSON estruturado no `body` deferido (justifica fora-de-escopo "corpo estruturado")
+- **ADR-052** — Aprovações editoriais: proposta de alteração, pedido de destaque, versão e histórico (justifica §aprovações)
 - **ADR-061** — Sintaxe do corpo e regras de rascunho e publicação (justifica §publicação)
 - **ADR-062** — Biblioteca de fotos da matéria (justifica §publicação)
 - **ADR-018** — `SearchIndex` mantido por trigger PL/pgSQL e não por signal (CQRS-lite — `articles` é write model, `search` é read projection)
@@ -112,6 +124,7 @@ Detalhe completo em [`docs/planning/Improvement-system.md`](../../planning/Impro
 | 2027-01-01 | Editor novo: seções, prévia ao lado, salvar rascunho, erros por linha, barra de comandos, guia e cópia neste navegador; endereço refeito na primeira publicação; destaque de rascunho espera a publicação |
 | 2027-01-01 | Biblioteca de mídia: até 5 fotos por matéria, citadas no texto pelo nome do arquivo, com legenda obrigatória e regravadas pelo servidor (ADR-062)                                                         |
 | 2027-01-01 | Capa regravada pelo servidor, sem os dados da câmera, em JPG, PNG ou WebP de até 10 MB; GIF deixa de ser aceito (ADR-062)                                                                                 |
+| 2027-01-01 | Aprovações editoriais no servidor: proposta de alteração, pedido de destaque, histórico e aviso ao salvar de tela antiga (ADR-052). As telas vêm na fatia seguinte                                        |
 
 ---
 

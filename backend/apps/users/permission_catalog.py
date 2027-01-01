@@ -35,6 +35,7 @@ ARTICLES_CREATE        = 'articles.create'
 ARTICLES_MANAGE_OWN    = 'articles.manage_own'
 ARTICLES_EDIT_OTHERS   = 'articles.edit_others'
 ARTICLES_DELETE_OTHERS = 'articles.delete_others'
+ARTICLES_REVIEW        = 'articles.review'
 PANEL_ACCESS           = 'panel.access'
 METRICS_VIEW           = 'metrics.view'
 PERMISSIONS_MANAGE     = 'permissions.manage'
@@ -74,6 +75,7 @@ GROUPS = (
         ARTICLES_MANAGE_OWN:    Permission('Editar e excluir as próprias publicações', STAFF),
         ARTICLES_EDIT_OTHERS:   Permission('Editar publicações de outras pessoas', ADMINS),
         ARTICLES_DELETE_OTHERS: Permission('Excluir publicações de outras pessoas', ADMINS),
+        ARTICLES_REVIEW:        Permission('Aprovar alterações e destaques', ADMINS),
     }),
     Group('admin', 'Administração', 'Acesso às telas do Painel.', {
         PANEL_ACCESS:           Permission('Entrar no Painel', STAFF),

@@ -5,6 +5,9 @@ import userEvent from '@testing-library/user-event';
 import { axe } from 'vitest-axe';
 import articleService from '@/services/articleService';
 import type { PermissionCode } from '@/services/permissionService';
+import { initialPermissions } from '@/test/auth';
+import { readDraftCopy } from '@/utils/draftCopy';
+import type { ArticleForm } from '../form';
 import {
   acceptSaves,
   BODY,
@@ -35,6 +38,7 @@ vi.mock('@/services/articleService', () => ({
 }));
 
 const user = userEvent.setup();
+const EDITOR = initialPermissions('editor');
 const { create, update } = vi.mocked(articleService);
 const GLYPH = /\p{Extended_Pictographic}|[←↪✕]/u;
 
@@ -87,10 +91,17 @@ describe('A tela', () => {
   });
 
   it('a caixa de destaque diz em uma linha o que faz', () => {
+    enter('ana', [...EDITOR, 'articles.review']);
     openEditor();
     expect(
       screen.getByRole('checkbox', { name: 'Destacar na home' }),
     ).toHaveAccessibleDescription('Vira a matéria principal.');
+  });
+
+  it('a caixa de destaque só aparece para quem pode marcar', () => {
+    openEditor();
+    expect(field('Categoria *')).toBeVisible();
+    expect(screen.queryByText('Destacar na home')).toBeNull();
   });
 
   it('a capa e a legenda ficam juntas, no quadro da capa', () => {
@@ -465,6 +476,50 @@ describe('Publicar', () => {
   });
 });
 
+describe('O que vai na gravação', () => {
+  beforeEach(() => acceptSaves({ status: 'draft' }));
+
+  it('a versão aberta vai junto, e a da resposta vale na gravação seguinte', async () => {
+    await openArticle({ status: 'draft', version: 4 });
+    type(TITLE, 'Primeira mudança');
+    await user.click(button('Salvar rascunho'));
+    await screen.findByText('Rascunho salvo');
+    type(TITLE, 'Segunda mudança');
+    await user.click(button('Salvar rascunho'));
+    await waitFor(() => expect(update).toHaveBeenCalledTimes(2));
+    expect(update.mock.calls.map(([, sent]) => sent.version)).toEqual([4, 5]);
+  });
+
+  it('matéria nova vai sem versão; depois de criada, com a da resposta', async () => {
+    openEditor();
+    type(TITLE, 'Ideia');
+    await user.click(button('Salvar rascunho'));
+    await screen.findByText('Rascunho salvo');
+    expect(create.mock.calls[0][0].version).toBeUndefined();
+    type(TITLE, 'Ideia melhor');
+    await user.click(button('Salvar rascunho'));
+    await waitFor(() => expect(update).toHaveBeenCalledOnce());
+    expect(update.mock.calls[0][1].version).toBe(1);
+  });
+
+  it('o destaque só vai quando a pessoa mexe nele: a tela pode estar velha', async () => {
+    enter('ana', [...EDITOR, 'articles.review']);
+    await openArticle({ status: 'draft', is_featured: true });
+    type(TITLE, 'Outro título');
+    await user.click(button('Salvar rascunho'));
+    await screen.findByText('Rascunho salvo');
+    await user.click(
+      screen.getByRole('checkbox', { name: 'Destacar na home' }),
+    );
+    await user.click(button('Salvar rascunho'));
+    await waitFor(() => expect(update).toHaveBeenCalledTimes(2));
+    expect(update.mock.calls.map(([, sent]) => sent.is_featured)).toEqual([
+      undefined,
+      false,
+    ]);
+  });
+});
+
 describe('Erros do corpo', () => {
   beforeEach(() => acceptSaves());
   const WRONG = 'Oi 🎤🎬\n\n\\negrito{a}\n\nFim \\textbf{sem fechar';
@@ -620,5 +675,19 @@ describe('Erros do servidor', () => {
     expect(alert).toHaveTextContent('HTTP 500');
     expect(within(alert).queryByRole('list')).toBeNull();
     await waitFor(() => expect(alert).toHaveFocus());
+  });
+
+  it('a matéria mudou enquanto estava aberta: diz por quê e guarda o texto', async () => {
+    const detail =
+      'Esta matéria mudou desde que você a abriu. Recarregue a página para ver a versão atual.';
+    await openArticle();
+    update.mockRejectedValue({ response: { status: 409, data: { detail } } });
+    type(TITLE, 'O que eu escrevi');
+    await user.click(button('Salvar alterações'));
+    expect(await screen.findByRole('alert')).toHaveTextContent(detail);
+    expect(field(TITLE)).toHaveValue('O que eu escrevi');
+    expect(readDraftCopy<ArticleForm>('ana', '7')?.form.title).toBe(
+      'O que eu escrevi',
+    );
   });
 });

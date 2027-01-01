@@ -48,6 +48,8 @@ export interface ApiArticle {
    *  ar. Só na detail view. `published_at` é sempre a primeira publicação. */
   republished_at?: string | null;
   edited_at?: string | null;
+  /** Sobe a cada mudança da matéria (ADR-052). Só na detail view. */
+  version?: number;
 }
 
 // ApiComment vive em commentService.ts (versão completa com replies, likes,
@@ -59,6 +61,8 @@ export interface ArticleSummary {
   total: number;
   published: number;
   draft: number;
+  /** Propostas e pedidos de destaque em aberto. Só para quem decide. */
+  awaiting?: number;
 }
 
 /** O rascunho só precisa do título; o servidor cobra o resto ao publicar. */
@@ -68,7 +72,10 @@ export interface ArticleWritePayload {
   body?: string;
   category_id?: number | null;
   status?: 'draft' | 'published';
+  /** Sem `articles.review` o servidor ignora. */
   is_featured?: boolean;
+  /** A que a pessoa abriu. Se já houver outra, o servidor recusa (409). */
+  version?: number;
   cover_image?: File | null;
   cover_caption?: string;
   /** O nome do arquivo é o nome da foto no corpo. */
@@ -90,6 +97,7 @@ export type SavedArticle = Pick<
   | 'photos'
   | 'status'
   | 'is_featured'
+  | 'version'
 >;
 
 // ── Cache de categorias ───────────────────────────────────────────────

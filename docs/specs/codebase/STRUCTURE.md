@@ -11,7 +11,7 @@ backend/
 ├── apps/
 │   ├── users/        # Auth (JWT cookie httpOnly), roles dev/admin/editor/user, reset/change senha
 │   ├── images.py     # Regrava toda imagem enviada (foto de perfil, capa e fotos da matéria), sem EXIF
-│   ├── articles/     # Article + Category + ArticlePhoto, slug unicode, sitemap.xml, robots.txt, OG crawler middleware
+│   ├── articles/     # Article + Category + ArticlePhoto, histórico e aprovações (ArticleVersion, FeatureRequest), slug unicode, sitemap.xml, robots.txt, OG crawler middleware
 │   ├── comments/     # Comment (threaded 1 nível) + CommentLike, soft-delete
 │   ├── moderation/   # Ban direto (admin) + BanRequest (editor solicita → admin decide), email assíncrono
 │   ├── newsletter/   # NewsletterSubscriber + NewsletterEdition, boas-vindas e resumo semanal, templates HTML/TXT

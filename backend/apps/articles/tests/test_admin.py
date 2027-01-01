@@ -293,3 +293,84 @@ def test_admin_page_opens_with_the_form(client, superuser):
     response = client.get(reverse('admin:articles_article_add'))
     assert response.status_code == 200
     assert 'maxlength="120"' in response.content.decode()
+
+
+# ── Versão, histórico e destaque (ADR-052) ───────────────────────────────────
+
+
+@pytest.fixture
+def on_air(make_article, superuser):
+    return make_article(
+        superuser, title='No ar', published_at=timezone.now() - timezone.timedelta(days=1))
+
+
+def _page_data(client, article, **changes):
+    """O que a página de edição envia: o que ela mostrou, com as mudanças de quem edita."""
+    page = client.get(reverse('admin:articles_article_change', args=[article.pk]))
+    assert page.status_code == 200
+    form = page.context['adminform'].form
+    shown = {name: form[name].value() for name in form.fields}
+    data = {
+        name: value for name, value in shown.items()
+        if name != 'cover_image' and value not in (None, False)
+    }
+    for name in ('published_at', 'republished_at', 'edited_at'):
+        value = data.pop(name, None)
+        if value:
+            value = timezone.localtime(value)
+            data |= {f'{name}_0': f'{value:%d/%m/%Y}', f'{name}_1': f'{value:%H:%M:%S}'}
+    return {**data, **changes}
+
+
+def _post(client, article, data):
+    return client.post(reverse('admin:articles_article_change', args=[article.pk]), data)
+
+
+def test_saving_in_the_admin_raises_the_version_and_keeps_the_text(
+    client, superuser, on_air,
+):
+    client.force_login(superuser)
+    response = _post(client, on_air, _page_data(client, on_air, body='Outro corpo'))
+
+    assert response.status_code == 302, response.context['adminform'].form.errors
+    on_air.refresh_from_db()
+    assert (on_air.version, on_air.body) == (2, 'Outro corpo')
+    (line,) = on_air.versions.all()
+    assert (line.status, line.base_version, line.body, line.author) == (
+        'applied', 1, 'Outro corpo', superuser)
+
+
+def test_old_admin_page_does_not_overwrite_the_article(client, superuser, on_air):
+    client.force_login(superuser)
+    old_page = _page_data(client, on_air, body='Da página velha')
+    assert _post(client, on_air, _page_data(client, on_air, body='Do outro')).status_code == 302
+
+    response = _post(client, on_air, old_page)
+
+    assert response.status_code == 200
+    (message,) = response.context['adminform'].form.non_field_errors()
+    assert message.startswith('Esta matéria mudou desde que você a abriu.')
+    on_air.refresh_from_db()
+    assert (on_air.version, on_air.body) == (2, 'Do outro')
+
+
+def test_saving_in_the_admin_outdates_the_proposal(client, superuser, on_air, propose):
+    assert propose(on_air).status_code == 201
+    client.force_login(superuser)
+    _post(client, on_air, _page_data(client, on_air, title='Do admin'))
+    assert on_air.versions.get(title='Título proposto').status == 'outdated'
+
+
+def test_only_who_reviews_features_in_the_admin(client, superuser, on_air, allow):
+    client.force_login(superuser)
+    allow(superuser.role, 'articles.review', allowed=False)
+    data = _page_data(client, on_air, is_featured='on')
+    assert _post(client, on_air, data).status_code == 302
+    on_air.refresh_from_db()
+    assert not on_air.is_featured
+
+    allow(superuser.role, 'articles.review')
+    data = _page_data(client, on_air, is_featured='on')
+    assert _post(client, on_air, data).status_code == 302
+    on_air.refresh_from_db()
+    assert on_air.is_featured

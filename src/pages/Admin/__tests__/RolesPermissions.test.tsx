@@ -76,7 +76,7 @@ beforeEach(() => {
 });
 
 describe('Papéis e permissões — aba Geral', () => {
-  // [Dev, Administrador, Editor, Leitor], os valores iniciais do ADR-054.
+  // [Dev, Administrador, Editor, Leitor], os valores iniciais dos ADR-054 e 052.
   const INITIAL: [string, number[]][] = [
     ['Comentar e curtir', [1, 1, 1, 1]],
     ['Excluir o próprio comentário', [1, 1, 1, 1]],
@@ -91,12 +91,13 @@ describe('Papéis e permissões — aba Geral', () => {
     ['Editar e excluir as próprias publicações', [1, 1, 1, 0]],
     ['Editar publicações de outras pessoas', [1, 1, 0, 0]],
     ['Excluir publicações de outras pessoas', [1, 1, 0, 0]],
+    ['Aprovar alterações e destaques', [1, 1, 0, 0]],
     ['Entrar no Painel', [1, 1, 1, 0]],
     ['Ver métricas', [1, 1, 0, 0]],
     ['Gerenciar permissões', [1, 1, 0, 0]],
   ];
 
-  it('mostra as 16 permissões em três grupos, uma coluna por cargo', async () => {
+  it('mostra as 17 permissões em três grupos, uma coluna por cargo', async () => {
     await open('dev');
     expect(
       screen.getAllByRole('columnheader').map((cell) => cell.textContent),
@@ -106,7 +107,7 @@ describe('Papéis e permissões — aba Geral', () => {
         screen.getByRole('rowheader', { name: new RegExp(`^${group}`) }),
       ).toBeInTheDocument();
 
-    // uma busca só: 64 `getByRole` passam do tempo na máquina carregada
+    // uma busca só: 68 `getByRole` passam do tempo na máquina carregada
     const cells = within(screen.getByRole('table')).getAllByRole('button');
     const roles = ['Dev', 'Administrador', 'Editor', 'Leitor'];
     expect(
@@ -318,16 +319,16 @@ describe('Papéis e permissões — uma aba por cargo', () => {
     expect(
       within(panel).getByRole('heading', { level: 3, name: 'Editor' }),
     ).toBeInTheDocument();
-    expect(panel).toHaveTextContent(/7\s*de 16 permissões/);
+    expect(panel).toHaveTextContent(/7\s*de 17 permissões/);
     expect(
       within(panel)
         .getAllByRole('heading', { level: 4 })
         .map((heading) => heading.textContent),
     ).toEqual(['Comunidade', 'Publicações', 'Administração']);
-    expect(within(panel).getAllByRole('button')).toHaveLength(16);
+    expect(within(panel).getAllByRole('button')).toHaveLength(17);
 
     await user.click(toggle('Ver métricas: Editor'));
-    await waitFor(() => expect(panel).toHaveTextContent(/8\s*de 16/));
+    await waitFor(() => expect(panel).toHaveTextContent(/8\s*de 17/));
 
     await user.click(tab('Geral'));
     expect(pressed('Ver métricas: Editor')).toBe(true);
@@ -375,13 +376,13 @@ describe('Papéis e permissões — sem "Entrar no Painel"', () => {
     await user.click(tab('Editor'));
     const panel = screen.getByRole('tabpanel', { name: 'Editor' });
     // Só conta o que vale: 7 iniciais, menos o Painel e as duas acima.
-    expect(panel).toHaveTextContent(/4\s*de 16 permissões/);
+    expect(panel).toHaveTextContent(/4\s*de 17 permissões/);
     expect(
       toggle('Solicitar banimento de leitor ou editor: Editor').closest('li'),
     ).toHaveTextContent(NOTE);
 
     await user.click(toggle('Entrar no Painel: Editor'));
-    await waitFor(() => expect(panel).toHaveTextContent(/7\s*de 16/));
+    await waitFor(() => expect(panel).toHaveTextContent(/7\s*de 17/));
     expect(document.querySelector('.admin-perms__inactive')).toBeNull();
   });
 });

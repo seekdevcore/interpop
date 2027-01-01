@@ -406,10 +406,11 @@ def test_changing_what_the_reader_sees_marks_the_edition(
 
 
 def test_saving_without_changing_the_text_is_not_an_edition(
-    make_article, editor_user, patch_article, last_week,
+    make_article, editor_user, patch_article, last_week, allow,
 ):
     """O editor do site manda o formulário inteiro, e o navegador troca `\n` por
     `\r\n` no multipart. Destaque e editoria também não mudam o texto."""
+    allow('editor', 'articles.review')
     article = make_article(
         editor_user, published_at=last_week, body='Um.\n\nDois.', cover_caption='Foto: X',
     )

@@ -100,15 +100,15 @@ em <50ms. UptimeRobot bate por minuto; smoke test do deploy também usa.
 
 ### §2.1 Tabela-resumo
 
-| App          | Responsabilidade (1 frase)                                                                                                   | Modelos principais                                                  | Endpoints públicos                                                                                                                                                 |
-| ------------ | ---------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `users`      | Identidade, auth, roles, permissions canônicas, password reset, token blacklist.                                             | `User` (`models.py:12`), `PasswordResetToken` (`:110`)              | `/api/v1/auth/login/`, `/logout/`, `/register/`, `/refresh/`, `/me/`, `/me/password/`, `/password-reset/`, `/password-reset/confirm/`, `/users/`, `/users/<uuid>/` |
-| `articles`   | Conteúdo editorial: artigos, categorias, view_count bucket, sitemap/robots, OG middleware.                                   | `Article` (`models.py:25`), `Category` (`:7`)                       | `/api/v1/categories/`, `/articles/`, `/articles/<uslug:slug>/`, `/articles/<slug>/view/`                                                                           |
-| `comments`   | Comentários encadeados (`parent_id`), likes, soft-delete.                                                                    | `Comment` (`models.py:6`), `CommentLike` (`:51`)                    | `/api/v1/articles/<slug>/comments/`, `/comments/<uuid>/`, `/comments/<uuid>/like/`                                                                                 |
-| `moderation` | Banimento direto (admin) + `BanRequest` (editor solicita, admin decide).                                                     | `BanRequest` (`models.py:6`), `Ban` (`:65`)                         | `/api/v1/moderation/bans/`, `/bans/<uuid>/`, `/ban-requests/`, `/ban-requests/<uuid>/decide/`                                                                      |
-| `newsletter` | Inscrição + welcome + resumo semanal agendado (Celery beat, ADR-059), unsubscribe via token.                                 | `NewsletterSubscriber` (`models.py:5`), `NewsletterEdition` (`:23`) | `/api/v1/newsletter/subscribe/`, `/newsletter/unsubscribe/`                                                                                                        |
-| `audit`      | Request-id, AuditLog, security headers, `/healthz/`, `AdminMetricsView` (read-model agregado), Sentry init, `get_client_ip`. | `AuditLog` (`models.py:5`)                                          | `/api/v1/admin/metrics/`, `/healthz/`, `/sitemap.xml`-mount-helper                                                                                                 |
-| `search`     | Read-projection full-text (CQRS leve, ADR-016) sobre Article. Trigger Postgres mantém `SearchIndex`.                         | `SearchIndex` (`models.py:28`), `SearchLog` (`:71`)                 | `/api/v1/search/articles/`                                                                                                                                         |
+| App          | Responsabilidade (1 frase)                                                                                                   | Modelos principais                                                                      | Endpoints públicos                                                                                                                                                                                                                                                       |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `users`      | Identidade, auth, roles, permissions canônicas, password reset, token blacklist.                                             | `User` (`models.py:12`), `PasswordResetToken` (`:110`)                                  | `/api/v1/auth/login/`, `/logout/`, `/register/`, `/refresh/`, `/me/`, `/me/password/`, `/password-reset/`, `/password-reset/confirm/`, `/users/`, `/users/<uuid>/`                                                                                                       |
+| `articles`   | Conteúdo editorial: artigos, categorias, aprovações editoriais (ADR-052), view_count bucket, sitemap/robots, OG middleware.  | `Article`, `Category`, `ArticlePhoto`, `ArticleVersion`, `FeatureRequest` (`models.py`) | `/api/v1/categories/`, `/articles/`, `/articles/<uslug:slug>/`, `/articles/<slug>/view/`, `/article-summary/`, `/articles/<slug>/proposals/`, `/articles/<slug>/history/`, `/articles/<slug>/feature-request/`, `/article-versions/<uuid>/`, `/feature-requests/<uuid>/` |
+| `comments`   | Comentários encadeados (`parent_id`), likes, soft-delete.                                                                    | `Comment` (`models.py:6`), `CommentLike` (`:51`)                                        | `/api/v1/articles/<slug>/comments/`, `/comments/<uuid>/`, `/comments/<uuid>/like/`                                                                                                                                                                                       |
+| `moderation` | Banimento direto (admin) + `BanRequest` (editor solicita, admin decide).                                                     | `BanRequest` (`models.py:6`), `Ban` (`:65`)                                             | `/api/v1/moderation/bans/`, `/bans/<uuid>/`, `/ban-requests/`, `/ban-requests/<uuid>/decide/`                                                                                                                                                                            |
+| `newsletter` | Inscrição + welcome + resumo semanal agendado (Celery beat, ADR-059), unsubscribe via token.                                 | `NewsletterSubscriber` (`models.py:5`), `NewsletterEdition` (`:23`)                     | `/api/v1/newsletter/subscribe/`, `/newsletter/unsubscribe/`                                                                                                                                                                                                              |
+| `audit`      | Request-id, AuditLog, security headers, `/healthz/`, `AdminMetricsView` (read-model agregado), Sentry init, `get_client_ip`. | `AuditLog` (`models.py:5`)                                                              | `/api/v1/admin/metrics/`, `/healthz/`, `/sitemap.xml`-mount-helper                                                                                                                                                                                                       |
+| `search`     | Read-projection full-text (CQRS leve, ADR-016) sobre Article. Trigger Postgres mantém `SearchIndex`.                         | `SearchIndex` (`models.py:28`), `SearchLog` (`:71`)                                     | `/api/v1/search/articles/`                                                                                                                                                                                                                                               |
 
 ### §2.2 Matriz de dependência inter-app (evidência: `grep -rn "from apps\." backend/apps/`)
 
@@ -366,9 +366,9 @@ sequenceDiagram
   E->>SPA: submit form em /criar-publicacao
   SPA->>API: POST /api/v1/articles/ {status: 'published', …}
   Note over API: AuditLogMiddleware ENVOLVE este request (POST)
-  API->>API: ArticleListView.create → IsPublisherOrReadOnly OK
+  API->>API: ArticleListView.create → ArticleAccess OK
   API->>API: ArticleWriteSerializer.save()
-  API->>DB: INSERT articles ... status='published'
+  API->>DB: INSERT articles ... status='published'<br/>+ article_versions (histórico, ADR-052)
   Note over Search: post_save Article: invalida search:v1:*
   Search->>Cache: delete_pattern('search:v1:*')
   Note over DB: TRIGGER trg_articles_sync_search<br/>(migration 0003+0005 ENABLE ALWAYS)<br/>UPSERT em search_index<br/>com tsvector ponderado A/B/C
@@ -530,13 +530,14 @@ ORM-level filter exclusivo.
 4. **Cache de busca só é invalidado pelo `search`**. Outros apps
    **não** chamam `search.cache`. Mudança em Article propaga via
    signal próprio do `search`.
-5. **`audit` é o único app autorizado a `INSERT INTO audit_log`**. Via
-   middleware (genérico) ou view própria. Outros apps **não** devem
-   importar `AuditLog`. Verificado: nenhum import cross-app de
-   `AuditLog` em produção.
+5. **A auditoria genérica é do middleware de `audit`**, que engole o
+   próprio erro. Dois apps também gravam `AuditLog` direto: `users` (entrar
+   com Google, ADR-048, e permissões por cargo, ADR-054) e `articles`
+   (`saving.record`, aprovações editoriais, ADR-052). Nas permissões e nas
+   aprovações o registro faz parte da regra: se ele falhar, a ação é
+   desfeita. Um app novo só grava direto se uma ADR pedir.
 6. **`get_client_ip` é canônico em `audit.utils`**. Não reescrever
-   em outro app. `articles/views.py:9` é o único consumer cross-app —
-   precedente correto.
+   em outro app.
 
 ### §6.3 Acoplamentos surpreendentes (achados durante mapeamento)
 

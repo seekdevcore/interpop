@@ -89,6 +89,13 @@ def user_can(user, code: str) -> bool:
     return role_can(user.role, code)
 
 
+def user_can_now(user, code: str) -> bool:
+    """O mesmo, com a conta e as permissões lidas de novo. Para a decisão que
+    esperou a vez numa trava: nesse meio tempo a pessoa pode ter perdido o cargo."""
+    _forget()
+    return user_can(User.objects.filter(pk=user.pk, is_active=True).first(), code)
+
+
 def roles_that_can(code: str) -> list[str]:
     return [role for role in ROLES if role_can(role, code)]
 

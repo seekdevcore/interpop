@@ -45,6 +45,7 @@ INITIAL = {
     'articles.manage_own':    'S s s N',
     'articles.edit_others':   'S s n N',
     'articles.delete_others': 'S s n N',
+    'articles.review':        'S s n N',
     'panel.access':           'S s s N',
     'metrics.view':           'S s n N',
     'permissions.manage':     'S s N N',
@@ -413,6 +414,11 @@ def _probe_delete_other(client, me, them, make_article):
     return client.delete(f'{API}/articles/{make_article(them["editor"]).slug}/')
 
 
+def _probe_mark_featured(client, me, them, make_article):
+    slug = make_article(them['editor']).slug
+    return client.patch(f'{API}/articles/{slug}/', {'is_featured': True}, format='json')
+
+
 def _get(path):
     return lambda client, me, them, make_article: client.get(f'{API}{path}')
 
@@ -434,6 +440,7 @@ EFFECTS = [
     ('articles.manage_own', 'editor', _probe_delete_own, 204),
     ('articles.edit_others', 'editor', _probe_edit_other, 200),
     ('articles.delete_others', 'editor', _probe_delete_other, 204),
+    ('articles.review', 'editor', _probe_mark_featured, 200),
     ('panel.access', 'editor', _get('/auth/users/'), 200),
     ('panel.access', 'editor', _probe_request_ban, 201),
     ('panel.access', 'admin', _get('/admin/metrics/'), 200),

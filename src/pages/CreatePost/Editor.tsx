@@ -92,6 +92,7 @@ export function Editor({ article, focusTitle, onAddress, onNew }: EditorProps) {
   const [user] = useState(currentUser?.id ?? '');
 
   const [today] = useState(() => new Date().toISOString());
+  const canFeature = can('articles.review');
 
   // O que está no servidor.
   const [saved, setSaved] = useState(
@@ -99,6 +100,7 @@ export function Editor({ article, focusTitle, onAddress, onNew }: EditorProps) {
       id: article.id,
       slug: article.slug,
       status: article.status,
+      version: article.version,
       hasCover: Boolean(article.cover_image),
     },
   );
@@ -112,8 +114,13 @@ export function Editor({ article, focusTitle, onAddress, onNew }: EditorProps) {
   const [copy] = useState(() =>
     readDraftCopy<ArticleForm>(user, article?.id ?? null),
   );
+  // Quem não marca o destaque não vê a caixa: a marca da cópia não volta.
+  const recovered = (kept: Partial<ArticleForm>) => ({
+    ...withCopy(base, kept),
+    ...(!canFeature && { is_featured: base.is_featured }),
+  });
   const [offer, setOffer] = useState(
-    copy && !sameForm(withCopy(base, copy.form), base) ? copy : null,
+    copy && !sameForm(recovered(copy.form), base) ? copy : null,
   );
   const [coverLost, setCoverLost] = useState(false);
   const [previewing, setPreviewing] = useState(false);
@@ -285,7 +292,12 @@ export function Editor({ article, focusTitle, onAddress, onNew }: EditorProps) {
       body: form.body.trimEnd(),
       category_id: form.category_id ? Number(form.category_id) : null,
       cover_caption: form.cover_caption.trim(),
-      is_featured: form.is_featured,
+      // Só quando a pessoa mexeu: outra pode ter mudado o destaque desde então.
+      is_featured:
+        canFeature && form.is_featured !== base.is_featured
+          ? form.is_featured
+          : undefined,
+      version: saved?.version,
       cover_image: newCover,
       new_photos: library.files,
       removed_photos: library.removed,
@@ -302,6 +314,7 @@ export function Editor({ article, focusTitle, onAddress, onNew }: EditorProps) {
         id: data.id,
         slug: data.slug,
         status: data.status,
+        version: data.version,
         hasCover: Boolean(data.cover_image),
       });
       // O que foi digitado enquanto salvava continua contando como alteração.
@@ -362,9 +375,9 @@ export function Editor({ article, focusTitle, onAddress, onNew }: EditorProps) {
 
   const answerOffer = (recover: boolean) => {
     if (recover && offer) {
-      const recovered = withCopy(base, offer.form);
-      setForm(recovered);
-      setChecked(recovered.body);
+      const next = recovered(offer.form);
+      setForm(next);
+      setChecked(next.body);
       setCoverLost(offer.hadCover);
       setPhotosLost(offer.hadPhotos);
     } else clear(saved?.id ?? null);
@@ -628,23 +641,25 @@ export function Editor({ article, focusTitle, onAddress, onNew }: EditorProps) {
                     </select>
                   )}
                 </Field>
-                <label className="create-post__toggle">
-                  <input
-                    type="checkbox"
-                    aria-labelledby="post-featured-label"
-                    aria-describedby="post-featured-hint"
-                    checked={form.is_featured}
-                    onChange={(event) =>
-                      change('is_featured', event.target.checked)
-                    }
-                  />
-                  <span>
-                    <strong id="post-featured-label">Destacar na home</strong>
-                    <small id="post-featured-hint">
-                      Vira a matéria principal.
-                    </small>
-                  </span>
-                </label>
+                {canFeature && (
+                  <label className="create-post__toggle">
+                    <input
+                      type="checkbox"
+                      aria-labelledby="post-featured-label"
+                      aria-describedby="post-featured-hint"
+                      checked={form.is_featured}
+                      onChange={(event) =>
+                        change('is_featured', event.target.checked)
+                      }
+                    />
+                    <span>
+                      <strong id="post-featured-label">Destacar na home</strong>
+                      <small id="post-featured-hint">
+                        Vira a matéria principal.
+                      </small>
+                    </span>
+                  </label>
+                )}
               </div>
             </div>
             <CoverField
