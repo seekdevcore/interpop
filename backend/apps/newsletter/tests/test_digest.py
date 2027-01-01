@@ -217,7 +217,11 @@ def test_republished_article_does_not_return_to_the_digest(
     author.role = 'admin'
     author.save()
     now, week = timezone.now(), timedelta(days=7)
-    article = make_article(published_at=now - week)
+    # Com capa e legenda: sem elas a API recusa a republicação (ADR-061).
+    article = make_article(
+        published_at=now - week,
+        cover_image='covers/teste.png', cover_caption='Foto: Teste',
+    )
     client = authed_client_factory(author)
 
     for status in ('draft', 'published'):
