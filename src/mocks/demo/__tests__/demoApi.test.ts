@@ -24,6 +24,7 @@ import {
 import { setupServer } from 'msw/node';
 import type { AxiosError } from 'axios';
 import { demoHandlers } from '@/mocks/handlers';
+import { articleErrors } from '@/mocks/demo/articleRules';
 import { demoDb, DEMO_ACCOUNTS } from '@/mocks/demo/db';
 import articleService from '@/services/articleService';
 import {
@@ -393,28 +394,160 @@ describe('artigos e categorias', () => {
     expect(back.published_at).toBe(published_at);
   });
 
-  // ArticleWriteSerializer: legenda é erro de campo; a capa só é cobrada em
-  // `validate()`, que o DRF não roda enquanto houver erro de campo.
-  it('create exige legenda (campo) e depois capa (validate)', async () => {
-    await loginAs(EDITOR);
-    const base = { title: 'T', excerpt: 'E', body: 'B' };
-    const noCaption = await failure(articleService.create(base));
-    expect(noCaption.data).toEqual({
-      cover_caption: ['A legenda da capa é obrigatória.'],
+  // As mesmas regras de backend/apps/articles/validation.py (ADR-061).
+  describe('rascunho e publicação', () => {
+    const COMPLETE = {
+      title: 'Título',
+      excerpt: 'Resumo',
+      body: 'Corpo',
+      category_id: 5,
+      cover_caption: 'Foto: X',
+      status: 'published' as const,
+    };
+    const complete = () => ({
+      ...COMPLETE,
+      cover_image: new File([new Uint8Array([1])], 'c.jpg', {
+        type: 'image/jpeg',
+      }),
     });
-    const blank = await failure(
-      articleService.create({ ...base, cover_caption: '   ' }),
-    );
-    expect(blank.data).toEqual({
-      cover_caption: [
-        'A legenda da capa é obrigatória (ex.: "Foto: Agência").',
-      ],
+    const onAir = () =>
+      demoDb.state.articles.find((a) => a.status === 'published')!;
+    const draft = () =>
+      demoDb.state.articles.find((a) => a.status === 'draft')!;
+    beforeEach(() => loginAs(ADMIN));
+
+    it('rascunho só precisa do título', async () => {
+      const res = await articleService.create({ title: 'Só o título' });
+      expect(res.status).toBe(201);
+      expect(
+        demoDb.state.articles.find((a) => a.title === 'Só o título'),
+      ).toMatchObject({
+        status: 'draft',
+        excerpt: '',
+        body: '',
+        cover_caption: '',
+        cover_image: null,
+        category_id: null,
+      });
+      const untitled = await failure(
+        articleService.create({ title: '', body: 'B' }),
+      );
+      expect(untitled.status).toBe(400);
+      expect(untitled.data).toEqual({ title: ['O título é obrigatório.'] });
     });
-    const noCover = await failure(
-      articleService.create({ ...base, cover_caption: 'Foto: X' }),
-    );
-    expect(noCover.data).toEqual({
-      cover_image: ['A imagem de capa é obrigatória.'],
+
+    it('rascunho com erro no corpo salva, com o texto como foi digitado', async () => {
+      const body = '\n\\textbf{sem fechar\n';
+      await articleService.update(draft().slug, { body });
+      // O multipart manda `\r\n`, e o servidor também guarda assim.
+      expect(draft().body.replaceAll('\r\n', '\n')).toBe(body);
+    });
+
+    it('publicar sem nada lista tudo o que falta', async () => {
+      const res = await failure(
+        articleService.create({ title: 'T', status: 'published' }),
+      );
+      expect(res.status).toBe(400);
+      expect(res.data).toEqual({
+        excerpt: ['O resumo é obrigatório.'],
+        body: ['O corpo é obrigatório.'],
+        category_id: ['A categoria é obrigatória.'],
+        cover_image: ['A imagem de capa é obrigatória.'],
+        cover_caption: [
+          'A legenda da capa é obrigatória (ex.: "Foto: Agência").',
+        ],
+      });
+    });
+
+    it('publicar com erro no corpo devolve todos, com a linha', async () => {
+      const res = await failure(
+        articleService.create({
+          ...complete(),
+          body: 'Um.\n\n\\file{x}\n\n\\artigo{nao-existe}{veja}',
+        }),
+      );
+      expect(res.status).toBe(400);
+      const errors = res.data.body as string[];
+      expect(errors.map((e) => e.split(':')[0])).toEqual([
+        'Linha 3',
+        'Linha 5',
+      ]);
+    });
+
+    it('a lista de erros do corpo para em 50', async () => {
+      const res = await failure(
+        articleService.create({ ...complete(), body: '\\nada\n'.repeat(52) }),
+      );
+      const errors = res.data.body as string[];
+      expect(errors).toHaveLength(51);
+      expect(errors.at(-1)).toBe('Há mais 2 erros no corpo.');
+    });
+
+    it('publicar só pela situação confere o que já estava gravado', async () => {
+      const a = draft();
+      a.body = '\\textbf{sem fechar';
+      const res = await failure(
+        articleService.update(a.slug, { status: 'published' }),
+      );
+      expect(res.status).toBe(400);
+      expect(Object.keys(res.data)).toEqual(['body']);
+      expect(a.status).toBe('draft');
+    });
+
+    it('matéria no ar com link para matéria apagada aceita outras correções', async () => {
+      const a = onAir();
+      a.body = '\\artigo{apagada}{veja}';
+      await articleService.update(a.slug, { title: 'Outro título' });
+      expect(a.title).toBe('Outro título');
+      // O formulário manda o corpo junto, com a quebra de linha do multipart.
+      await articleService.update(a.slug, { body: a.body, excerpt: 'Novo' });
+      const res = await failure(
+        articleService.update(a.slug, { body: `${a.body} mais` }),
+      );
+      expect(res.status).toBe(400);
+    });
+
+    it('\\artigo só aceita matéria no ar', async () => {
+      const to = (slug: string) =>
+        articleService.create({
+          ...complete(),
+          body: `\\artigo{${slug}}{veja}`,
+        });
+      expect((await to(onAir().slug)).status).toBe(201);
+      expect((await failure(to(draft().slug))).status).toBe(400);
+    });
+
+    it.each([
+      ['title', 120, 'O título aceita até 120 caracteres.'],
+      ['excerpt', 240, 'O resumo aceita até 240 caracteres.'],
+    ] as const)('limite de %s: %i', async (field, limit, message) => {
+      const { slug } = draft();
+      // emoji conta um, como no servidor
+      const fits = await articleService.update(slug, {
+        [field]: '🎵'.repeat(limit),
+      });
+      expect(fits.status).toBe(200);
+      const res = await failure(
+        articleService.update(slug, { [field]: 'a'.repeat(limit + 1) }),
+      );
+      expect(res.status).toBe(400);
+      expect(res.data).toEqual({ [field]: [message] });
+    });
+
+    it('toda matéria de exemplo no ar passa nas regras de publicação', () => {
+      const { articles } = demoDb.state;
+      const published = articles.filter((a) => a.status === 'published');
+      // Como se fosse publicada agora: confere tudo, inclusive o corpo.
+      const errors = published.map((a) =>
+        articleErrors(
+          { ...a, status: 'draft' },
+          { status: 'published' },
+          articles,
+        ),
+      );
+      expect(errors).toEqual(published.map(() => ({})));
+      // A marcação antiga sairia como texto comum.
+      for (const { body } of articles) expect(body).not.toMatch(/^(##|>) /m);
     });
   });
 

@@ -2,7 +2,7 @@
  * Fallback editorial para qualquer erro não capturado em qualquer rota.
  * Usado pelo <ErrorBoundary> global em AppRouter.tsx.
  *
- * Sem isso, um throw em renderArticleBody, Recharts, ou qualquer effect
+ * Sem isso, um throw em ArticleBody, Recharts, ou qualquer effect
  * derrubava a aplicação inteira pra tela branca. Item F5/C7 do
  * Improvement-system.md §11.1 (priority matrix top-7).
  *

@@ -1,6 +1,7 @@
 from rest_framework import serializers
 from apps.users.serializers import UserPublicSerializer
 from .models import Article, Category
+from .validation import TITLE_REQUIRED, article_errors
 
 
 class CategorySerializer(serializers.ModelSerializer):
@@ -33,18 +34,16 @@ class ArticleDetailSerializer(ArticleListSerializer):
 
 
 class ArticleWriteSerializer(serializers.ModelSerializer):
+    """Aqui só o formato de cada campo. O que cada situação exige, os limites e a
+    sintaxe do corpo estão em `validation.py`, que o admin do Django também usa."""
+    title = serializers.CharField(
+        error_messages={'required': TITLE_REQUIRED, 'blank': TITLE_REQUIRED},
+    )
+    excerpt = serializers.CharField(required=False, allow_blank=True)
+    # Sem aparar: a linha do erro tem de ser a que o autor vê no campo.
+    body = serializers.CharField(required=False, allow_blank=True, trim_whitespace=False)
     category_id = serializers.PrimaryKeyRelatedField(
         queryset=Category.objects.all(), source='category', required=False, allow_null=True
-    )
-    # Legenda obrigatória: todo artigo publicado precisa de crédito da capa
-    # (padrão G1/Folha — "Foto: Agência"). Model permite blank por
-    # retrocompat com artigos antigos, mas a escrita via API exige.
-    cover_caption = serializers.CharField(
-        max_length=300, required=True, allow_blank=False,
-        error_messages={
-            'blank': 'A legenda da capa é obrigatória (ex.: "Foto: Agência").',
-            'required': 'A legenda da capa é obrigatória.',
-        },
     )
 
     class Meta:
@@ -55,14 +54,11 @@ class ArticleWriteSerializer(serializers.ModelSerializer):
         ]
 
     def validate(self, attrs):
-        # Imagem de capa obrigatória NA CRIAÇÃO — legenda sem imagem é
-        # incoerente. No update (partial), não força reenvio da imagem
-        # existente. self.instance é None em create.
-        is_create = self.instance is None
-        if is_create and not attrs.get('cover_image'):
-            raise serializers.ValidationError(
-                {'cover_image': 'A imagem de capa é obrigatória.'}
-            )
+        errors = article_errors(self.instance, attrs)
+        if 'category' in errors:
+            errors['category_id'] = errors.pop('category')
+        if errors:
+            raise serializers.ValidationError(errors)
         return attrs
 
     def create(self, validated_data):

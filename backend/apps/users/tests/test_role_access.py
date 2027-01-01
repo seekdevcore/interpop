@@ -83,7 +83,7 @@ def make_article(db):
         return Article.objects.create(
             author=author, category=category, title='Matéria', slug=slug,
             excerpt='Resumo.', body='Corpo da matéria.', status=status,
-            cover_caption='Foto: Teste',
+            cover_image='covers/teste.png', cover_caption='Foto: Teste',
         )
     return _make
 

@@ -17,7 +17,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { fakeAuth } from '@/test/auth';
 import { About } from '..';
-import aboutCss from '../About.css?raw';
+import videoCss from '@/components/ui/VideoEmbed.css?raw';
 import { VIDEO } from '../video';
 
 vi.mock('@/contexts/AuthContext', () => ({ useAuth: vi.fn() }));
@@ -167,7 +167,7 @@ describe('Sobre: vídeo', () => {
     // O CSS alcança o botão pelo id que o script do VLibras cria. O jsdom não
     // aplica a folha importada, então o teste confere quando o seletor pega.
     const selector = /^\s*(\S.*#vlibras-access-wrapper) \{/m.exec(
-      aboutCss,
+      videoCss,
     )?.[1];
     const button = document.createElement('div');
     button.id = 'vlibras-access-wrapper';

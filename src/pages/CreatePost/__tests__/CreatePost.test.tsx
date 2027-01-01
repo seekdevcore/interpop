@@ -7,7 +7,13 @@
  * aria-hidden.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
@@ -277,5 +283,132 @@ describe('Depois de salvar', () => {
     expect(main).toHaveTextContent('continua como rascunho');
     expect(main).not.toHaveTextContent(/disponível|atualizada|publicada/);
     expect(screen.queryByRole('button', { name: 'Ver no site' })).toBeNull();
+  });
+});
+
+/** Fatia 12a (ADR-061): a sintaxe e as regras do servidor no editor atual. */
+describe('Sintaxe, limites e erros do servidor', () => {
+  const user = userEvent.setup();
+  const type = (label: string, text: string) =>
+    fireEvent.change(screen.getByLabelText(label), { target: { value: text } });
+  const preview = () =>
+    screen.getByRole('complementary', { name: 'Pré-visualização do artigo' });
+
+  async function save(refusal: unknown) {
+    serveArticle('ana');
+    vi.mocked(articleService.update).mockRejectedValue(refusal);
+    renderPage('um-artigo');
+    await screen.findByDisplayValue('Título');
+    await user.click(screen.getByRole('button', { name: 'Salvar alterações' }));
+    return screen.findByRole('alert');
+  }
+
+  it('mostra todos os erros que o servidor mandou, um por linha', async () => {
+    const alert = await save({
+      response: {
+        status: 400,
+        data: {
+          title: ['O título aceita até 120 caracteres.'],
+          body: [
+            'Linha 1: falta fechar a chave de \\textbf{',
+            'Linha 3: o comando \\negrito não existe; veja o guia de sintaxe',
+          ],
+        },
+      },
+    });
+    expect(
+      within(alert)
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual([
+      'O título aceita até 120 caracteres.',
+      'Linha 1: falta fechar a chave de \\textbf{',
+      'Linha 3: o comando \\negrito não existe; veja o guia de sintaxe',
+    ]);
+  });
+
+  it('leva o foco até os erros, que podem estar fora da tela', async () => {
+    const alert = await save({
+      response: { status: 400, data: { body: ['Linha 1: erro'] } },
+    });
+    expect(alert).toHaveFocus();
+  });
+
+  it('um erro só aparece sem lista', async () => {
+    const alert = await save({ response: { status: 500 } });
+    expect(alert).toHaveTextContent('HTTP 500');
+    expect(within(alert).queryByRole('list')).toBeNull();
+  });
+
+  it('o corpo vai com as linhas de cima, para o número da linha bater', async () => {
+    serveArticle('ana');
+    vi.mocked(articleService.update).mockResolvedValue({
+      data: { status: 'published' },
+    } as never);
+    renderPage('um-artigo');
+    await screen.findByDisplayValue('Título');
+    type('Corpo do artigo *', '\n\nTexto\n\n');
+    await user.click(screen.getByRole('button', { name: 'Salvar alterações' }));
+    await waitFor(() =>
+      expect(articleService.update).toHaveBeenCalledWith(
+        'um-artigo',
+        expect.objectContaining({ body: '\n\nTexto' }),
+      ),
+    );
+  });
+
+  it('título para em 120 caracteres e resumo em 240', () => {
+    renderPage();
+    expect(screen.getByLabelText('Título da publicação *')).toHaveAttribute(
+      'maxlength',
+      '120',
+    );
+    expect(screen.getByLabelText('Resumo *')).toHaveAttribute(
+      'maxlength',
+      '240',
+    );
+  });
+
+  it('a prévia mostra a sintaxe, marca o erro e conta o tempo de leitura', async () => {
+    renderPage();
+    type(
+      'Corpo do artigo *',
+      `\\section{Título}\n\nUm \\negrito{erro} aqui. ${'palavra '.repeat(200)}`,
+    );
+    await user.click(screen.getByRole('button', { name: 'Prévia' }));
+    expect(
+      within(preview()).getByRole('heading', { level: 2, name: 'Título' }),
+    ).toBeVisible();
+    expect(preview().querySelector('mark')).toHaveTextContent(
+      '\\negrito{erro}',
+    );
+    expect(preview()).toHaveTextContent('2 min de leitura');
+  });
+
+  it('a dica cita cada comando, e o campo aponta para ela', () => {
+    renderPage();
+    const body = screen.getByLabelText('Corpo do artigo *');
+    const hint = screen
+      .getByText('Sintaxe de formatação:')
+      .closest('.create-post__hint')!;
+    expect(hint).toContainElement(
+      document.getElementById(body.getAttribute('aria-describedby')!),
+    );
+    for (const command of [
+      '\\section{',
+      '\\subsection{',
+      '\\textbf{',
+      '\\textit{',
+      '\\begin{quote}[',
+      '\\tag{',
+      '\\artigo{',
+      '\\href{',
+      '\\begin{video}',
+      '\\url{',
+      '\\caption{',
+    ]) {
+      expect(hint).toHaveTextContent(command);
+    }
+    expect(hint).not.toHaveTextContent('##');
   });
 });

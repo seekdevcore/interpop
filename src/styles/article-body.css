@@ -1,5 +1,5 @@
-/* article-body — estilos compartilhados pelo render markdown leve.
-   Usados em Article.tsx (render final) E no preview do CreatePost.
+/* article-body — o corpo da matéria, na página e na prévia do editor
+   (src/components/article/ArticleBody.tsx).
    Fonte única para garantir que o editor veja exatamente o que o leitor verá. */
 
 .article-body {
@@ -9,6 +9,8 @@
   font-optical-sizing: auto;
   line-height: 1.9;
   color: var(--clr-text); /* U16: era #1f1f1f hard-coded */
+  /* Um endereço comprido não pode alargar a página no celular. */
+  overflow-wrap: anywhere;
 }
 
 .article-body p {
@@ -26,10 +28,35 @@
   line-height: 1.25;
 }
 
+.article-body h3 {
+  font-family: var(--font-display);
+  font-size: clamp(1.125rem, 2.1vw, 1.3125rem);
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  color: var(--clr-text);
+  margin: var(--sp-8) 0 var(--sp-4);
+  line-height: 1.3;
+}
+
+.article-body h2 + h3 {
+  margin-top: 0;
+}
+
+.article-body :is(p, h2, h3, blockquote, figcaption) a {
+  color: var(--clr-primary-text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  transition: text-decoration-thickness var(--t-fast);
+}
+.article-body :is(p, h2, h3, blockquote, figcaption) a:hover {
+  text-decoration-thickness: 2px;
+}
+
 .article-dropcap {
   float: left;
   font-family: var(--font-display);
   font-size: clamp(3.5rem, 7vw, 5rem);
+  font-style: normal; /* mesmo quando o parágrafo começa em itálico */
   font-weight: 900;
   line-height: 0.8;
   color: var(--clr-primary-text);
@@ -62,4 +89,40 @@
   font-weight: 600;
   color: var(--clr-primary-text);
   font-family: var(--font-sans);
+}
+
+/* A citação já é itálica: nela, o itálico se destaca ficando reto. */
+.article-quote p em {
+  font-style: normal;
+}
+
+.article-video {
+  margin: var(--sp-8) 0;
+}
+
+.article-video .article-video__source {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+  color: var(--clr-on-panel);
+}
+
+/* Como a legenda da capa (.article-cover__caption). */
+.article-video figcaption {
+  margin-top: var(--sp-2);
+  font-family: var(--font-sans);
+  font-size: var(--text-xs);
+  line-height: 1.5;
+  color: var(--clr-muted);
+}
+
+/* Só na prévia. O sublinhado avisa também quem não distingue a cor. */
+.article-error {
+  background: var(--clr-error-soft);
+  color: var(--clr-error-text-strong);
+  text-decoration: underline wavy var(--clr-error-text);
+  text-decoration-skip-ink: none;
+  text-underline-offset: 3px;
+  white-space: pre-wrap;
 }

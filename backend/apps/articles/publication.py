@@ -12,7 +12,7 @@ from .models import Article
 READER_FIELDS = ('title', 'excerpt', 'body', 'cover_image', 'cover_caption')
 
 
-def _comparable(value):
+def comparable(value):
     """Texto sem a diferença que o formulário cria: ao mandar multipart, o
     navegador troca `\\n` por `\\r\\n`."""
     return value.replace('\r\n', '\n').strip() if isinstance(value, str) else value
@@ -41,7 +41,7 @@ def publication_dates(before: Article | None, after: Mapping) -> dict:
         was_on_air = before.published_at is not None and before.published_at <= now
         return {'republished_at': now} if was_on_air else {}
     edited = any(
-        _comparable(after[field]) != _comparable(getattr(before, field))
+        comparable(after[field]) != comparable(getattr(before, field))
         for field in READER_FIELDS if field in after
     )
     return {'edited_at': now} if edited else {}

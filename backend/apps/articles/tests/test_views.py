@@ -31,47 +31,6 @@ ARTICLES_URL = '/api/v1/articles/'  # ADR-010 aplicado
 
 # ── Fixtures locais ───────────────────────────────────────────────────────────
 
-@pytest.fixture
-def category(db):
-    """get_or_create porque data migration pode já ter populado as
-    categorias canônicas (Cinema, Música, etc.)."""
-    obj, _ = Category.objects.get_or_create(
-        slug='test-cinema', defaults={'name': 'Test Cinema'},
-    )
-    return obj
-
-
-@pytest.fixture
-def make_article(db, category):
-    """Factory inline pra evitar setup factory_boy só por isso. Retorna
-    callable pra criar Article com defaults razoáveis."""
-    def _make(author, status=Article.Status.PUBLISHED, title='Test Article', **kw):
-        return Article.objects.create(
-            author=author,
-            category=category,
-            title=title,
-            slug=kw.pop('slug', None) or f"{title.lower().replace(' ', '-')}-{author.pk.hex[:6]}",
-            excerpt=kw.pop('excerpt', 'A short excerpt for testing purposes.'),
-            body=kw.pop('body', 'Body content used in tests, long enough to be plausible.'),
-            status=status,
-            **kw,
-        )
-    return _make
-
-
-@pytest.fixture
-def tiny_image():
-    """SimpleUploadedFile com PNG 1x1 válido — ImageField (Pillow) exige
-    imagem real, não bytes arbitrários. Usado nos testes de create que agora
-    exigem cover_image obrigatória."""
-    import io
-    from PIL import Image
-
-    buf = io.BytesIO()
-    Image.new('RGB', (16, 9), color=(20, 20, 76)).save(buf, format='PNG')
-    return SimpleUploadedFile('cover.png', buf.getvalue(), content_type='image/png')
-
-
 @pytest.fixture(autouse=True)
 def _clear_cache():
     """View_count usa cache.add — limpa entre testes pra evitar contaminação."""
@@ -141,8 +100,8 @@ def test_create_article_permission_matrix(
         'body': 'A reasonably sized body for the test to pass any min-length validation.',
         'category_id': category.id,
         'status': 'draft',
-        'cover_caption': 'Foto: Agência Teste',  # agora obrigatória
-        'cover_image': tiny_image,               # agora obrigatória no create
+        'cover_caption': 'Foto: Agência Teste',
+        'cover_image': tiny_image,
     }, format='multipart')
     assert resp.status_code == expected_status, (
         f'{fixture_name or "anon"} → expected {expected_status}, got {resp.status_code}: '
@@ -150,64 +109,8 @@ def test_create_article_permission_matrix(
     )
 
 
-# ── Validação obrigatória: cover_caption + cover_image (create) ───────────────
-
-def test_create_article_requires_cover_caption(
-    category, editor_user, authed_client_factory, tiny_image,
-):
-    """Legenda da capa é obrigatória na criação (padrão G1/Folha — crédito
-    da foto). POST sem cover_caption → 400."""
-    client = authed_client_factory(editor_user)
-    resp = client.post(ARTICLES_URL, data={
-        'title': 'Sem legenda',
-        'excerpt': 'Excerpt.',
-        'body': 'Body suficiente para passar validação.',
-        'category_id': category.id,
-        'status': 'draft',
-        'cover_image': tiny_image,
-        # cover_caption ausente
-    }, format='multipart')
-    assert resp.status_code == 400
-    assert 'cover_caption' in resp.json()
-
-
-def test_create_article_rejects_blank_cover_caption(
-    category, editor_user, authed_client_factory, tiny_image,
-):
-    """Legenda em branco (string vazia) também é rejeitada — não basta o
-    campo existir, precisa ter conteúdo."""
-    client = authed_client_factory(editor_user)
-    resp = client.post(ARTICLES_URL, data={
-        'title': 'Legenda vazia',
-        'excerpt': 'Excerpt.',
-        'body': 'Body suficiente para passar validação.',
-        'category_id': category.id,
-        'status': 'draft',
-        'cover_caption': '   ',  # só espaços
-        'cover_image': tiny_image,
-    }, format='multipart')
-    assert resp.status_code == 400
-    assert 'cover_caption' in resp.json()
-
-
-def test_create_article_requires_cover_image(
-    category, editor_user, authed_client_factory,
-):
-    """Imagem de capa obrigatória na criação — legenda sem imagem é
-    incoerente. POST sem cover_image → 400."""
-    client = authed_client_factory(editor_user)
-    resp = client.post(ARTICLES_URL, data={
-        'title': 'Sem capa',
-        'excerpt': 'Excerpt.',
-        'body': 'Body suficiente para passar validação.',
-        'category_id': category.id,
-        'status': 'draft',
-        'cover_caption': 'Foto: Agência',
-        # cover_image ausente
-    }, format='multipart')
-    assert resp.status_code == 400
-    assert 'cover_image' in resp.json()
-
+# ── Capa ─────────────────────────────────────────────────────────────────────
+# O que cada situação exige está em `test_publish_rules.py`.
 
 def test_create_article_rejects_cover_that_is_not_an_image(
     category, editor_user, authed_client_factory,

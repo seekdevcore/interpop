@@ -1,0 +1,632 @@
+{
+  "articles": ["hallyu", "ação-e-reação"],
+  "cases": [
+    { "name": "texto vazio", "body": "", "errors": [] },
+    {
+      "name": "só espaços e linhas em branco",
+      "body": " \n\t\n\n ",
+      "errors": []
+    },
+    {
+      "name": "parágrafos sem comando",
+      "body": "Primeiro.\n\nSegundo, com\nquebra de linha.",
+      "errors": []
+    },
+    {
+      "name": "barra sem letra depois não é comando",
+      "body": "E/ou \\ 50% \\1 \\",
+      "errors": []
+    },
+    {
+      "name": "chaves soltas são texto",
+      "body": "Um {conjunto} e um } perdido {",
+      "errors": []
+    },
+    {
+      "name": "seção e subseção",
+      "body": "\\section{A engrenagem}\n\nTexto.\n\n\\subsection{Os palcos}\n\nMais texto.",
+      "errors": []
+    },
+    {
+      "name": "comando dentro do título da seção",
+      "body": "\\section{O que é \\textit{soft power}}",
+      "errors": []
+    },
+    {
+      "name": "negrito e itálico",
+      "body": "Um \\textbf{forte} e um \\textit{leve}, e \\textbf{os \\textit{dois}}.",
+      "errors": []
+    },
+    {
+      "name": "chaves casadas dentro do comando",
+      "body": "\\textbf{um {dois} três}",
+      "errors": []
+    },
+    {
+      "name": "comando que atravessa a quebra de linha",
+      "body": "\\textbf{uma\nduas}",
+      "errors": []
+    },
+    {
+      "name": "citação sem autoria",
+      "body": "\\begin{quote}\n“A Hallyu não foi acidente.”\n\\end{quote}",
+      "errors": []
+    },
+    {
+      "name": "citação com autoria",
+      "body": "\\begin{quote}[Renata Duarte]\n“A Hallyu não foi acidente.”\n\\end{quote}",
+      "errors": []
+    },
+    {
+      "name": "citação com autoria vazia",
+      "body": "\\begin{quote}[]\nFala.\n\\end{quote}",
+      "errors": []
+    },
+    {
+      "name": "citação com dois parágrafos e comandos",
+      "body": "\\begin{quote}\nUm \\textbf{dois}.\n\nTrês.\n\\end{quote}",
+      "errors": []
+    },
+    {
+      "name": "citação que começa por colchete na linha de baixo",
+      "body": "\\begin{quote}\n[O governo] investiu.\n\\end{quote}",
+      "errors": []
+    },
+    {
+      "name": "bloco colado no parágrafo",
+      "body": "Antes.\n\\begin{quote}\nFala.\n\\end{quote}\nDepois.",
+      "errors": []
+    },
+    {
+      "name": "tag com acento",
+      "body": "\\tag{música}{Música} e \\tag{cultura-digital}{cultura digital}",
+      "errors": []
+    },
+    {
+      "name": "artigo que existe",
+      "body": "Leia \\artigo{ação-e-reação}{a matéria} e \\artigo{ hallyu }{outra}.",
+      "errors": []
+    },
+    {
+      "name": "href com https, http e maiúscula",
+      "body": "\\href{https://site.com/a?b=c&d=e#f}{um} \\href{http://site.com}{dois} \\href{Https://site.com}{três}",
+      "errors": []
+    },
+    {
+      "name": "link com negrito dentro",
+      "body": "\\href{https://site.com}{\\textbf{forte}}",
+      "errors": []
+    },
+    {
+      "name": "vídeo: watch",
+      "body": "\\begin{video}\n\\url{https://www.youtube.com/watch?v=dQw4w9WgXcQ}\n\\caption{Legenda.}\n\\end{video}",
+      "errors": []
+    },
+    {
+      "name": "vídeo: watch com parâmetros antes",
+      "body": "\\begin{video}\n\\url{https://m.youtube.com/watch?app=desktop&v=dQw4w9WgXcQ&t=10s}\n\\caption{Legenda.}\n\\end{video}",
+      "errors": []
+    },
+    {
+      "name": "vídeo: youtu.be",
+      "body": "\\begin{video}\n\\url{https://youtu.be/dQw4w9WgXcQ?si=abc}\n\\caption{Legenda.}\n\\end{video}",
+      "errors": []
+    },
+    {
+      "name": "vídeo: shorts",
+      "body": "\\begin{video}\n\\url{https://youtube.com/shorts/dQw4w9WgXcQ}\n\\caption{Legenda.}\n\\end{video}",
+      "errors": []
+    },
+    {
+      "name": "vídeo: embed",
+      "body": "\\begin{video}\n\\url{https://www.youtube.com/embed/dQw4w9WgXcQ}\n\\caption{Legenda.}\n\\end{video}",
+      "errors": []
+    },
+    {
+      "name": "vídeo: live",
+      "body": "\\begin{video}\n\\url{https://www.youtube.com/live/dQw4w9WgXcQ?feature=share}\n\\caption{Legenda.}\n\\end{video}",
+      "errors": []
+    },
+    {
+      "name": "vídeo: Vimeo",
+      "body": "\\begin{video}\n\\url{https://vimeo.com/76979871}\n\\caption{Legenda.}\n\\end{video}",
+      "errors": []
+    },
+    {
+      "name": "vídeo: Vimeo não listado",
+      "body": "\\begin{video}\n\\url{https://vimeo.com/76979871/8272103f6e}\n\\caption{Legenda.}\n\\end{video}",
+      "errors": []
+    },
+    {
+      "name": "vídeo: Vimeo em canal",
+      "body": "\\begin{video}\n\\url{https://vimeo.com/channels/staffpicks/76979871}\n\\caption{Legenda.}\n\\end{video}",
+      "errors": []
+    },
+    {
+      "name": "vídeo: player do Vimeo",
+      "body": "\\begin{video}\n\\url{https://player.vimeo.com/video/76979871?h=8272103f6e}\n\\caption{Legenda.}\n\\end{video}",
+      "errors": []
+    },
+    {
+      "name": "vídeo sem legenda",
+      "body": "\\begin{video}\\url{https://vimeo.com/76979871}\\end{video}",
+      "errors": []
+    },
+    {
+      "name": "vídeo com legenda antes do link",
+      "body": "\\begin{video}\n  \\caption{Foto de \\textit{cena}.}\n  \\url{ https://vimeo.com/76979871 }\n\\end{video}",
+      "errors": []
+    },
+    {
+      "name": "vídeo com legenda vazia",
+      "body": "\\begin{video}\n\\url{https://vimeo.com/76979871}\n\\caption{}\n\\end{video}",
+      "errors": []
+    },
+    {
+      "name": "cinco comandos um dentro do outro",
+      "body": "\\textbf{\\textit{\\textbf{\\textit{\\textbf{x}}}}}",
+      "errors": []
+    },
+    {
+      "name": "linhas do Windows",
+      "body": "\\section{A}\r\n\r\nTexto.\r\n\r\n\\begin{quote}\r\nFala.\r\n\\end{quote}",
+      "errors": []
+    },
+    {
+      "name": "linha em branco com espaço de não quebra",
+      "body": "\\section{A}\n \nTexto.",
+      "errors": []
+    },
+    {
+      "name": "emoji e acento",
+      "body": "🎬🎵 Ação \\textbf{🎤 é} \\textit{ü}",
+      "errors": []
+    },
+    {
+      "name": "comando desconhecido",
+      "body": "Um.\n\n\\negrito{x}",
+      "errors": [
+        "Linha 3: o comando \\negrito não existe; veja o guia de sintaxe"
+      ]
+    },
+    {
+      "name": "comando desconhecido sem chave",
+      "body": "Um \\foo bar",
+      "errors": ["Linha 1: o comando \\foo não existe; veja o guia de sintaxe"]
+    },
+    {
+      "name": "nome que existe em todo objeto do JavaScript",
+      "body": "\\constructor{x} \\toString{y}",
+      "errors": [
+        "Linha 1: o comando \\constructor não existe; veja o guia de sintaxe",
+        "Linha 1: o comando \\toString não existe; veja o guia de sintaxe"
+      ]
+    },
+    {
+      "name": "maiúscula conta",
+      "body": "\\Textbf{x}",
+      "errors": [
+        "Linha 1: o comando \\Textbf não existe; veja o guia de sintaxe"
+      ]
+    },
+    {
+      "name": "nome começa por um comando que existe",
+      "body": "\\sectionx{x}",
+      "errors": [
+        "Linha 1: o comando \\sectionx não existe; veja o guia de sintaxe"
+      ]
+    },
+    {
+      "name": "imagem ainda não é aceita",
+      "body": "\\image{foto.jpg}",
+      "errors": [
+        "Linha 1: o comando \\image não existe; veja o guia de sintaxe"
+      ]
+    },
+    {
+      "name": "figure ainda não é aceito",
+      "body": "\\begin{figure}\n\\image{foto.jpg}\n\n\\caption{Legenda.}\n\\end{figure}\n\nDepois \\foo",
+      "errors": [
+        "Linha 1: o bloco \\begin{figure} não existe; veja o guia de sintaxe",
+        "Linha 7: o comando \\foo não existe; veja o guia de sintaxe"
+      ]
+    },
+    {
+      "name": "bloco desconhecido sem fechar",
+      "body": "\\begin{lista}\nUm.\n\nDois \\foo",
+      "errors": [
+        "Linha 1: o bloco \\begin{lista} não existe; veja o guia de sintaxe",
+        "Linha 4: o comando \\foo não existe; veja o guia de sintaxe"
+      ]
+    },
+    {
+      "name": "negrito sem fechar a chave",
+      "body": "Um.\n\nDois \\textbf{três\nquatro \\foo\n\nCinco \\foo",
+      "errors": [
+        "Linha 3: falta fechar a chave de \\textbf{",
+        "Linha 6: o comando \\foo não existe; veja o guia de sintaxe"
+      ]
+    },
+    {
+      "name": "seção sem fechar a chave",
+      "body": "\\section{Título\n\nTexto.",
+      "errors": ["Linha 1: falta fechar a chave de \\section{"]
+    },
+    {
+      "name": "segundo campo sem fechar a chave",
+      "body": "\\href{https://site.com}{texto",
+      "errors": ["Linha 1: falta fechar a chave de \\href{"]
+    },
+    {
+      "name": "comando sem chave",
+      "body": "\\textbf texto \\foo",
+      "errors": [
+        "Linha 1: falta o texto entre chaves em \\textbf{…}",
+        "Linha 1: o comando \\foo não existe; veja o guia de sintaxe"
+      ]
+    },
+    {
+      "name": "seção sem chave",
+      "body": "\\section Título",
+      "errors": ["Linha 1: falta o texto entre chaves em \\section{…}"]
+    },
+    {
+      "name": "link com um campo só",
+      "body": "\\href{https://site.com} texto",
+      "errors": ["Linha 1: falta o texto entre chaves em \\href{…}{…}"]
+    },
+    {
+      "name": "chave vazia",
+      "body": "\\textbf{} e \\textit{ }",
+      "errors": [
+        "Linha 1: falta o texto entre chaves em \\textbf{…}",
+        "Linha 1: falta o texto entre chaves em \\textit{…}"
+      ]
+    },
+    {
+      "name": "seção vazia",
+      "body": "\\section{}\n\n\\subsection{ }",
+      "errors": [
+        "Linha 1: falta o texto entre chaves em \\section{…}",
+        "Linha 3: falta o texto entre chaves em \\subsection{…}"
+      ]
+    },
+    {
+      "name": "link sem texto",
+      "body": "\\tag{moda}{}",
+      "errors": ["Linha 1: falta o texto entre chaves em \\tag{…}{…}"]
+    },
+    {
+      "name": "link sem endereço",
+      "body": "\\artigo{}{Leia}",
+      "errors": ["Linha 1: falta o texto entre chaves em \\artigo{…}{…}"]
+    },
+    {
+      "name": "seção no meio do texto",
+      "body": "Antes \\section{Título}",
+      "errors": [
+        "Linha 1: \\section precisa ficar sozinho, fora de outro bloco, com uma linha em branco antes e depois"
+      ]
+    },
+    {
+      "name": "texto colado depois da seção",
+      "body": "\\subsection{Título}\nTexto.",
+      "errors": [
+        "Linha 1: \\subsection precisa ficar sozinho, fora de outro bloco, com uma linha em branco antes e depois"
+      ]
+    },
+    {
+      "name": "seção dentro da citação",
+      "body": "\\begin{quote}\n\\section{Título}\n\\end{quote}",
+      "errors": [
+        "Linha 2: \\section precisa ficar sozinho, fora de outro bloco, com uma linha em branco antes e depois"
+      ]
+    },
+    {
+      "name": "citação sem fechar",
+      "body": "\\begin{quote}\nFala.\n\nTexto \\foo",
+      "errors": [
+        "Linha 1: falta fechar com \\end{quote}",
+        "Linha 4: o comando \\foo não existe; veja o guia de sintaxe"
+      ]
+    },
+    {
+      "name": "citação sem fechar antes de outra",
+      "body": "\\begin{quote}\nUma.\n\\begin{quote}\nDuas.\n\\end{quote}",
+      "errors": ["Linha 1: falta fechar com \\end{quote}"]
+    },
+    {
+      "name": "citação fechada com outro nome",
+      "body": "\\begin{quote}\nFala.\n\\end{video}",
+      "errors": ["Linha 1: falta fechar com \\end{quote}"]
+    },
+    {
+      "name": "vídeo sem fechar",
+      "body": "\\begin{video}\n\\url{https://vimeo.com/76979871}",
+      "errors": ["Linha 1: falta fechar com \\end{video}"]
+    },
+    {
+      "name": "citação vazia",
+      "body": "\\begin{quote}[Renata]\n\n\\end{quote}",
+      "errors": ["Linha 1: falta o texto dentro de \\begin{quote}"]
+    },
+    {
+      "name": "autoria sem fechar",
+      "body": "\\begin{quote}[Renata\nFala.\n\\end{quote}",
+      "errors": [
+        "Linha 1: falta fechar o colchete da autoria em \\begin{quote}["
+      ]
+    },
+    {
+      "name": "end sem begin",
+      "body": "Texto \\end{quote} e \\textbf{x}",
+      "errors": ["Linha 1: há um \\end sem o \\begin correspondente"]
+    },
+    {
+      "name": "begin sem fechar a chave",
+      "body": "\\begin{quote\nFala.\n\\end{quote}",
+      "errors": ["Linha 1: falta fechar a chave de \\begin{"]
+    },
+    {
+      "name": "begin sem nome",
+      "body": "\\begin quote",
+      "errors": ["Linha 1: falta o texto entre chaves em \\begin{…}"]
+    },
+    {
+      "name": "end sem fechar a chave",
+      "body": "Texto \\end{quote",
+      "errors": ["Linha 1: falta fechar a chave de \\end{"]
+    },
+    {
+      "name": "caption e url fora do vídeo",
+      "body": "\\caption{x}\n\\url{https://vimeo.com/1}",
+      "errors": [
+        "Linha 1: \\caption só funciona dentro de \\begin{video}",
+        "Linha 2: \\url só funciona dentro de \\begin{video}"
+      ]
+    },
+    {
+      "name": "file fora do vídeo",
+      "body": "\\file{video.mp4}",
+      "errors": [
+        "Linha 1: \\file não é aceito; use \\url{…} com um link do YouTube ou do Vimeo"
+      ]
+    },
+    {
+      "name": "file dentro do vídeo",
+      "body": "\\begin{video}\n  \\file{video.mp4}\n  \\caption{x}\n\\end{video}",
+      "errors": [
+        "Linha 2: \\file não é aceito; use \\url{…} com um link do YouTube ou do Vimeo"
+      ]
+    },
+    {
+      "name": "vídeo sem url",
+      "body": "\\begin{video}\n\\caption{x}\n\\end{video}",
+      "errors": ["Linha 1: falta o \\url{…} do vídeo"]
+    },
+    {
+      "name": "vídeo com texto solto",
+      "body": "\\begin{video}\nhttps://vimeo.com/76979871\n\\end{video}",
+      "errors": [
+        "Linha 2: dentro de \\begin{video} só cabem um \\url{…} e um \\caption{…}"
+      ]
+    },
+    {
+      "name": "vídeo com dois links",
+      "body": "\\begin{video}\n\\url{https://vimeo.com/1}\n\\url{https://vimeo.com/2}\n\\end{video}",
+      "errors": [
+        "Linha 3: dentro de \\begin{video} só cabem um \\url{…} e um \\caption{…}"
+      ]
+    },
+    {
+      "name": "vídeo com a chave do link aberta",
+      "body": "\\begin{video}\n\\url{https://vimeo.com/1\n\\end{video}",
+      "errors": ["Linha 2: falta fechar a chave de \\url{"]
+    },
+    {
+      "name": "vídeo com link sem chave",
+      "body": "\\begin{video}\n\\url https://vimeo.com/1\n\\end{video}",
+      "errors": ["Linha 2: falta o texto entre chaves em \\url{…}"]
+    },
+    {
+      "name": "erro dentro da legenda do vídeo",
+      "body": "\\begin{video}\n\\url{https://vimeo.com/76979871}\n\\caption{De \\foo}\n\\end{video}",
+      "errors": ["Linha 3: o comando \\foo não existe; veja o guia de sintaxe"]
+    },
+    {
+      "name": "vídeo recusado: outro site",
+      "body": "\\begin{video}\n\\url{https://site.com/watch?v=dQw4w9WgXcQ}\n\\caption{Legenda.}\n\\end{video}",
+      "errors": [
+        "Linha 2: o \\url{…} precisa ser o link https de um vídeo do YouTube ou do Vimeo"
+      ]
+    },
+    {
+      "name": "vídeo recusado: http",
+      "body": "\\begin{video}\n\\url{http://www.youtube.com/watch?v=dQw4w9WgXcQ}\n\\caption{Legenda.}\n\\end{video}",
+      "errors": [
+        "Linha 2: o \\url{…} precisa ser o link https de um vídeo do YouTube ou do Vimeo"
+      ]
+    },
+    {
+      "name": "vídeo recusado: site que imita o YouTube",
+      "body": "\\begin{video}\n\\url{https://youtube.com.site.com/watch?v=dQw4w9WgXcQ}\n\\caption{Legenda.}\n\\end{video}",
+      "errors": [
+        "Linha 2: o \\url{…} precisa ser o link https de um vídeo do YouTube ou do Vimeo"
+      ]
+    },
+    {
+      "name": "vídeo recusado: usuário no endereço",
+      "body": "\\begin{video}\n\\url{https://youtube.com@site.com/watch?v=dQw4w9WgXcQ}\n\\caption{Legenda.}\n\\end{video}",
+      "errors": [
+        "Linha 2: o \\url{…} precisa ser o link https de um vídeo do YouTube ou do Vimeo"
+      ]
+    },
+    {
+      "name": "vídeo recusado: página de canal",
+      "body": "\\begin{video}\n\\url{https://www.youtube.com/@interpop}\n\\caption{Legenda.}\n\\end{video}",
+      "errors": [
+        "Linha 2: o \\url{…} precisa ser o link https de um vídeo do YouTube ou do Vimeo"
+      ]
+    },
+    {
+      "name": "vídeo recusado: código curto demais",
+      "body": "\\begin{video}\n\\url{https://youtu.be/abc}\n\\caption{Legenda.}\n\\end{video}",
+      "errors": [
+        "Linha 2: o \\url{…} precisa ser o link https de um vídeo do YouTube ou do Vimeo"
+      ]
+    },
+    {
+      "name": "vídeo recusado: código comprido demais",
+      "body": "\\begin{video}\n\\url{https://youtu.be/dQw4w9WgXcQQ}\n\\caption{Legenda.}\n\\end{video}",
+      "errors": [
+        "Linha 2: o \\url{…} precisa ser o link https de um vídeo do YouTube ou do Vimeo"
+      ]
+    },
+    {
+      "name": "vídeo recusado: javascript",
+      "body": "\\begin{video}\n\\url{javascript:alert(1)}\n\\caption{Legenda.}\n\\end{video}",
+      "errors": [
+        "Linha 2: o \\url{…} precisa ser o link https de um vídeo do YouTube ou do Vimeo"
+      ]
+    },
+    {
+      "name": "vídeo recusado: vazio",
+      "body": "\\begin{video}\n\\url{}\n\\caption{Legenda.}\n\\end{video}",
+      "errors": [
+        "Linha 2: o \\url{…} precisa ser o link https de um vídeo do YouTube ou do Vimeo"
+      ]
+    },
+    {
+      "name": "vídeo recusado: Vimeo sem número",
+      "body": "\\begin{video}\n\\url{https://vimeo.com/interpop}\n\\caption{Legenda.}\n\\end{video}",
+      "errors": [
+        "Linha 2: o \\url{…} precisa ser o link https de um vídeo do YouTube ou do Vimeo"
+      ]
+    },
+    {
+      "name": "vídeo recusado: aspas no endereço",
+      "body": "\\begin{video}\n\\url{https://youtu.be/dQw4w9WgXcQ\"onload=x}\n\\caption{Legenda.}\n\\end{video}",
+      "errors": [
+        "Linha 2: o \\url{…} precisa ser o link https de um vídeo do YouTube ou do Vimeo"
+      ]
+    },
+    {
+      "name": "href recusado: javascript",
+      "body": "Um.\n\n\\href{javascript:alert(1)}{x}",
+      "errors": [
+        "Linha 3: \\href precisa de um endereço sem espaços que comece com https:// ou http://"
+      ]
+    },
+    {
+      "name": "href recusado: javascript em maiúsculas",
+      "body": "Um.\n\n\\href{JaVaScRiPt:alert(1)}{x}",
+      "errors": [
+        "Linha 3: \\href precisa de um endereço sem espaços que comece com https:// ou http://"
+      ]
+    },
+    {
+      "name": "href recusado: data",
+      "body": "Um.\n\n\\href{data:text/html,x}{x}",
+      "errors": [
+        "Linha 3: \\href precisa de um endereço sem espaços que comece com https:// ou http://"
+      ]
+    },
+    {
+      "name": "href recusado: sem protocolo",
+      "body": "Um.\n\n\\href{www.site.com}{x}",
+      "errors": [
+        "Linha 3: \\href precisa de um endereço sem espaços que comece com https:// ou http://"
+      ]
+    },
+    {
+      "name": "href recusado: duas barras",
+      "body": "Um.\n\n\\href{//site.com}{x}",
+      "errors": [
+        "Linha 3: \\href precisa de um endereço sem espaços que comece com https:// ou http://"
+      ]
+    },
+    {
+      "name": "href recusado: espaço no meio",
+      "body": "Um.\n\n\\href{https://site.com/a b}{x}",
+      "errors": [
+        "Linha 3: \\href precisa de um endereço sem espaços que comece com https:// ou http://"
+      ]
+    },
+    {
+      "name": "href recusado: quebra no começo do esquema",
+      "body": "Um.\n\n\\href{java\nscript:alert(1)}{x}",
+      "errors": [
+        "Linha 3: \\href precisa de um endereço sem espaços que comece com https:// ou http://"
+      ]
+    },
+    {
+      "name": "href recusado: só o protocolo",
+      "body": "Um.\n\n\\href{https://}{x}",
+      "errors": [
+        "Linha 3: \\href precisa de um endereço sem espaços que comece com https:// ou http://"
+      ]
+    },
+    {
+      "name": "tag com maiúscula",
+      "body": "\\tag{Música}{x}",
+      "errors": [
+        "Linha 1: \\tag aceita só letras minúsculas, números e hífen no primeiro campo"
+      ]
+    },
+    {
+      "name": "tag com espaço ou barra",
+      "body": "\\tag{cultura digital}{x} \\tag{../admin}{y}",
+      "errors": [
+        "Linha 1: \\tag aceita só letras minúsculas, números e hífen no primeiro campo",
+        "Linha 1: \\tag aceita só letras minúsculas, números e hífen no primeiro campo"
+      ]
+    },
+    {
+      "name": "artigo que não existe",
+      "body": "Um.\n\\artigo{some}{x}",
+      "errors": ["Linha 2: não existe matéria com o endereço “some”"]
+    },
+    {
+      "name": "link dentro de link",
+      "body": "\\href{https://site.com}{um \\textbf{\\tag{moda}{dois}}}",
+      "errors": ["Linha 1: um link não pode ficar dentro de outro"]
+    },
+    {
+      "name": "comandos demais um dentro do outro",
+      "body": "\\textbf{\\textit{\\textbf{\\textit{\\textbf{\\textit{x}}}}}}",
+      "errors": ["Linha 1: há comandos demais um dentro do outro; o limite é 5"]
+    },
+    {
+      "name": "erro dentro de um link com erro",
+      "body": "\\href{x}{\\foo}",
+      "errors": [
+        "Linha 1: \\href precisa de um endereço sem espaços que comece com https:// ou http://",
+        "Linha 1: o comando \\foo não existe; veja o guia de sintaxe"
+      ]
+    },
+    {
+      "name": "linha certa com quebras do Windows",
+      "body": "Um.\r\n\r\nDois.\r\n\\foo",
+      "errors": ["Linha 4: o comando \\foo não existe; veja o guia de sintaxe"]
+    },
+    {
+      "name": "linha certa com linhas em branco no começo",
+      "body": "\n\n\\foo",
+      "errors": ["Linha 3: o comando \\foo não existe; veja o guia de sintaxe"]
+    },
+    {
+      "name": "linha certa depois de emoji",
+      "body": "🎬🎬🎬\n\n🎵 \\foo",
+      "errors": ["Linha 3: o comando \\foo não existe; veja o guia de sintaxe"]
+    },
+    {
+      "name": "vários erros, na ordem do texto",
+      "body": "\\section{A\n\n\\begin{video}\n\\file{x}\n\\end{video}\n\n\\href{x}{y}",
+      "errors": [
+        "Linha 1: falta fechar a chave de \\section{",
+        "Linha 4: \\file não é aceito; use \\url{…} com um link do YouTube ou do Vimeo",
+        "Linha 7: \\href precisa de um endereço sem espaços que comece com https:// ou http://"
+      ]
+    }
+  ]
+}

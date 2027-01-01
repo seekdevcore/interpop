@@ -109,6 +109,7 @@ def make_article(db):
         n = Article.objects.count()
         return Article.objects.create(
             title=f'Matéria {n}', slug=f'materia-{n}', excerpt='x', body='x',
+            cover_image='covers/teste.png', cover_caption='Foto: Teste',
             category=category, author=author, status=status,
         )
     return _make

@@ -59,7 +59,7 @@ export function AppRouter() {
     <BrowserRouter>
       <ScrollToHashOrTop />
       {/* ErrorBoundary global: captura throw em qualquer rota e oferece
-          UI de recuperação. Sem isso, um erro em renderArticleBody, Recharts
+          UI de recuperação. Sem isso, um erro em ArticleBody, Recharts
           ou qualquer effect derrubava a app pra tela branca.
           Item F5 do Improvement-system.md §11.3 (priority matrix top-7). */}
       <ErrorBoundary FallbackComponent={ErrorFallback}>

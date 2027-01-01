@@ -6,13 +6,13 @@
 
 ## A
 
-- **Artigo** — Unidade editorial publicada por editor/admin. Tem título, excerpt, body (texto puro — [ADR-014](../planning/adrs/ADR-014-article-body-texto-puro.md)), autor, editoria, cover_url, status, published_at.
+- **Artigo** — Unidade editorial publicada por editor/admin. Tem título, excerpt, body (texto com comandos — [ADR-061](../planning/adrs/ADR-061-sintaxe-do-corpo-e-regras-de-publicacao.md)), autor, editoria, cover_url, status, published_at.
 - **Audit log** — Registro imutável de eventos sensíveis (login, ban, publish, password change). Vive em `apps.audit`.
 - **Autor** — Mesma pessoa que **Redator** ou **Editor**. Termo "autor" preferido em UX pública; "editor" usado no admin.
 
 ## B
 
-- **Body** — Corpo do artigo (texto editorial longo). Texto puro hoje ([ADR-014](../planning/adrs/ADR-014-article-body-texto-puro.md)); JSONField estruturado em backlog.
+- **Body** — Corpo do artigo (texto editorial longo). Texto com comandos para título, citação, link e vídeo ([ADR-061](../planning/adrs/ADR-061-sintaxe-do-corpo-e-regras-de-publicacao.md)); JSONField estruturado em backlog (ADR-014).
 - **BanRequest** — Pedido formal de ban aberto por editor; aprovado/rejeitado por admin. NUNCA aplicado direto pelo editor.
 
 ## C

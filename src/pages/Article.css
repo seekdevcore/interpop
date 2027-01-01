@@ -321,7 +321,7 @@
 /* ─── Body ──────────────────────────────────────────────────────────────────
    Estilos de .article-body, .article-section-title, .article-dropcap e
    .article-quote vivem em src/styles/article-body.css (compartilhado com o
-   preview do CreatePost). Importado por Article.tsx. */
+   preview do CreatePost). Importado por ArticleBody.tsx. */
 
 /* ─── Tags ─── */
 .article-tags {

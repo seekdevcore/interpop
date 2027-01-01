@@ -273,21 +273,21 @@ e2e/
 
 > Tipos consagrados na indústria que **ainda não são praticados** no Interpop mas podem entrar conforme dor surgir. Listados aqui para que decisões futuras de "criar tipo novo" não inventem nome quando já existe convenção.
 
-| Tipo                             | Definição curta                                                                                   | Quando virar dor no Interpop                                  |
-| -------------------------------- | ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
-| **Property-based testing (PBT)** | Gera centenas de inputs aleatórios validando invariantes (Hypothesis em Python, fast-check em JS) | `_unique_slug` collision — tests #18-19 da lista §12.1.8      |
-| **Snapshot test**                | Captura output e compara com snapshot fixo (revisa diff manualmente)                              | `renderArticleBody` com input fixo — paridade preview/leitura |
-| **Mutation testing**             | Mede QUALIDADE dos testes mutando o código de produção (Stryker, mutmut)                          | Sprint 3+ pra validar que testes não são tautológicos         |
-| **Migration test**               | Aplica migrations em DB anônimo derivado de prod, valida reversibilidade                          | Antes de cada migration crítica que toca produção             |
-| **Contract test**                | Valida que frontend ↔ backend mantêm shape acordado (OpenAPI schema diff, Pact)                   | A7 drf-spectacular + F9 openapi-typescript do Sprint 4        |
-| **Visual regression**            | Captura screenshots e diff visual (Chromatic, Percy, BackstopJS)                                  | Sprint 4 quando design system maduro                          |
-| **Load/stress test**             | Simula carga concorrente alta (k6, Locust, JMeter)                                                | Antes de campanha de growth ou primeiro viral previsto        |
-| **Fuzz testing**                 | Bombardeia inputs malformados pra achar crashes (radamsa, AFL, atheris)                           | Validação real de upload (S5) — campos que aceitam binário    |
-| **Concurrency / race condition** | Testa comportamento sob threads/processos concorrentes (`pytest-asyncio`, `threading`)            | Quando Celery worker real + multiprocesso entrar em prod      |
-| **Doctest**                      | Valida exemplos em docstrings (`pytest --doctest-modules`)                                        | Documentação de API pública / lib publicada                   |
-| **Compatibility test**           | Cross-browser, multi-version (Python/Node matrix)                                                 | Antes de drop de suporte a versão                             |
-| **Localization test (l10n)**     | Valida traduções, formato de datas/números                                                        | Quando B15 i18n backend entrar                                |
-| **Acceptance test / BDD**        | Cenários em Gherkin (pytest-bdd, Behave)                                                          | Quando stakeholder não-técnico escrever requisitos            |
+| Tipo                             | Definição curta                                                                                   | Quando virar dor no Interpop                               |
+| -------------------------------- | ------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| **Property-based testing (PBT)** | Gera centenas de inputs aleatórios validando invariantes (Hypothesis em Python, fast-check em JS) | `_unique_slug` collision — tests #18-19 da lista §12.1.8   |
+| **Snapshot test**                | Captura output e compara com snapshot fixo (revisa diff manualmente)                              | `ArticleBody` com input fixo — paridade preview/leitura    |
+| **Mutation testing**             | Mede QUALIDADE dos testes mutando o código de produção (Stryker, mutmut)                          | Sprint 3+ pra validar que testes não são tautológicos      |
+| **Migration test**               | Aplica migrations em DB anônimo derivado de prod, valida reversibilidade                          | Antes de cada migration crítica que toca produção          |
+| **Contract test**                | Valida que frontend ↔ backend mantêm shape acordado (OpenAPI schema diff, Pact)                   | A7 drf-spectacular + F9 openapi-typescript do Sprint 4     |
+| **Visual regression**            | Captura screenshots e diff visual (Chromatic, Percy, BackstopJS)                                  | Sprint 4 quando design system maduro                       |
+| **Load/stress test**             | Simula carga concorrente alta (k6, Locust, JMeter)                                                | Antes de campanha de growth ou primeiro viral previsto     |
+| **Fuzz testing**                 | Bombardeia inputs malformados pra achar crashes (radamsa, AFL, atheris)                           | Validação real de upload (S5) — campos que aceitam binário |
+| **Concurrency / race condition** | Testa comportamento sob threads/processos concorrentes (`pytest-asyncio`, `threading`)            | Quando Celery worker real + multiprocesso entrar em prod   |
+| **Doctest**                      | Valida exemplos em docstrings (`pytest --doctest-modules`)                                        | Documentação de API pública / lib publicada                |
+| **Compatibility test**           | Cross-browser, multi-version (Python/Node matrix)                                                 | Antes de drop de suporte a versão                          |
+| **Localization test (l10n)**     | Valida traduções, formato de datas/números                                                        | Quando B15 i18n backend entrar                             |
+| **Acceptance test / BDD**        | Cenários em Gherkin (pytest-bdd, Behave)                                                          | Quando stakeholder não-técnico escrever requisitos         |
 
 ## 2.12 Quando criar tipo novo (regra de extensão)
 
@@ -650,7 +650,7 @@ Alternativa leve sem TeX: `npx mdpdf input.md output.pdf` (qualidade visual meno
 | --------------------------------------------------------- | ----------------------------------------------- | --------------------------------------------------------------- |
 | Teste que testa o framework (`assert User.objects.all()`) | Não pega bug do seu código                      | Testar regras de NEGÓCIO, não comportamento conhecido do Django |
 | Mock excessivo (mockar tudo, inclusive ORM)               | Testa o mock, não o código                      | Usar fixtures de DB reais via `@pytest.mark.django_db`          |
-| Snapshot de página inteira                                | Frágil, vira poluição visual no PR              | Snapshot só de renderers determinísticos (`renderArticleBody`)  |
+| Snapshot de página inteira                                | Frágil, vira poluição visual no PR              | Snapshot só de renderers determinísticos (`ArticleBody`)        |
 | Teste que só passa em ordem específica                    | Acoplamento via DB state ou import side-effect  | Cada teste cria seu próprio estado; `--randomly-seed` no CI     |
 | Cobertura como métrica vaidade                            | 100% cobertura com testes triviais não pega bug | Mutation testing (Stryker) revela testes vazios                 |
 | Compartilhar dados entre testes (variável global)         | Testes ficam dependentes                        | Fixtures de pytest com escopo `function`                        |

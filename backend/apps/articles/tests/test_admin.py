@@ -17,6 +17,7 @@ import pytest
 from django.contrib.admin.sites import AdminSite
 from django.contrib.messages.storage.fallback import FallbackStorage
 from django.test import RequestFactory
+from django.urls import reverse
 from django.utils import timezone
 
 from apps.articles.admin import ArticleAdmin
@@ -172,3 +173,95 @@ def test_mark_cleared_in_the_admin_stays_cleared(category, editor):
     article.edited_at = None
     _save(article, editor)
     assert article.edited_at is None
+
+
+# ── A mesma validação da API (ADR-061) ───────────────────────────────────────
+
+
+def _submit(default_category, editor, instance=None, files=None, **data):
+    """Envia o formulário do admin, com os campos que o site usa."""
+    request = _admin_request(editor)
+    admin = ArticleAdmin(Article, AdminSite())
+    form_class = admin.get_form(request, instance, change=instance is not None)
+    values = {
+        'title': 'Título', 'slug': 'titulo', 'excerpt': 'Resumo.', 'body': 'Corpo.',
+        'cover_caption': 'Foto: X', 'category': default_category.pk, 'author': editor.pk,
+        'status': 'draft',
+    }
+    return form_class({**values, **data}, files, instance=instance)
+
+
+@pytest.fixture
+def superuser(db):
+    from django.contrib.auth import get_user_model
+    return get_user_model().objects.create_superuser(
+        username='raiz', email='raiz@admin.test', password='S3nh@Forte!2026',
+    )
+
+
+def test_admin_saves_a_draft_with_only_the_title(category, superuser):
+    form = _submit(
+        category, superuser, excerpt='', body='', cover_caption='', category='',
+    )
+    assert form.is_valid(), form.errors
+
+
+def test_admin_refuses_to_publish_an_incomplete_article(category, superuser):
+    form = _submit(
+        category, superuser, status='published',
+        excerpt='', body='\\textbf{a', cover_caption='', category='',
+    )
+    assert form.errors == {
+        'excerpt': ['O resumo é obrigatório.'],
+        'body': ['Linha 1: falta fechar a chave de \\textbf{'],
+        'category': ['A categoria é obrigatória.'],
+        'cover_image': ['A imagem de capa é obrigatória.'],
+        'cover_caption': ['A legenda da capa é obrigatória (ex.: "Foto: Agência").'],
+    }
+
+
+def test_admin_publishes_a_complete_article(category, superuser, tiny_image):
+    form = _submit(category, superuser, files={'cover_image': tiny_image}, status='published')
+    assert form.is_valid(), form.errors
+
+
+def test_admin_has_the_same_limits(category, superuser):
+    assert _submit(category, superuser, title='a' * 120, excerpt='b' * 240).is_valid()
+    form = _submit(category, superuser, title='a' * 121, excerpt='b' * 241)
+    assert form.errors == {
+        'title': ['O título aceita até 120 caracteres.'],
+        'excerpt': ['O resumo aceita até 240 caracteres.'],
+    }
+
+
+def test_admin_keeps_the_body_as_typed(category, superuser):
+    form = _submit(category, superuser, body='\n\n  Corpo.')
+    assert form.is_valid()
+    assert form.cleaned_data['body'] == '\n\n  Corpo.'
+
+
+def test_admin_rechecks_the_body_only_when_it_changed(category, superuser):
+    body = 'Um.\n\n\\artigo{apagada}{leia}'
+    article = _make_article_admin(
+        category, superuser, status='published', slug='titulo', body=body,
+        cover_image='covers/teste.png', cover_caption='Foto: X',
+    )
+    article.save()
+
+    same = _submit(
+        category, superuser, article, status='published', title='Corrigido',
+        body=body.replace('\n', '\r\n'),
+    )
+    assert same.is_valid(), same.errors
+
+    changed = _submit(
+        category, superuser, Article.objects.get(), status='published', body=f'{body}!',
+    )
+    assert list(changed.errors) == ['body']
+
+
+def test_admin_page_opens_with_the_form(client, superuser):
+    client.force_login(superuser)
+    response = client.get(reverse('admin:articles_article_add'))
+    assert response.status_code == 200
+    assert 'maxlength="120"' in response.content.decode()

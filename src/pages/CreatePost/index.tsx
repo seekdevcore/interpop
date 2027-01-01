@@ -2,6 +2,7 @@ import { useState, useRef, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Eye, ImagePlus, Pencil, X } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
+import { ArticleBody } from '@/components/article/ArticleBody';
 import { ArrowLink } from '@/components/ui/ArrowLink';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
@@ -10,9 +11,8 @@ import articleService, {
   type ApiCategory,
 } from '@/services/articleService';
 import { articleAccess } from '@/utils/contentAccess';
-import { extractApiError } from '@/utils/extractApiError';
-import { renderArticleBody } from '@/utils/renderArticleBody';
-import '../../styles/article-body.css';
+import { extractApiErrors } from '@/utils/extractApiError';
+import { readingTime } from '@/utils/readingTime';
 import './CreatePost.css';
 
 interface CreatePostProps {
@@ -44,6 +44,34 @@ const EMPTY: FormState = {
   is_featured: false,
 };
 
+/** A dica embaixo do corpo: cada comando e o que ele faz (ADR-061). */
+const SYNTAX: [command: string, effect: string][] = [
+  [
+    String.raw`\section{Título}`,
+    'título de seção, sozinho entre linhas em branco',
+  ],
+  [String.raw`\subsection{Título}`, 'título menor, dentro de uma seção'],
+  [String.raw`\textbf{texto}`, 'negrito'],
+  [String.raw`\textit{texto}`, 'itálico'],
+  [
+    String.raw`\begin{quote}[Autoria] texto \end{quote}`,
+    'citação em destaque; sem [Autoria], ninguém assina',
+  ],
+  [
+    String.raw`\tag{categoria}{texto}`,
+    'link para uma categoria, pelo endereço dela',
+  ],
+  [
+    String.raw`\artigo{endereço}{texto}`,
+    'link para outra matéria já publicada',
+  ],
+  [String.raw`\href{https://…}{texto}`, 'link para outro site'],
+  [
+    String.raw`\begin{video} \url{https://…} \caption{Legenda} \end{video}`,
+    'vídeo do YouTube ou do Vimeo; a legenda é opcional',
+  ],
+];
+
 export function CreatePost({ editingSlug }: CreatePostProps = {}) {
   const navigate = useNavigate();
   const { currentUser, can } = useAuth();
@@ -59,7 +87,7 @@ export function CreatePost({ editingSlug }: CreatePostProps = {}) {
   const [dragOver, setDragOver] = useState(false);
   const [categories, setCategories] = useState<ApiCategory[]>([]);
   const [isPublishing, setIsPublishing] = useState(false);
-  const [apiError, setApiError] = useState('');
+  const [apiErrors, setApiErrors] = useState<string[]>([]);
 
   // Modo edição: carrega artigo existente e popula form. O cover_image é
   // OPCIONAL na PATCH — só envia se o usuário trocar (coverFile != null).
@@ -82,17 +110,23 @@ export function CreatePost({ editingSlug }: CreatePostProps = {}) {
         if (a.cover_image) setCoverPreview(a.cover_image);
       })
       .catch(() =>
-        setApiError('Não foi possível carregar a publicação para edição.'),
+        setApiErrors(['Não foi possível carregar a publicação para edição.']),
       );
   }, [editingSlug]);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const savedHeadingRef = useRef<HTMLHeadingElement>(null);
+  const errorsRef = useRef<HTMLDivElement>(null);
 
   // O botão de salvar sai da página com o foco nele.
   useEffect(() => {
     if (saved) savedHeadingRef.current?.focus();
   }, [saved]);
+
+  // O botão acompanha a rolagem, e os erros ficam no começo da página.
+  useEffect(() => {
+    if (!isPublishing) errorsRef.current?.focus();
+  }, [isPublishing]);
 
   // Revoke object URL when it changes or component unmounts
   useEffect(() => {
@@ -108,7 +142,7 @@ export function CreatePost({ editingSlug }: CreatePostProps = {}) {
     articleService
       .getCachedCategories()
       .then(setCategories)
-      .catch(() => setApiError('Não foi possível carregar as categorias.'));
+      .catch(() => setApiErrors(['Não foi possível carregar as categorias.']));
   }, []);
 
   const set =
@@ -158,14 +192,15 @@ export function CreatePost({ editingSlug }: CreatePostProps = {}) {
     e.preventDefault();
     if (!isValid || isPublishing) return;
     setIsPublishing(true);
-    setApiError('');
+    setApiErrors([]);
     try {
       // Payload base — em modo edit não enviamos cover_image se o usuário
       // não trocou (coverFile=null) pra não apagar a capa atual.
       const payload = {
         title: form.title.trim(),
         excerpt: form.excerpt.trim(),
-        body: form.body.trim(),
+        // As linhas de cima ficam: o servidor aponta os erros pelo número da linha.
+        body: form.body.trimEnd(),
         category_id: Number(form.category),
         cover_caption: form.cover_caption.trim(),
         is_featured: form.is_featured,
@@ -184,10 +219,10 @@ export function CreatePost({ editingSlug }: CreatePostProps = {}) {
         setSaved('published');
       }
     } catch (err: unknown) {
-      // Surfa o primeiro field error OU DRF detail OU rede offline — nunca
+      // Surfa todos os field errors OU DRF detail OU rede offline — nunca
       // fallback silencioso.
-      setApiError(
-        extractApiError(err, 'Não foi possível publicar. Tente novamente.'),
+      setApiErrors(
+        extractApiErrors(err, 'Não foi possível publicar. Tente novamente.'),
       );
     } finally {
       setIsPublishing(false);
@@ -347,10 +382,14 @@ export function CreatePost({ editingSlug }: CreatePostProps = {}) {
         </div>
       </header>
 
-      {apiError && (
+      {apiErrors.length > 0 && (
         <div
+          ref={errorsRef}
           role="alert"
+          tabIndex={-1}
           style={{
+            // A altura do cabeçalho preso no topo, para ele não cobrir os erros.
+            scrollMarginTop: 'calc(var(--sp-20) * 2)',
             margin: '0 var(--sp-6) var(--sp-4)',
             padding: 'var(--sp-3) var(--sp-4)',
             borderRadius: 'var(--radius-md)',
@@ -358,9 +397,18 @@ export function CreatePost({ editingSlug }: CreatePostProps = {}) {
             color: 'var(--clr-error-text-strong)',
             fontSize: 'var(--text-sm)',
             fontWeight: 500,
+            overflowWrap: 'anywhere',
           }}
         >
-          {apiError}
+          {apiErrors.length === 1 ? (
+            apiErrors[0]
+          ) : (
+            <ul className="create-post__errors">
+              {apiErrors.map((message, index) => (
+                <li key={index}>{message}</li>
+              ))}
+            </ul>
+          )}
         </div>
       )}
 
@@ -381,6 +429,7 @@ export function CreatePost({ editingSlug }: CreatePostProps = {}) {
               placeholder="Um título claro e chamativo..."
               value={form.title}
               onChange={set('title')}
+              maxLength={120}
               required
             />
 
@@ -395,6 +444,7 @@ export function CreatePost({ editingSlug }: CreatePostProps = {}) {
                 value={form.excerpt}
                 onChange={set('excerpt')}
                 rows={3}
+                maxLength={240}
                 required
               />
             </div>
@@ -410,15 +460,23 @@ export function CreatePost({ editingSlug }: CreatePostProps = {}) {
                 value={form.body}
                 onChange={set('body')}
                 rows={16}
+                aria-describedby="post-body-hint"
                 required
               />
-              <p className="create-post__hint">
-                <strong>Sintaxe de formatação:</strong> comece um parágrafo com{' '}
-                <code>&gt; </code> para criar uma <em>citação em destaque</em>,
-                ou com <code>## </code> para um <em>subtítulo</em>. Separe
-                parágrafos com uma linha em branco. A primeira letra do artigo
-                vira capitular automaticamente.
-              </p>
+              <div className="create-post__hint">
+                <p id="post-body-hint">
+                  <strong>Sintaxe de formatação:</strong> separe parágrafos com
+                  uma linha em branco. A primeira letra do artigo vira capitular
+                  automaticamente. Os comandos estão na lista abaixo.
+                </p>
+                <ul>
+                  {SYNTAX.map(([command, effect]) => (
+                    <li key={command}>
+                      <code>{command}</code> {effect}
+                    </li>
+                  ))}
+                </ul>
+              </div>
             </div>
           </div>
 
@@ -609,6 +667,8 @@ export function CreatePost({ editingSlug }: CreatePostProps = {}) {
                     year: 'numeric',
                   })}
                 </span>
+                <span>·</span>
+                <span>{readingTime(form.body)} min de leitura</span>
               </div>
               {coverPreview && (
                 <img
@@ -619,9 +679,8 @@ export function CreatePost({ editingSlug }: CreatePostProps = {}) {
               )}
               {form.body && (
                 <div className="create-post__preview-content article-body">
-                  {/* Mesmo parser do Article.tsx — preview ao vivo da
-                      sintaxe markdown leve (> blockquote, ## h2, dropcap). */}
-                  {renderArticleBody(form.body, currentUser?.full_name)}
+                  {/* O mesmo componente da matéria, com os erros marcados. */}
+                  <ArticleBody body={form.body} preview />
                 </div>
               )}
             </div>

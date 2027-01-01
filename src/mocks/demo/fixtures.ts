@@ -119,7 +119,7 @@ export interface DemoState {
 
 /** Suba quando o formato ou o conteúdo do seed mudar: o dado salvo no
  *  navegador do designer com versão diferente é descartado e re-semeado. */
-export const DATA_VERSION = 3;
+export const DATA_VERSION = 4;
 
 const COVERS = import.meta.glob<string>('./covers/*.webp', {
   eager: true,
@@ -337,7 +337,7 @@ export function buildSeed(
       title: 'O algoritmo como curador de gosto',
       excerpt:
         'Recomendação automática virou política cultural sem ministério: quem decide o que o mundo escuta?',
-      body: 'Rascunho em andamento.\n\n## Pontos a desenvolver\n\nPlaylists editoriais, viés de popularidade e o peso das majors nos contratos de distribuição.',
+      body: 'Rascunho em andamento.\n\n\\section{Pontos a desenvolver}\n\nPlaylists editoriais, viés de popularidade e o peso das majors nos contratos de distribuição.',
       cover_image: cover(11),
       cover_caption: CAPTION,
       author_id: ANA,

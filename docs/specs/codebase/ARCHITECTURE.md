@@ -336,7 +336,7 @@ sequenceDiagram
   API-->>NG: 200 JSON (ArticleDetailSerializer)
   NG-->>CF: 200
   CF-->>R: 200
-  R->>R: renderArticleBody (utils)
+  R->>R: ArticleBody (parser em utils/articleBody)
   R->>CF: POST /api/v1/articles/algum-slug/view/
   Note over API,Cache: ArticleViewCountView<br/>bucket 5min/IP via Redis<br/>(anti-abuse, audit/utils:get_client_ip)
   API->>Cache: GETSET / INCR bucket
