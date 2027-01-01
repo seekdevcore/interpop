@@ -11,6 +11,7 @@ import {
   BODY,
   button,
   field,
+  file,
   fillForm,
   openArticle,
   openEditor,
@@ -43,11 +44,6 @@ const saved = (name: string, id = name) => ({
   width: 1600,
   height: 900,
 });
-const file = (name: string, fileType = 'image/jpeg', bytes = 1) => {
-  const made = new File(['x'], name, { type: fileType });
-  Object.defineProperty(made, 'size', { value: bytes });
-  return made;
-};
 const figure = (name: string) =>
   `\\begin{figure}\n\\image{${name}}\n\\caption{Palco aceso.}\n\\end{figure}`;
 

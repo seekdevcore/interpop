@@ -3,6 +3,7 @@ from functools import partial
 from django.db import transaction
 from rest_framework import serializers
 from apps.users.serializers import UserPublicSerializer
+from .cover import process_cover
 from .models import Article, ArticlePhoto, Category
 from .photos import photo_name, prepare_photos
 from .validation import TITLE_REQUIRED, article_errors
@@ -80,6 +81,9 @@ class ArticleWriteSerializer(serializers.ModelSerializer):
         # Voltam na resposta: o editor precisa do id e do endereço do rascunho que
         # acabou de criar, e do endereço que a primeira publicação refez.
         read_only_fields = ['id', 'slug']
+
+    def validate_cover_image(self, upload):
+        return upload and process_cover(upload)
 
     def validate(self, attrs):
         saved = self.instance.photos.values_list('pk', 'name') if self.instance else ()

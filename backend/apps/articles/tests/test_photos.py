@@ -21,12 +21,6 @@ ARTICLES_URL = '/api/v1/articles/'
 FIGURE = '\\begin{figure}\n\\image{%s}\n\\caption{Palco. Foto: Agência}\n\\end{figure}'
 
 
-@pytest.fixture(autouse=True)
-def media(settings, tmp_path):
-    settings.MEDIA_ROOT = tmp_path
-    return tmp_path
-
-
 @pytest.fixture
 def api(editor_user, authed_client_factory):
     return authed_client_factory(editor_user)
