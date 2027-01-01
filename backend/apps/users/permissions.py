@@ -2,6 +2,8 @@
 Classes de permissão do DRF. Todas perguntam a `user_can` (ADR-054): o que cada
 cargo pode é editável pelo site, então nenhuma confere o cargo.
 """
+from collections.abc import Mapping
+
 from rest_framework.permissions import SAFE_METHODS, BasePermission
 
 from .access import user_can
@@ -10,6 +12,7 @@ from .permission_catalog import (
     ARTICLES_DELETE_OTHERS,
     ARTICLES_EDIT_OTHERS,
     ARTICLES_MANAGE_OWN,
+    ARTICLES_REVIEW,
     COMMENTS_DELETE_OTHERS,
     COMMENTS_DELETE_OWN,
     PERMISSIONS,
@@ -48,6 +51,18 @@ class ArticleAccess(BasePermission):
     def _others(request):
         return ARTICLES_DELETE_OTHERS if request.method == 'DELETE' else ARTICLES_EDIT_OTHERS
 
+    @staticmethod
+    def _only_marks(request):
+        """Só liga ou desliga o destaque: para isso basta `articles.review`, em
+        matéria de qualquer pessoa (ADR-052)."""
+        return (
+            request.method == 'PATCH'
+            and isinstance(request.data, Mapping)
+            and 'is_featured' in request.data
+            and set(request.data) <= {'is_featured', 'version'}
+            and user_can(request.user, ARTICLES_REVIEW)
+        )
+
     def has_permission(self, request, view):
         if request.method in SAFE_METHODS:
             return True
@@ -59,13 +74,17 @@ class ArticleAccess(BasePermission):
         return (
             user_can(request.user, ARTICLES_MANAGE_OWN)
             or user_can(request.user, self._others(request))
+            or self._only_marks(request)
         )
 
     def has_object_permission(self, request, view, obj):
         if request.method in SAFE_METHODS:
             return True
         own = obj.author_id == request.user.pk
-        return user_can(request.user, ARTICLES_MANAGE_OWN if own else self._others(request))
+        return (
+            user_can(request.user, ARTICLES_MANAGE_OWN if own else self._others(request))
+            or self._only_marks(request)
+        )
 
 
 class CommentDeleteAccess(BasePermission):

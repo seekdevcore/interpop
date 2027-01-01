@@ -58,6 +58,8 @@ export interface DemoArticle {
   updated_at: string;
   republished_at: string | null;
   edited_at: string | null;
+  /** Sobe a cada mudança da matéria (ADR-052). */
+  version: number;
   /** Sem as medidas que o servidor devolve: aqui nada abre o arquivo. */
   photos: { id: string; name: string; url: string }[];
 }
@@ -121,7 +123,7 @@ export interface DemoState {
 
 /** Suba quando o formato ou o conteúdo do seed mudar: o dado salvo no
  *  navegador do designer com versão diferente é descartado e re-semeado. */
-export const DATA_VERSION = 5;
+export const DATA_VERSION = 6;
 
 const COVERS = import.meta.glob<string>('./covers/*.webp', {
   eager: true,
@@ -331,6 +333,7 @@ export function buildSeed(
       // Uma de cada, para a demonstração mostrar os dois avisos.
       republished_at: i === 2 ? iso(DAY) : null,
       edited_at: i === 1 ? iso(2 * DAY) : null,
+      version: 1,
       photos: [],
     };
   });
@@ -353,6 +356,7 @@ export function buildSeed(
       updated_at: iso(2 * DAY),
       republished_at: null,
       edited_at: null,
+      version: 1,
       photos: [],
     },
     {
@@ -372,6 +376,7 @@ export function buildSeed(
       updated_at: iso(6 * HOUR),
       republished_at: null,
       edited_at: null,
+      version: 1,
       photos: [],
     },
   ];

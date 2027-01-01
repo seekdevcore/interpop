@@ -2,10 +2,14 @@ from functools import partial
 
 from django.db import transaction
 from rest_framework import serializers
+
+from apps.users.access import user_can
+from apps.users.permission_catalog import ARTICLES_REVIEW
 from apps.users.serializers import UserPublicSerializer
 from .cover import process_cover
 from .models import Article, ArticlePhoto, Category
 from .photos import photo_name, prepare_photos
+from .saving import Conflict
 from .validation import TITLE_REQUIRED, article_errors
 
 
@@ -29,6 +33,19 @@ class ArticleListSerializer(serializers.ModelSerializer):
             'view_count', 'comment_count', 'published_at', 'created_at',
         ]
 
+    def to_representation(self, article):
+        """`awaiting` só vem para quem lê as aprovações (`with_awaiting`): para o
+        leitor, nem o nome do campo aparece."""
+        data = super().to_representation(article)
+        if hasattr(article, 'awaits_proposal'):
+            data['awaiting'] = [
+                kind for kind, waiting in (
+                    ('proposal', article.awaits_proposal),
+                    ('feature_request', article.awaits_feature),
+                ) if waiting
+            ]
+        return data
+
 
 class ArticlePhotoSerializer(serializers.ModelSerializer):
     url = serializers.ImageField(source='image', read_only=True)
@@ -45,7 +62,15 @@ class ArticleDetailSerializer(ArticleListSerializer):
         # Corpo, legenda e fotos só na detail view — não inflate o payload da listagem.
         fields = ArticleListSerializer.Meta.fields + [
             'body', 'cover_caption', 'photos', 'updated_at', 'republished_at', 'edited_at',
+            'version',
         ]
+
+
+def api_errors(errors: dict) -> dict:
+    """Os erros de `validation.py` com os nomes dos campos da API."""
+    if 'category' in errors:
+        errors['category_id'] = errors.pop('category')
+    return errors
 
 
 class ArticleWriteSerializer(serializers.ModelSerializer):
@@ -62,6 +87,9 @@ class ArticleWriteSerializer(serializers.ModelSerializer):
         queryset=Category.objects.all(), source='category', required=False, allow_null=True
     )
 
+    # A versão que a tela abriu. Sem ela, vale só a comparação feita ao gravar.
+    version = serializers.IntegerField(required=False, min_value=1)
+
     photos = ArticlePhotoSerializer(many=True, read_only=True)
     # Arquivo vazio passa daqui para receber o mesmo aviso, com nome, dos outros.
     new_photos = serializers.ListField(
@@ -76,7 +104,7 @@ class ArticleWriteSerializer(serializers.ModelSerializer):
         fields = [
             'id', 'slug', 'title', 'excerpt', 'body', 'cover_image', 'cover_caption',
             'category_id', 'status', 'is_featured',
-            'photos', 'new_photos', 'removed_photos',
+            'photos', 'new_photos', 'removed_photos', 'version',
         ]
         # Voltam na resposta: o editor precisa do id e do endereço do rascunho que
         # acabou de criar, e do endereço que a primeira publicação refez.
@@ -86,6 +114,13 @@ class ArticleWriteSerializer(serializers.ModelSerializer):
         return upload and process_cover(upload)
 
     def validate(self, attrs):
+        opened = attrs.pop('version', None)
+        if self.instance and opened not in (None, self.instance.version):
+            raise Conflict
+        if not user_can(self.context['request'].user, ARTICLES_REVIEW):
+            # Ignorado, e não recusado: a resposta traz a marca como ela está.
+            attrs.pop('is_featured', None)
+
         saved = self.instance.photos.values_list('pk', 'name') if self.instance else ()
         removed = attrs.get('removed_photos', ())
         kept = {name for pk, name in saved if pk not in removed}
@@ -93,9 +128,7 @@ class ArticleWriteSerializer(serializers.ModelSerializer):
 
         # A foto recusada conta como presente: o corpo não precisa reclamar também.
         photos = kept | {photo_name(upload) for upload in uploads}
-        errors = article_errors(self.instance, attrs, photos)
-        if 'category' in errors:
-            errors['category_id'] = errors.pop('category')
+        errors = api_errors(article_errors(self.instance, attrs, photos))
         try:
             attrs['new_photos'] = prepare_photos(kept, uploads)
         except serializers.ValidationError as refused:

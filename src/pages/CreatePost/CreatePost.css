@@ -436,9 +436,10 @@ select.create-post__control {
 }
 
 /* Lado a lado, as duas caixas ficam na mesma linha da grade e por isso têm a
-   mesma altura. O rótulo e o erro da categoria ocupam as linhas de fora. */
+   mesma altura. O rótulo e o erro da categoria ocupam as linhas de fora. Sem a
+   caixa de destaque, a categoria ocupa a largura toda. */
 @container (min-width: 440px) {
-  .create-post__row-grid {
+  .create-post__row-grid:has(.create-post__toggle) {
     grid-template-columns: minmax(0, 1fr) minmax(200px, 0.8fr);
   }
   .create-post__row .input-field {

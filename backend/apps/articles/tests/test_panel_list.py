@@ -21,6 +21,7 @@ ARTICLE_CODES = [
     'articles.manage_own',
     'articles.edit_others',
     'articles.delete_others',
+    'articles.review',
 ]
 
 

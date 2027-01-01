@@ -25,18 +25,23 @@
 
 ## D
 
+- **Destaque** — A matéria que abre a home. Só existe uma por vez, e quem marca é quem tem "Aprovar alterações e destaques" ([ADR-052](../planning/adrs/ADR-052-aprovacoes-editoriais.md)).
 - **Done** — Status terminal de Epic/Feature/US/Task. Definido em [README §Definition of Done](README.md#definition-of-done-de-feature).
 - **DPO (Data Protection Officer)** — Gabriel Marques · contato `privacidade.interpop@gmail.com` ([ADR-008](../planning/adrs/ADR-008-dpo-designado.md)).
 
 ## E
 
-- **Editor** — Role que publica artigos. Pode abrir BanRequest. Hierarquia: `dev > admin > editor > user`.
+- **Editor** — Role que publica artigos. Pode propor mudança na matéria de outra pessoa, pedir o destaque da própria e abrir BanRequest. Hierarquia: `dev > admin > editor > user`.
 - **Editoria** — Sinônimo de Categoria. Termo UX-facing preferido em pt-BR.
 - **Epic (EP-NN)** — Macro-objetivo de produto. Decomposto em Features. IDs imutáveis.
 
 ## F
 
 - **Feature (F-NN)** — Chunk de valor entregue dentro de um Epic. Contém Descrição + CAs + USs (com BDD) + Tasks. IDs imutáveis.
+
+## H
+
+- **Histórico da matéria** — O que mudou no texto de uma matéria no ar, com quem escreveu e quem decidiu. Só a equipe vê ([ADR-052](../planning/adrs/ADR-052-aprovacoes-editoriais.md)).
 
 ## L
 
@@ -47,6 +52,11 @@
 
 - **MAU (Monthly Active Users)** — Métrica de uso. KVM 1 dimensionado para ≤30k MAU sustentado ([ADR-005](../planning/adrs/ADR-005-hostinger-kvm1.md)).
 - **Migration** — Arquivo Django de DDL. Numeradas (`0001_initial.py`, `0002_search_indexes.py`...).
+
+## P
+
+- **Pedido de destaque** — O autor pede que a própria matéria vire o destaque da home. Vale 7 dias e espera a decisão de quem pode aprovar ([ADR-052](../planning/adrs/ADR-052-aprovacoes-editoriais.md)).
+- **Proposta de alteração** — Mudança de texto sugerida por quem não pode editar a matéria de outra pessoa. Só vai ao ar se for aprovada ([ADR-052](../planning/adrs/ADR-052-aprovacoes-editoriais.md)).
 
 ## R
 
@@ -71,6 +81,7 @@
 
 ## V
 
+- **Versão (da matéria)** — Número que sobe cada vez que o conteúdo ou a situação da matéria muda. Serve para avisar quem salva a partir de uma tela antiga ([ADR-052](../planning/adrs/ADR-052-aprovacoes-editoriais.md)).
 - **Visão de produto** — Seção obrigatória em todo Epic/Feature. pt-BR sem jargão técnico. Conta o "porquê" e o "para quem".
 
 ---

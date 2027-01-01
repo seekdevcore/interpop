@@ -37,8 +37,8 @@ describe('permissões da demo', () => {
   });
 
   it('com os valores iniciais, cada cargo pode o que já podia', () => {
-    expect(personPermissions({}, person('dev'))).toHaveLength(16);
-    expect(personPermissions({}, person('admin'))).toHaveLength(15);
+    expect(personPermissions({}, person('dev'))).toHaveLength(17);
+    expect(personPermissions({}, person('admin'))).toHaveLength(16);
     expect(personPermissions({}, person('editor'))).toEqual([
       'comments.create',
       'comments.delete_own',

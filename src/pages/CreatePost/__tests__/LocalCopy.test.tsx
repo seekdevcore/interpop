@@ -15,7 +15,7 @@ import { axe } from 'vitest-axe';
 import { useAuth } from '@/contexts/AuthContext';
 import { AdminRoute } from '@/router/AdminRoute';
 import articleService from '@/services/articleService';
-import { fakeAuth } from '@/test/auth';
+import { fakeAuth, initialPermissions } from '@/test/auth';
 import { readDraftCopy, writeDraftCopy } from '@/utils/draftCopy';
 import { CreatePost } from '../index';
 import {
@@ -175,6 +175,22 @@ describe('Recuperar a cópia', () => {
     await openArticle();
     expect(offer()).toBeNull();
     await waitFor(() => expect(copyOf('ana', '7')).toBeUndefined());
+  });
+
+  it('o destaque da cópia não volta para quem não pode marcar', async () => {
+    keep({ title: 'Título', is_featured: true }, { id: '7' });
+    const { unmount } = await openArticle();
+    expect(offer()).toBeNull();
+    await waitFor(() => expect(copyOf('ana', '7')).toBeUndefined());
+    unmount();
+
+    keep({ title: 'Título', is_featured: true }, { id: '7' });
+    enter('ana', [...initialPermissions('editor'), 'articles.review']);
+    await openArticle();
+    await user.click(button('Recuperar'));
+    expect(
+      screen.getByRole('checkbox', { name: 'Destacar na home' }),
+    ).toBeChecked();
   });
 
   it('uma pessoa não vê a cópia de outra, nem a de outra matéria', async () => {

@@ -83,7 +83,7 @@ apps/<app>/
 - **`Meta.managed = False`** apenas em `SearchIndex` e `SearchLog` ([search/models.py:62, 102](../../../backend/apps/search/models.py)) — schema controlado por migration SQL pura (extensions, trigger PL/pgSQL, GIN, configuration `pt_unaccent`). **ORM Django nunca escreve aqui**; trigger Postgres é a fonte de verdade (ADR-018).
 - **TextChoices nos enums de role/status**: `User.Role` ([users/models.py:13-17](../../../backend/apps/users/models.py)), `Article.Status` ([articles/models.py:26-28](../../../backend/apps/articles/models.py)), `BanRequest.Status` ([moderation/models.py:17-20](../../../backend/apps/moderation/models.py)). Sempre com label legível pt-BR.
 - **Properties de domínio no model** quando puramente derivadas: `User.is_admin`, `User.can_publish`, `User.is_immune_to_ban`, `User.can_be_banned_by(actor)` ([users/models.py:58-107](../../../backend/apps/users/models.py)). Mantém a hierarquia editorial concentrada — view/serializer só consultam.
-- **Override de `save()`** quando há lógica adicional: `Article.save()` aplica slug único + featured-único transacional ([articles/models.py:78-92](../../../backend/apps/articles/models.py)); `Category.save()` faz `slugify(allow_unicode=True)`.
+- **Override de `save()`** quando há lógica adicional: `Article.save()` aplica slug único + featured-único transacional, com trava no PostgreSQL ([articles/models.py](../../../backend/apps/articles/models.py)). As regras de versão, histórico e aprovação ficam fora do model, em [articles/saving.py](../../../backend/apps/articles/saving.py), por onde passam a API, o admin e a aprovação (ADR-052); `Category.save()` faz `slugify(allow_unicode=True)`.
 
 ---
 
@@ -122,7 +122,7 @@ apps/<app>/
   - `IsOwnerOrAdmin` — object-level: `obj.author_id == user.pk` OR admin.
   - `IsNotBanned` — bloqueia authenticated banned, deixa anon passar. Aplicada como `DEFAULT_PERMISSION_CLASSES` em [base.py:172](../../../backend/config/settings/base.py) (defesa em profundidade — S8 §11.6).
   - `IsEditorOrAdmin` — auth obrigatória, POST exige `can_publish`. Para BanRequest.
-- **Stack de permissões em view** é uma LISTA, AND lógico — ex.: `[IsAdminUser, IsNotBanned]` ([moderation/views.py:19](../../../backend/apps/moderation/views.py)), `[IsPublisherOrReadOnly, IsOwnerOrAdmin]` ([articles/views.py:73](../../../backend/apps/articles/views.py)).
+- **Stack de permissões em view** é uma LISTA, AND lógico — ex.: `[IsAdminUser, IsNotBanned]` ([moderation/views.py:19](../../../backend/apps/moderation/views.py)), `[IsNotBanned, Can(*ARTICLE_CODES)]` ([articles/views.py](../../../backend/apps/articles/views.py)).
 - **`permission_classes` em VIEW sobrescreve TODO o DEFAULT** (gotcha DRF) — quando você quer manter o `IsNotBanned` do default, precisa repetí-lo na lista da view. Quase todas as views protegidas o fazem.
 - **`get_permissions()` quando depende de método** — [`CommentListCreateView.get_permissions`](../../../backend/apps/comments/views.py:28-31): GET é `[AllowAny()]`, POST é `[IsAuthenticated(), IsNotBanned()]`.
 - **Throttle por endpoint sensível** via `ScopedRateThrottle` + `throttle_scope`:

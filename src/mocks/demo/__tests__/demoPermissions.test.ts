@@ -443,6 +443,36 @@ describe('Matérias', () => {
     expect(await status(articleService.remove(other))).toBe(204);
   });
 
+  it('"Aprovar alterações e destaques" muda só o destaque, em matéria de qualquer pessoa', async () => {
+    const me = enter('editor');
+    const other = article(me.id, false);
+    const edit = (fields: Parameters<typeof articleService.update>[1]) =>
+      status(articleService.update(other.slug, fields));
+
+    expect(await edit({ is_featured: true })).toBe(403);
+    set('editor', 'articles.review', true);
+    expect(await edit({ is_featured: true, version: 1 })).toBe(200);
+    expect(other.is_featured).toBe(true);
+    expect(await edit({ is_featured: false, title: 'Novo título' })).toBe(403);
+    expect(await edit({ version: 1 })).toBe(403);
+  });
+
+  it('sem a permissão o destaque é ignorado, e a resposta diz como ficou', async () => {
+    const me = enter('editor');
+    const mine = article(me.id, true);
+    const before = mine.is_featured;
+    const { data } = await articleService.update(mine.slug, {
+      title: 'Novo título',
+      is_featured: !before,
+    });
+    expect([data.is_featured, mine.is_featured]).toEqual([before, before]);
+    const created = await articleService.create({
+      title: 'Ideia',
+      is_featured: true,
+    });
+    expect(created.data.is_featured).toBe(false);
+  });
+
   it('rascunhos: quem cria vê todos; quem só gerencia os próprios, os seus', async () => {
     const me = enter('editor');
     const mine = article(me.id, true);
@@ -481,6 +511,7 @@ describe('Matérias', () => {
       'articles.manage_own',
       'articles.edit_others',
       'articles.delete_others',
+      'articles.review',
     ] as const;
     const only = (code?: PermissionCode) =>
       codes.forEach((c) => set('editor', c, c === code));
@@ -496,6 +527,9 @@ describe('Matérias', () => {
     expect(await drafts()).toBe(0);
     only('articles.delete_others');
     expect(await drafts()).toBe(0);
+    // quem decide precisa abrir o que vai decidir
+    only('articles.review');
+    expect(await drafts()).toBe(all.length);
     only();
     expect(await status(articleService.summary())).toBe(403);
   });

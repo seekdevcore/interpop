@@ -63,6 +63,7 @@ export const article = (fields = {}) => ({
   cover_caption: 'Legenda',
   is_featured: false,
   cover_image: 'https://example.com/capa.jpg',
+  version: 1,
   ...fields,
 });
 
@@ -71,7 +72,7 @@ export const serveArticle = (fields = {}) =>
     .mocked(articleService.get)
     .mockResolvedValue({ data: article(fields) } as never);
 
-/** A gravação devolve o que recebeu, como o servidor. */
+/** A gravação devolve o que recebeu e a versão seguinte, como o servidor. */
 export function acceptSaves(fields = {}) {
   vi.mocked(articleService.create).mockImplementation((async (
     sent: object,
@@ -81,13 +82,22 @@ export function acceptSaves(fields = {}) {
       slug: 'materia-nova',
       status: 'draft',
       ...sent,
+      version: 1,
       ...fields,
     },
   })) as never);
   vi.mocked(articleService.update).mockImplementation((async (
     slug: string,
-    sent: object,
-  ) => ({ data: { ...article(), slug, ...sent, ...fields } })) as never);
+    sent: { version?: number },
+  ) => ({
+    data: {
+      ...article(),
+      slug,
+      ...sent,
+      version: (sent.version ?? 1) + 1,
+      ...fields,
+    },
+  })) as never);
 }
 
 export const refusal = (data: object) => ({ response: { status: 400, data } });

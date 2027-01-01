@@ -162,6 +162,16 @@
             "dev": "O cargo Dev tem sempre todas as permissões.",
             "user": "Qualquer pessoa cria uma conta de leitor, por isso este cargo só comenta e curte."
           }
+        },
+        {
+          "key": "articles.review",
+          "label": "Aprovar alterações e destaques",
+          "needs_panel": false,
+          "initial": ["dev", "admin"],
+          "locks": {
+            "dev": "O cargo Dev tem sempre todas as permissões.",
+            "user": "Qualquer pessoa cria uma conta de leitor, por isso este cargo só comenta e curte."
+          }
         }
       ]
     },
